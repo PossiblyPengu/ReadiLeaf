@@ -89,12 +89,16 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   progress), a file missing or a text version, set aside — the poured leaf green (`LinearGradient.ptGem`)
   with `ptOnAccent` ink, or a quiet muted, amber or brick ribbon for the reader's own mark, one that needs
   a look or one that failed, rolled at its sides, cut to a point at its foot and casting a shadow on the
-  art. `BookVine` (`BookVineStem`): a fine vine follows two shallow bends along the foot of the cover,
-  growing from the spine as far as the reader is through the book and putting out small alternating leaves
-  as it reaches them — the same leaf green rolled at its sides, each leaf's vein in ink, casting a shadow
-  on the art: never a straight track or a bar of fill. A finished book ends in a small white bloom at the
-  vine's tip, its petals rolled as the leaves are and its heart a warm gold. The art stays whole but for
-  what hangs over it.
+  art. `BookVine` (`BookVineStem`): a vine follows two shallow bends along the foot of the cover, growing
+  from the spine as far as the reader is through the book and putting out alternating leaves as it reaches
+  them, with a pale bud at its growing tip and a dotted trail of where it has still to go. It is a light
+  green in a deep green outline — the same on every jacket and in both colour schemes, so it reads on a dark
+  cover and a pale one (the poured `ptGem` green vanished on both) — its stem and leaves each a gradient
+  from a pale lime to a leaf green, every leaf with a white midrib, the whole casting a shadow on the art:
+  never a straight track or a bar of fill. Leaves are placed by length along the stem
+  (`BookVineStem.frame(at:on:)`), not by the curve's parameter, which bunches them. A finished book ends in a
+  small white bloom at the vine's tip, its petals rolled as the leaves are and its heart a warm gold. The art
+  stays whole but for what hangs over it.
 - **The player is a pour of the book's own colour.** Now Playing is the one screen poured edge to edge: `PTPour` (the
   hero's gradient, glow, shade and light, straight down) in the cover's average colour — or its jacket's — deepened by
   `PlayerPour` (`Audio/PlayerPour.swift`, Linux-checked) until white small text keeps 4.5:1 under the glow, hue kept,

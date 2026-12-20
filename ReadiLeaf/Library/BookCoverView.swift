@@ -325,25 +325,15 @@ struct BookVineStem: Shape {
         return path
     }
 
-    /// A point on the stem and its direction, for attaching a leaf by the foot of its stalk.
-    static func frame(at progress: Double, in rect: CGRect) -> (point: CGPoint, tangent: CGPoint) {
-        let curves = Self.curves(in: rect)
-        let first = progress <= 0.5
-        let curve = curves[first ? 0 : 1]
-        let t = CGFloat(first ? progress * 2 : (progress - 0.5) * 2)
-        let u = 1 - t
-        func value(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
-            u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+    /// A point on the stem and its direction, for attaching a leaf by the foot of its stalk. `progress` is a share of
+    /// the stem's *length* — the measure `trimmedPath` grows it by — so a leaf set at a place is where the stem has
+    /// reached when it opens (a place by the curves' own parameter drifts from that).
+    static func frame(at progress: Double, on path: Path) -> (point: CGPoint, tangent: CGPoint) {
+        func point(_ share: Double) -> CGPoint {
+            path.trimmedPath(from: 0, to: CGFloat(min(max(share, 0), 1))).currentPoint ?? .zero
         }
-        func slope(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
-            3 * u * u * (b - a) + 6 * u * t * (c - b) + 3 * t * t * (d - c)
-        }
-        return (
-            CGPoint(x: value(curve.start.x, curve.control1.x, curve.control2.x, curve.end.x),
-                    y: value(curve.start.y, curve.control1.y, curve.control2.y, curve.end.y)),
-            CGPoint(x: slope(curve.start.x, curve.control1.x, curve.control2.x, curve.end.x),
-                    y: slope(curve.start.y, curve.control1.y, curve.control2.y, curve.end.y))
-        )
+        let before = point(progress - 0.01), after = point(progress + 0.01)
+        return (point(progress), CGPoint(x: after.x - before.x, y: after.y - before.y))
     }
 
     private static func curves(in rect: CGRect) -> [VineCurve] {
@@ -366,8 +356,11 @@ private struct VineShoot: Identifiable {
 }
 
 /// How far a book has been read, grown as a vine along the foot of its cover: the stem follows two shallow bends
-/// from the spine and small alternating leaves open as it reaches them; a finished book ends in a white bloom.
-/// Organic rather than a filled bar, and low enough to leave the cover's title and art alone.
+/// from the spine, leaves open as it reaches them, a bud marks the tip where the reader is, and a dotted trail runs on
+/// ahead of it to the end; a finished book ends in a white bloom. Organic rather than a filled bar, and low enough to
+/// leave the cover's title and art alone. It is drawn in its own light green with a deep outline — not the app's
+/// scheme-dependent green, which vanished on a dark jacket — because a jacket's colour has nothing to do with the
+/// scheme, and the pale fill and the dark edge together read on a pale jacket and a dark one alike.
 struct BookVine: View {
     let progress: Double
     let width: CGFloat
@@ -375,44 +368,59 @@ struct BookVine: View {
     /// Read or heard through: the stem is at its end and wears the bloom.
     var finished = false
 
+    // Computed, not stored: a static stored property on a view is main-actor state.
+    private static var edge: Color { Color(rgb: 0x081E0E) }
+    private static var stemFill: LinearGradient {
+        LinearGradient(colors: [Color(rgb: 0xD7F0B8), Color(rgb: 0x8CC96E)], startPoint: .top, endPoint: .bottom)
+    }
+
     var body: some View {
         let progress = min(max(self.progress, 0), 1)
-        let bandHeight = max(14, width * 0.13)
+        // a small cover (a list row) gets a slimmer band and fewer leaves
+        let narrow = width < 70
+        let bandHeight = max(narrow ? 10 : 14, width * 0.165)
         let rect = CGRect(x: width * 0.10, y: height - max(5, width * 0.05) - bandHeight,
                           width: width * 0.82, height: bandHeight)
         let stem = BookVineStem().path(in: rect)
-        let stemWidth = max(1.2, width * 0.012)
-        let shoots = [
-            VineShoot(at: 0.17, side: -1), VineShoot(at: 0.38, side: 1),
-            VineShoot(at: 0.61, side: -1), VineShoot(at: 0.83, side: 1),
-        ]
+        let stemWidth = max(2, width * 0.022)
+        let places: [Double] = narrow ? [0.22, 0.52, 0.82] : [0.12, 0.30, 0.48, 0.66, 0.84]
+        let shoots = places.enumerated().map { VineShoot(at: $0.element, side: $0.offset.isMultiple(of: 2) ? -1 : 1) }
+        let grown = stem.trimmedPath(from: 0, to: CGFloat(progress))
         ZStack {
-            // A dark edge keeps the fine stem legible over pale and busy jackets alike.
-            stem.trim(from: 0, to: progress)
-                .stroke(Color.black.opacity(0.3),
-                        style: StrokeStyle(lineWidth: stemWidth + 1.4, lineCap: .round, lineJoin: .round))
-            stem.trim(from: 0, to: progress)
-                .stroke(LinearGradient.ptGem,
-                        style: StrokeStyle(lineWidth: stemWidth, lineCap: .round, lineJoin: .round))
+            // the way still to go: a trail of dots on from the tip, so how much is left is as clear as how much is done
+            if !finished, progress < 0.995 {
+                stem.trimmedPath(from: CGFloat(progress), to: 1)
+                    .stroke(Color.white.opacity(0.6),
+                            style: StrokeStyle(lineWidth: max(1.1, width * 0.011), lineCap: .round,
+                                               dash: [0.1, max(3, width * 0.027)]))
+            }
+            // a deep edge, then the pale stem: legible over any jacket
+            grown.stroke(Self.edge.opacity(0.82),
+                         style: StrokeStyle(lineWidth: stemWidth + 2.4, lineCap: .round, lineJoin: .round))
+            grown.stroke(Self.stemFill, style: StrokeStyle(lineWidth: stemWidth, lineCap: .round, lineJoin: .round))
             ForEach(shoots) { shoot in
                 if progress > shoot.at - 0.05 {
-                    leaf(shoot, in: rect, progress: progress)
+                    leaf(shoot, on: stem, progress: progress)
                 }
             }
-            if finished { bloom(in: rect) }
+            if finished {
+                bloom(on: stem)
+            } else if progress > 0.02 {
+                bud(at: grown.currentPoint ?? .zero)
+            }
         }
         .frame(width: width, height: height)
-        .shadow(color: .black.opacity(0.34), radius: 1.5, x: 0.5, y: 1)
+        .shadow(color: .black.opacity(0.3), radius: 1.5, x: 0.5, y: 1)
         .accessibilityLabel(finished ? "Finished" : "\(Int((progress * 100).rounded())) percent read")
     }
 
-    private func leaf(_ shoot: VineShoot, in rect: CGRect, progress: Double) -> some View {
+    private func leaf(_ shoot: VineShoot, on stem: Path, progress: Double) -> some View {
         let growth = min(max((progress - shoot.at) / 0.05 + 1, 0), 1)
-        let leafWidth = max(5, width * 0.045) * CGFloat(growth)
-        let leafHeight = leafWidth * 1.45
-        let attachment = BookVineStem.frame(at: shoot.at, in: rect)
+        let leafWidth = max(5, width * 0.062) * CGFloat(growth)
+        let leafHeight = leafWidth * 1.55
+        let attachment = BookVineStem.frame(at: shoot.at, on: stem)
         let lean = atan2(attachment.tangent.y, attachment.tangent.x) * 0.25
-        let angle = CGFloat(shoot.side * 0.82) + lean
+        let angle = CGFloat(shoot.side * 0.95) + lean
         // BookmarkLeaf's stalk is at the bottom centre; put that point on the vine after turning the leaf.
         let centre = CGPoint(x: attachment.point.x + sin(angle) * leafHeight / 2,
                              y: attachment.point.y - cos(angle) * leafHeight / 2)
@@ -422,10 +430,21 @@ struct BookVine: View {
             .position(centre)
     }
 
+    /// The growing tip: a small pale bud in a deep ring, where the reader has got to.
+    private func bud(at tip: CGPoint) -> some View {
+        let radius = max(2.6, width * 0.03)
+        return ZStack {
+            Circle().fill(Self.edge.opacity(0.85)).frame(width: (radius + 1.3) * 2, height: (radius + 1.3) * 2)
+            Circle().fill(Color(rgb: 0xF3FBD8)).frame(width: radius * 2, height: radius * 2)
+            Circle().fill(Color(rgb: 0x9ED47F)).frame(width: radius, height: radius)
+        }
+        .position(tip)
+    }
+
     /// A white bloom on the stem's end when the book is finished, kept inside the cover's foot.
-    private func bloom(in rect: CGRect) -> some View {
-        let size = max(10, width * 0.095)
-        let tip = BookVineStem.frame(at: 1, in: rect)
+    private func bloom(on stem: Path) -> some View {
+        let size = max(12, width * 0.115)
+        let tip = BookVineStem.frame(at: 1, on: stem)
         let centre = CGPoint(x: min(tip.point.x - size * 0.35, width - size * 0.55),
                              y: max(size * 0.55, tip.point.y - size * 0.1))
         return VineBloom(size: size).position(centre)
@@ -504,7 +523,8 @@ struct BookmarkLeaf: Shape {
     }
 }
 
-/// One small leaf on the vine, with the same poured green and rolled light as the cover's ribbons.
+/// One leaf on the vine: pale at its head and deeper at its foot, edged in the vine's deep green and with a light midrib
+/// so it reads as a leaf, not a blob, at a few points across.
 private struct VineLeaf: View {
     let width: CGFloat
     let height: CGFloat
@@ -512,20 +532,17 @@ private struct VineLeaf: View {
     var body: some View {
         let shape = BookmarkLeaf()
         ZStack {
-            shape.fill(LinearGradient.ptGem)
-            shape.fill(LinearGradient(stops: [
-                .init(color: .black.opacity(0.26), location: 0),
-                .init(color: .white.opacity(0.18), location: 0.3),
-                .init(color: .clear, location: 0.58),
-                .init(color: .black.opacity(0.22), location: 1),
-            ], startPoint: .leading, endPoint: .trailing))
+            // the edge first, then the fill over it: only the outer half of the stroke shows
+            shape.stroke(Color(rgb: 0x081E0E).opacity(0.85),
+                         style: StrokeStyle(lineWidth: max(1, width * 0.12), lineJoin: .round))
+            shape.fill(LinearGradient(colors: [Color(rgb: 0xC9EBA6), Color(rgb: 0x6DB354)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
             Path { path in
-                path.move(to: CGPoint(x: width / 2, y: height * 0.92))
-                path.addQuadCurve(to: CGPoint(x: width / 2, y: height * 0.14),
+                path.move(to: CGPoint(x: width / 2, y: height * 0.9))
+                path.addQuadCurve(to: CGPoint(x: width / 2, y: height * 0.16),
                                   control: CGPoint(x: width * 0.56, y: height * 0.5))
             }
-            .stroke(Color.ptOnAccent.opacity(0.5),
-                    style: StrokeStyle(lineWidth: max(0.55, width * 0.07), lineCap: .round))
+            .stroke(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: max(0.6, width * 0.07), lineCap: .round))
         }
         .frame(width: width, height: height)
     }
