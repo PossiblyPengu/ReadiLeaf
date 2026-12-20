@@ -406,8 +406,9 @@ day early in the US), and the update feeds are read too, so a build the source m
   (a rounded rect at the surface's rect in a fixed, transparent frame), and the touch area is that same shape, so a folded
   dock blocks nothing above it. The strip tells the dock its cover's colour through `DockTintKey`, and the glass takes a breath of it.
   The dock is a sibling overlay of the tabs, not inside them, so a screen's own scheme does not reach it: the player's dark room
-  (`.environment(\.colorScheme, .dark)` on its content) says `ptDockDark()` as well, and `DockView` draws dark glass with light
-  labels while it is on screen (without it the dock was pale glass and dark-green labels over the brown pour).
+  (`.environment(\.colorScheme, .dark)` on its content) says `ptDockDark()` as well, and `DockSurface` is drawn in light ink on a
+  deep-tinted glass while it is on screen (without it the dock was pale glass and dark-green labels over the brown pour). The
+  ink is set in the dock, not taken from a scheme written onto it: a `.environment(\.colorScheme, …)` on the dock is not used.
   `App/AppRouter.swift` decides what presents over
   the tabs (reader, book sheets, settings, the "continue from BookMaster?" prompt).
 - Audiobooks play through `Audio/PlaybackCoordinator.swift`; `NowPlayingView` and `MiniPlayer` observe
