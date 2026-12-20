@@ -138,14 +138,16 @@ struct PTEyebrow: View {
     }
 }
 
-/// The head of a section: its name as an eyebrow — spaced capitals in the app's colour — and a count at the other end
-/// of the line.
+/// The head of a section: its name as an eyebrow — spaced capitals in the app's colour, led by a leaf as a book's
+/// section is led by its fleuron (`PTLeafMark`) — and a count at the other end of the line.
 struct PTRunningHead: View {
     let title: String
     var folio: String? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
+            PTLeafMark(size: 10)
+                .padding(.trailing, -3)
             Text(title)
                 .font(.caption.weight(.bold))
                 .tracking(1.3)
@@ -161,47 +163,6 @@ struct PTRunningHead: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// A book's place: a rounded bar, poured like a gem, that glides to where the reader is — and fills from nothing the
-/// first time it shows. On a poured surface it is white on a veil of white.
-struct PTRibbon: View {
-    let fraction: Double
-    var onHero = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var grown = false
-
-    var body: some View {
-        GeometryReader { geo in
-            // a width the layout could not settle (a view being measured) is no bar rather than one off the edge
-            let width = geo.size.width.isFinite ? geo.size.width : 0
-            let f = grown || reduceMotion ? min(max(fraction.isFinite ? fraction : 0, 0), 1) : 0
-            ZStack(alignment: .leading) {
-                Capsule().fill(onHero ? Color.white.opacity(0.24) : Color.ptRaised)
-                Group {
-                    if onHero {
-                        Capsule().fill(Color.white)
-                    } else {
-                        Capsule().fill(LinearGradient(colors: [.ptGemTop, .ptGemBottom],
-                                                      startPoint: .leading, endPoint: .trailing))
-                    }
-                }
-                .frame(width: max(width * f, f > 0 ? 6 : 0))
-                // a place that changes settles into the new one rather than snapping to it
-                .ptAnimation(.spring(duration: 0.7, bounce: 0.05), value: f)
-            }
-        }
-        .frame(height: 6)
-        .accessibilityHidden(true)
-        .onAppear {
-            guard !grown else { return }
-            if reduceMotion {
-                grown = true
-            } else {
-                withAnimation(.spring(duration: 1.1, bounce: 0.12).delay(0.2)) { grown = true }
-            }
-        }
     }
 }
 
@@ -403,7 +364,7 @@ private struct PTHeroLight: View {
 
 extension View {
     /// The poured surface (`PTHeroSurface`): the one loud thing on a screen. White ink; buttons on it take
-    /// `PTHeroButtonStyle`, a progress bar `PTRibbon(onHero: true)`, a label `PTEyebrow(_, colour: .white)`.
+    /// `PTHeroButtonStyle`, a progress bar `PTVineBar(onHero: true)`, a label `PTEyebrow(_, colour: .white)`.
     func ptHero(cornerRadius: CGFloat = 30) -> some View {
         modifier(PTHeroSurface(cornerRadius: cornerRadius))
     }
@@ -585,7 +546,7 @@ extension PTEmpty where Head == Label<Text, Image>, Detail == Text?, Actions == 
     }
 }
 
-/// An empty state's label: its symbol on a poured tile, its title in the display serif under it.
+/// An empty state's label: its symbol on a poured tile, its title in the display serif under it, and a sprig under that.
 private struct PTEmptyLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         VStack(spacing: 14) {
@@ -596,6 +557,8 @@ private struct PTEmptyLabelStyle: LabelStyle {
                 .font(.ptDisplay(.title3))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            // a sprig under the title, as a chapter's end is marked in a printed book
+            PTSprig(width: 44, colour: Color.ptAccent.opacity(0.7))
         }
     }
 }

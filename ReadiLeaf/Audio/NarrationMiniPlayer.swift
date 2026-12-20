@@ -30,8 +30,8 @@ struct NarrationMiniPlayer: View {
                 row(compact: proxy.size.width < Self.compactBelow)
             }
             .frame(height: 44)
-            // how far through the book the voice has read, as a ribbon under the row
-            PTRibbon(fraction: fraction)
+            // how far through the book the voice has read, as the vine growing under the row
+            PTVineBar(fraction: fraction)
                 .padding(.horizontal, 16)
         }
         // the dock's glass takes a breath of the book's colour

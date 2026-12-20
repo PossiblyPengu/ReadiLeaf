@@ -35,14 +35,14 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
 - **The hero — one per screen at most** (the Read tab's two books, read and listened to, excepted). `ptHero()` pours the app's leaf green (`ptHeroA` #3F7A3A → `ptHeroB`
   #1C3D1D) with a glow in its top corner, a shade in the bottom one, a faint ring off its
   edge, a lit top rim and a long soft shadow. Everything on it is white: `PTEyebrow(_, colour: .white.opacity(0.92))`,
-  `PTRibbon(onHero: true)`, `PTHeroButtonStyle` (a white pill with the label in `ptHeroB`). Heroes: the book you are in
+  `PTVineBar(onHero: true)`, `PTHeroButtonStyle` (a white pill with the label in `ptHeroB`). Heroes: the book you are in
   (Read — with the latest book of the other kind, read or listened to, as a second one, the same, under it), the week (Reading
   Stats), the pitch (BookMaster before linking).
 - **Cards.** `ptCard()` — 24 pt corners (16–30), a hairline edge, and a deep soft shadow cast by a copy behind it (so
   nothing on the card casts one and nothing clips it); a whisper of a book's colour when it is about one book.
 - **Gems.** The one button that matters is `ptButtonStyle(prominent: true)` = `PTGemButtonStyle`: the seal poured top
   to bottom (`ptGemTop` → `ptGemBottom`), lit along its top edge, a soft shadow; `ptOnAccent` ink, 5:1 or better in
-  both rooms. The shelf being shown is a gem chip (`ptChip(true)`); the play button is a gem; bars fill with it.
+  both rooms. The shelf being shown is a gem chip (`ptChip(true)`); the play button is a gem. (Progress is never a gem bar: it is the plant, `PTVineBar`.)
 - **Tiles.** `PTIconTile` — a symbol on a small poured tile (the hero pour, or a colour of the book's poured the same
   way): Settings rows, the goal card, the partner and notes rows, the backup reminder. `ptTile(size:tint:)` pours the same
   tile under anything else (the account card's initial, an empty screen's symbol).
@@ -89,16 +89,27 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   progress), a file missing or a text version, set aside — the poured leaf green (`LinearGradient.ptGem`)
   with `ptOnAccent` ink, or a quiet muted, amber or brick ribbon for the reader's own mark, one that needs
   a look or one that failed, rolled at its sides, cut to a point at its foot and casting a shadow on the
-  art. `BookVine` (`BookVineStem`): a vine follows two shallow bends along the foot of the cover, growing
-  from the spine as far as the reader is through the book and putting out alternating leaves as it reaches
-  them, with a pale bud at its growing tip and a dotted trail of where it has still to go. It is a light
-  green in a deep green outline — the same on every jacket and in both colour schemes, so it reads on a dark
-  cover and a pale one (the poured `ptGem` green vanished on both) — its stem and leaves each a gradient
-  from a pale lime to a leaf green, every leaf with a white midrib, the whole casting a shadow on the art:
-  never a straight track or a bar of fill. Leaves are placed by length along the stem
-  (`BookVineStem.frame(at:on:)`), not by the curve's parameter, which bunches them. A finished book ends in a
-  small white bloom at the vine's tip, its petals rolled as the leaves are and its heart a warm gold. The art
-  stays whole but for what hangs over it.
+  art. `BookVine`: the plant (below) follows two shallow bends along the foot of the cover, growing from the
+  spine as far as the reader is through the book — never a straight track or a bar of fill. The art stays
+  whole but for what hangs over it.
+- **One plant, everywhere** (`Design/Botany.swift`; its shapes `Design/VineGeometry.swift`, Linux-checked). Where
+  anything grows — a book read, a download coming down, a goal, a badge, a level, a day's reading — it is the same
+  plant drawn by the same pen (`PlantPen`): a stem thick at its root and thinning toward its tip, measured by length
+  so its leaves sit evenly round any bend; leaves on alternating sides that open small as the tip passes and grow on
+  behind it, every one the same leaf (`VineGeometry.leafOutline`: a stalk, a blade fuller on its upper side drawn to
+  a point, a bowed midrib and veins, darker at its foot than its point and shaded on its lower half); tendrils curling
+  off an older stem; two young leaves folded forward at the growing tip, where the reader is; seeds on ahead for the
+  way still to go; and a small white bloom with a gold heart where it ends. Its inks (`PlantInk`): over a cover a
+  pale green in a deep outline, the same in both schemes because a jacket's colour has nothing to do with the scheme
+  (the poured `ptGem` green vanished on a dark jacket and a pale one); on the app's paper the leaf greens with a
+  lighter outline and seeds in `ptMuted`; on a pour, white. It grows along a cover's foot (`BookVine`), along every
+  progress bar (`PTVineBar` — the only bar; there is no bar of fill), up each day of the reading chart as a shoot as
+  tall as the day's reading, a seed on the ground for a day with none (`PTDayShoot`); a spine in the bookcase wears a
+  sprout at its foot while its book is read and the bloom once it is finished (`PTSprout`, `VineBloom`); a section's
+  head is led by a single leaf as a book's section is by its fleuron (`PTRunningHead`, `BMRunningHead`: `PTLeafMark`);
+  a sprig stands where a plain rule was — between a jacket's title and author, on the year book's cover, under an empty
+  screen's title (`PTSprig`); and leaves fly with the confetti. Each is one `Canvas`, so a wall of covers draws a vine
+  per cover in one pass. Add a growing thing with the pen and its inks, never a new leaf or a bar.
 - **The player is a pour of the book's own colour.** Now Playing is the one screen poured edge to edge: `PTPour` (the
   hero's gradient, glow, shade and light, straight down) in the cover's average colour — or its jacket's — deepened by
   `PlayerPour` (`Audio/PlayerPour.swift`, Linux-checked) until white small text keeps 4.5:1 under the glow, hue kept,
@@ -112,7 +123,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   by itself, no paper), and so is Low Power Mode for anything that moves on its own (`PTMotion.ambient`).
   - *Arriving:* a screen fills in from the top — each piece rises out of a soft blur a beat after the one above it
     (`ptEntrance(order)`); a standing book turns in on its spine as its screen opens (`PTArrival` driving `BookSolidView`'s turn; `ptTiltIn` for a flat cover); a figure counts up to
-    its value (`PTCountUp`: the day's minutes, the hero's percent, the week); a ribbon fills from nothing (`PTRibbon`); a
+    its value (`PTCountUp`: the day's minutes, the hero's percent, the week); a vine bar grows from nothing (`PTVineBar`) and a chart's shoots up out of the ground (`PTDayShoot`); a
     tile's symbol bounces once (`PTIconTile`); a gem catches a band of light once (`PTGemButtonStyle`).
   - *Alive:* the hero's cover floats — rising, settling, turning a degree (`ptFloat`); the light on the pour wanders and
     its rings breathe (`PTHeroLight`, `ptDrift`); the white Read pill gleams every few seconds; a streak's flame breathes;
@@ -159,12 +170,12 @@ Settings:  gear in the Library toolbar → sheet: the account card (BookMaster),
 
 | Screen | Liquid Glass treatment |
 |---|---|
-| Reading | The hero: the cover on the poured leaf green, its title in the display serif, a white progress bar and a white pill (a second, the same, for the audiobook being listened to); the goal card, the next-in-series tile, the partner and notes cards, "Also reading" |
+| Reading | The hero: the cover on the poured leaf green, its title in the display serif, a white vine for its progress and a white pill (a second, the same, for the audiobook being listened to); the goal card, the next-in-series tile, the partner and notes cards, "Also reading" |
 | Library | A wall of covers, named on their own art, under a strip of shelf chips and a glass nav bar with a serif title; or the same books as a **bookcase** — spines bound in each cover's most prominent colour with the title and author running down them, standing on paper shelves, a tapped spine pulled out under its shelf as a card with its cover and Read. Tapping a book opens Book Info, where Read opens its standing 3D book, turning to face you and growing to fill the screen as its cover swings open; an ebook and its audiobook live under one entry, its page and hold menu opening the other edition from the same place |
 | Book detail | Large cover, the cover's colour poured from the top, an eyebrow (format · year · shelf) over a serif title, a gem Read / Listen button |
 | Reader | Content full bleed. Top: back button, title capsule, grouped actions (contents, search, bookmark) as glass. Bottom: floating glass bar — text settings, read aloud, position scrubber. Tap toggles both. The glass takes a breath of the cover's colour (`ptGlassTint`, from `BookCoverView.tint`), so the chrome belongs to the book and not to the app. |
 | Now Playing | The cover's colour poured edge to edge (`PTPour`, `PlayerPour`); the book (`BookSolidView`, the Read tab's solid) standing centred, facing you, tilting under a finger; the title in the display serif; a drawn bar spanning the chapter (ticks per chapter across the whole book); plain white skips round a white play disc; one glass dock whose tools say their setting under the symbol |
-| BookMaster | The reading year, bound as a book: its root is the year book's cover (`BMYearCover`: the poured leaf green, a ruled frame, the year in the display serif) and its **contents** — a chapter for each page, numbered in Roman; each chapter is a page of the almanac (`BMAlmanac.swift`): a running head (the chapter and its numeral, the year), a masthead (the title in the display serif, a line that says what the page is), and sections, figures and entries **ruled by hairlines, never stacked as cards** — a book's cover is the only picture, a ribbon the only bar |
+| BookMaster | The reading year, bound as a book: its root is the year book's cover (`BMYearCover`: the poured leaf green, a ruled frame, the year in the display serif) and its **contents** — a chapter for each page, numbered in Roman; each chapter is a page of the almanac (`BMAlmanac.swift`): a running head (the chapter and its numeral, the year), a masthead (the title in the display serif, a line that says what the page is), and sections, figures and entries **ruled by hairlines, never stacked as cards** — a book's cover is the only picture, the vine the only bar |
 | Dock | The tab bar and the mini player as one glass surface (`App/Dock.swift`): the strip (art, title, play/pause, skip, a soft bar for its place under them) rises out of the tabs when something plays; the surface takes a breath of the playing book's colour; it folds to one row as the page scrolls down and opens as it scrolls up |
 | Sheets | System detents; toolbar buttons use system glass; `PTForm` for settings |
 

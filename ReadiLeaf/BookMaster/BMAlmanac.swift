@@ -14,8 +14,8 @@ struct BMRule: View {
     }
 }
 
-/// The running head of an almanac page: what page this is — the chapter and its numeral, or the page above it — and
-/// the year at the far end, over a rule.
+/// The running head of an almanac page: what page this is — the chapter and its numeral, or the page above it — led by
+/// the leaf every section head wears (`PTLeafMark`), and the year at the far end, over a rule.
 struct BMRunningHead: View {
     /// The chapter this page is, when it is one of the reading year's own pages.
     var chapter: BMPage? = nil
@@ -31,7 +31,8 @@ struct BMRunningHead: View {
             return above ?? "BookMaster"
         }()
         return VStack(spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                PTLeafMark(size: 10)
                 Text(lead)
                     .font(.system(size: 11, weight: .semibold))
                     .tracking(1.1)
@@ -166,9 +167,7 @@ struct BMYearCover: View {
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                     if let reader, !reader.isEmpty {
-                        Rectangle()
-                            .fill(.white.opacity(0.5))
-                            .frame(width: w * 0.2, height: max(0.5, w * 0.008))
+                        PTSprig(width: max(26, w * 0.32), colour: .white.opacity(0.66), rib: Color.ptHeroB.opacity(0.4))
                         Text(reader.uppercased())
                             .font(.system(size: max(5.5, w * 0.058), weight: .medium, design: .serif))
                             .tracking(w * 0.008)

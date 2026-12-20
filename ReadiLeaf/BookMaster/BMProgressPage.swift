@@ -57,7 +57,7 @@ struct BMProgressPage: View {
                     .font(.ptFolio(.subheadline))
                     .foregroundStyle(Color.ptMuted)
             }
-            PTRibbon(fraction: stats.xpProgress)
+            PTVineBar(fraction: stats.xpProgress)
             if stats.xpForNext > 0 {
                 Text("\(BMNumber.grouped(max(0, stats.xpForNext - stats.xp))) XP to level \(stats.level + 1)")
                     .font(.footnote.weight(.semibold))
@@ -320,7 +320,7 @@ struct BMBadgesPage: View {
                     Text("\(BMNumber.grouped(xp)) XP").font(.ptFolio(.subheadline)).foregroundStyle(Color.ptMuted)
                 }
             }
-            PTRibbon(fraction: all.isEmpty ? 0 : Double(earned) / Double(all.count))
+            PTVineBar(fraction: all.isEmpty ? 0 : Double(earned) / Double(all.count))
             HStack(alignment: .top, spacing: 4) {
                 ForEach(kinds, id: \.self) { kind in
                     let inKind = all.filter { BMBadgeWall.category($0) == kind }
@@ -467,7 +467,7 @@ struct BMBadgeCard: View {
             .frame(height: 16)
         } else if badge.percent > 0 {
             HStack(spacing: 8) {
-                PTRibbon(fraction: badge.progress)
+                PTVineBar(fraction: badge.progress)
                 Text("\(badge.percent)%")
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()

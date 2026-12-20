@@ -64,7 +64,7 @@ struct BMSeriesPage: View {
                         if let author = series.author, !author.isEmpty {
                             Text(author).font(.caption).foregroundStyle(Color.ptMuted).lineLimit(1)
                         }
-                        PTRibbon(fraction: series.length > 0 ? Double(series.read) / Double(series.length) : 0)
+                        PTVineBar(fraction: series.length > 0 ? Double(series.read) / Double(series.length) : 0)
                         Text(series.progressLabel).font(.ptFolio(.caption)).foregroundStyle(Color.ptMuted)
                     }
                     Spacer(minLength: 0)
@@ -97,7 +97,7 @@ struct BMSeriesScreen: View {
                      deck: detail.flatMap { $0.series.author.flatMap { $0.isEmpty ? nil : $0 } },
                      folio: detail?.progressLabel, refresh: load) {
             if let detail {
-                PTRibbon(fraction: detail.fraction)
+                PTVineBar(fraction: detail.fraction)
                 if let next = detail.next { nextUp(next) }
                 books(detail)
                 Button { filing = true } label: {

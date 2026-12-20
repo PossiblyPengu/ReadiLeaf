@@ -237,8 +237,8 @@ day early in the US), and the update feeds are read too, so a build the source m
   the one thing a screen is about; `ptCard()` a lit-rim card with round corners (12–26) for everything else; the gem
   (`PTGemButtonStyle`, what `ptButtonStyle(prominent: true)` gives) and `PTHeroButtonStyle` (white pill, on a hero) for the
   one button that matters; `ptChip(_:)` for a filter; `PTIconTile` a symbol on a small poured tile; `PTEyebrow` and
-  `PTRunningHead` spaced capitals in the seal for the word over a title and a section's head; `PTRibbon` a rounded bar that
-  glides; `PTRoom`/`ptPage` the page's wash; `PTList`/`PTForm` instead of bare `List`/`Form` (their rows are `ptCard` paper
+  `PTRunningHead` spaced capitals in the seal for the word over a title and a section's head (led by a leaf, `PTLeafMark`);
+  `PTVineBar` the bar for how far anything has come — a vine that grows along it (see the plant, below); `PTRoom`/`ptPage` the page's wash; `PTList`/`PTForm` instead of bare `List`/`Form` (their rows are `ptCard` paper
   with `ptHairline` between them, and `Section(head:)` puts a `PTRunningHead` over a section); `PTEmpty` instead of
   `ContentUnavailableView` (`PTEmpty.search(text:)` for a search that found nothing); `Color.ptMuted` instead of `.secondary`
   for quieter words, and `ptDanger`/`ptWarning` instead of `.red`/`.orange` for what failed or needs a look (the system's

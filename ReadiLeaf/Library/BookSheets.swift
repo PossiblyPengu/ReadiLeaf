@@ -316,7 +316,7 @@ struct BookDetailSheet: View {
                 if let p = book.progression, p > 0.001, !isFinished {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 10) {
-                            PTRibbon(fraction: p)
+                            PTVineBar(fraction: p)
                             Text("\(Int((p * 100).rounded()))%")
                                 .font(.ptFolio(.caption))
                                 .foregroundStyle(Color.ptMuted)

@@ -107,7 +107,7 @@ struct BMBookScreen: View {
                     BMStatusBadge(status: row.status).padding(.top, 2)
                     if row.status == "reading",
                        let percent = BMPercent.through(currentPage: nil, totalPages: nil, percent: row.percent, audio: row.isAudio) {
-                        PTRibbon(fraction: percent / 100).padding(.top, 4)
+                        PTVineBar(fraction: percent / 100).padding(.top, 4)
                         Text(BMPercent.label(percent) ?? "Just started")
                             .font(.ptFolio(.caption))
                             .foregroundStyle(Color.ptMuted)

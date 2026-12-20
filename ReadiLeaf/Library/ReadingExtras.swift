@@ -168,7 +168,7 @@ struct ReadingGoalCard: View {
                             .foregroundStyle(Color.ptMuted)
                         Spacer(minLength: 0)
                     }
-                    PTRibbon(fraction: fraction)
+                    PTVineBar(fraction: fraction)
                         .ptAnimation(.smooth(duration: 0.6), value: today)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if stats.currentStreak > 0 {
@@ -188,7 +188,7 @@ struct ReadingGoalCard: View {
                     if weeklyGoal > 0 {
                         let week = min(max(stats.minutesLast7Days / Double(weeklyGoal), 0), 1)
                         VStack(alignment: .leading, spacing: 6) {
-                            PTRibbon(fraction: week)
+                            PTVineBar(fraction: week)
                             Text("\(ReadingStats.duration(minutes: stats.minutesLast7Days)) of \(ReadingStats.duration(minutes: Double(weeklyGoal))) this week")
                                 .font(.caption2)
                                 .foregroundStyle(Color.ptMuted)
@@ -197,7 +197,7 @@ struct ReadingGoalCard: View {
                     // and the year's, when they have set one: what this year has reached against it
                     if let yearly = annual {
                         VStack(alignment: .leading, spacing: 6) {
-                            PTRibbon(fraction: yearly.progress(thisYear))
+                            PTVineBar(fraction: yearly.progress(thisYear))
                                 .ptAnimation(.smooth(duration: 0.6), value: thisYear.minutes)
                             Text("\(yearly.label(thisYear)) this year")
                                 .font(.caption2)
@@ -212,7 +212,7 @@ struct ReadingGoalCard: View {
                             month: calendar.component(.month, from: Date()), calendar: calendar)
                         let fraction = min(max(Double(thisMonth) / Double(max(monthlyGoal, 1)), 0), 1)
                         VStack(alignment: .leading, spacing: 6) {
-                            PTRibbon(fraction: fraction)
+                            PTVineBar(fraction: fraction)
                             Text("\(thisMonth) of \(monthlyGoal) books this month")
                                 .font(.caption2)
                                 .foregroundStyle(Color.ptMuted)
@@ -312,7 +312,7 @@ struct ReadingTile: View {
                         .foregroundStyle(Color.ptMuted)
                         .lineLimit(1)
                 }
-                PTRibbon(fraction: book.progression ?? 0)
+                PTVineBar(fraction: book.progression ?? 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

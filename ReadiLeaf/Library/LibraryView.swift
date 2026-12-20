@@ -1030,7 +1030,7 @@ struct LibraryView: View {
                             .font(.subheadline.weight(.medium))
                             .lineLimit(1)
                         if let fraction = downloadsFraction {
-                            PTRibbon(fraction: fraction)
+                            PTVineBar(fraction: fraction)
                         }
                     }
                     Spacer(minLength: 0)

@@ -85,7 +85,7 @@ struct DownloadsSheet: View {
                         .foregroundStyle(Color.ptMuted)
                 } else {
                     if let fraction = state.fraction {
-                        PTRibbon(fraction: fraction)
+                        PTVineBar(fraction: fraction)
                     } else {
                         ProgressView().controlSize(.small)
                     }
@@ -125,7 +125,7 @@ struct DownloadsSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(links.name ?? "A book from a link").font(.subheadline.weight(.medium)).lineLimit(2)
                 if let fraction = state.fraction {
-                    PTRibbon(fraction: fraction)
+                    PTVineBar(fraction: fraction)
                 } else {
                     ProgressView().controlSize(.small)
                 }

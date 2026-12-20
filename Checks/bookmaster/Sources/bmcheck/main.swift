@@ -215,6 +215,7 @@ func runData() async {
     runCoverFitChecks()
     runProminentColourChecks()
     runDockChecks()
+    runVineGeometryChecks()
     runDockLayoutChecks()
     runPortraitCoverChecks()
 }

@@ -98,7 +98,7 @@ struct BMTodayPage: View {
                             if let author = row.author {
                                 Text(author).font(.caption).foregroundStyle(Color.ptMuted).lineLimit(1)
                             }
-                            PTRibbon(fraction: percent / 100)
+                            PTVineBar(fraction: percent / 100)
                                 .padding(.top, 4)
                             Text(BMPercent.label(percent) ?? "Just started")
                                 .font(.ptFolio(.caption))
@@ -228,7 +228,7 @@ struct BMBadgeTile: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
             if !badge.earned {
-                PTRibbon(fraction: badge.progress)
+                PTVineBar(fraction: badge.progress)
                     .frame(width: 52)
             } else if let day = BMNumber.day(badge.earnedAt) {
                 Text(day).font(.system(size: 10)).foregroundStyle(Color.ptMuted)

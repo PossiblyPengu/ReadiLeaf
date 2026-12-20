@@ -32,6 +32,9 @@ struct SpineMarks: Equatable {
     var symbols: [String] = []
     /// Whether the book is finished or listened through: the small white bloom at the spine's foot.
     var finished = false
+    /// Whether the book is under way, not yet finished: a sprout at the spine's foot, the bloom's partner — the same
+    /// plant that grows along a cover's foot as far as the book is read.
+    var reading = false
 
     init(book: Book, inCloud: Bool, removed: Bool, hasAudioVersion: Bool = false) {
         if book.isAudio || hasAudioVersion { symbols.append("headphones") }
@@ -39,12 +42,13 @@ struct SpineMarks: Equatable {
         if removed { symbols.append("archivebox") }
         if book.setAside { symbols.append("book.closed") }
         finished = (book.progression ?? 0) >= BulkStatus.finishedMargin
+        reading = !finished && (book.progression ?? 0) > 0
     }
 }
 
 /// One book standing on a bookcase shelf: its spine in the cover's most prominent colour, the title and author
-/// running down it, rolled at its sides as a bound spine is — with the book's marks at its head, and the white bloom
-/// at its foot when the book is finished.
+/// running down it, rolled at its sides as a bound spine is — with the book's marks at its head, and at its foot the
+/// white bloom when the book is finished or a sprout while it is being read.
 struct BookSpine: View {
     let book: Book
     /// The spine's colour (0xRRGGBB): the cover's most prominent colour, or its jacket's cloth.
@@ -80,8 +84,8 @@ struct BookSpine: View {
         let head = max(7, w * 0.24)
         let badge = rows.isEmpty ? 0 : CGFloat(rows.count) * markSize + CGFloat(rows.count - 1) * 2
         let bloom = max(10, min(16, w * 0.52))
-        let foot = marks.finished ? bloom + max(5, w * 0.18) + 3 : 0
-        // the title runs down the spine below the marks and above the bloom, never across either
+        let foot = marks.finished || marks.reading ? bloom + max(5, w * 0.18) + 3 : 0
+        // the title runs down the spine below the marks and above the bloom or sprout, never across either
         let topInset = rows.isEmpty ? 11 : max(11, head + badge + 3)
         let bottomInset = 11 + foot
         let titleWidth = max(0, h - topInset - bottomInset)
@@ -146,9 +150,13 @@ struct BookSpine: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.top, head)
             }
-            // a finished book wears the white bloom at its foot
+            // a finished book wears the white bloom at its foot, one being read a sprout
             if marks.finished {
                 VineBloom(size: bloom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, max(5, w * 0.18))
+            } else if marks.reading {
+                PTSprout(size: bloom)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, max(5, w * 0.18))
             }

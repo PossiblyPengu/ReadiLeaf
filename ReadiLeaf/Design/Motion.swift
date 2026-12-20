@@ -440,9 +440,9 @@ private struct PTCountingText: View, Animatable {
 
 // MARK: - Celebrating
 
-/// A burst of paper in the suite's colours — a book finished, the day's goal reached. Each change of `trigger` throws
-/// one; it falls, turning and fluttering, and is gone in under three seconds. Nothing under Reduce Motion, and it never
-/// takes a touch.
+/// A burst of paper in the suite's colours, with leaves of the app's plant among it — a book finished, the day's goal
+/// reached. Each change of `trigger` throws one; it falls, turning and fluttering, and is gone in under three seconds.
+/// Nothing under Reduce Motion, and it never takes a touch.
 struct PTConfetti: View {
     let trigger: Int
     /// Where the paper is thrown from, as a share of the view's size.
@@ -497,6 +497,11 @@ private struct PTConfettiPiece {
     let colour: Int
     let delay: Double
     let round: Bool
+    /// A leaf of the app's plant (`PlantPen.leafPath`) thrown with the paper, in one of its greens.
+    let leaf: Bool
+
+    /// The greens a thrown leaf is cut from: the plant's own leaf, its young leaf, its stem and the hero's pour.
+    private static let greens: [Color] = [Color(rgb: 0x3E8A34), Color(rgb: 0x7DC152), Color(rgb: 0x9BD06C), .ptHeroA]
 
     init(seed: Int) {
         var dice = PTDice(seed: UInt64(seed + 1) &* 0x9E37_79B9)
@@ -510,6 +515,7 @@ private struct PTConfettiPiece {
         colour = Int(dice.next() * 997)
         delay = dice.next() * 0.14
         round = dice.next() < 0.22
+        leaf = !round && dice.next() < 0.32
     }
 
     func draw(in context: GraphicsContext, at time: Double, from origin: CGPoint, reach: CGFloat, palette: [Color]) {
@@ -528,6 +534,12 @@ private struct PTConfettiPiece {
         piece.translateBy(x: CGFloat(x), y: CGFloat(y))
         piece.rotate(by: .radians(spin * t))
         piece.scaleBy(x: CGFloat(cos(flip * t * .pi)), y: 1)
+        if leaf {
+            let length = Double(height) * 1.35
+            piece.translateBy(x: CGFloat(-length / 2), y: 0)
+            piece.fill(PlantPen.leafPath(length: length), with: .color(Self.greens[colour % Self.greens.count]))
+            return
+        }
         let rect = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
         let path = round ? Path(ellipseIn: CGRect(x: -width / 2, y: -width / 2, width: width, height: width))
             : Path(roundedRect: rect, cornerRadius: 1.5)

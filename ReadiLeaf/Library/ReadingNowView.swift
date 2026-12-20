@@ -292,7 +292,7 @@ struct ContinueStage: View {
                     .font(.ptFolio(.caption))
                     .foregroundStyle(.white.opacity(0.92))
             }
-            PTRibbon(fraction: fraction, onHero: true)
+            PTVineBar(fraction: fraction, onHero: true)
             if let plan {
                 // the date the reader means to finish by, and what a day of it holds — under the ribbon
                 Text(plan)

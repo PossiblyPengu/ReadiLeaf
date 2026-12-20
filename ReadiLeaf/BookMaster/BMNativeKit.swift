@@ -201,7 +201,7 @@ struct BMGoalCard: View {
                     .font(.ptFolio(.caption))
                     .foregroundStyle(Color.ptMuted)
             }
-            PTRibbon(fraction: goal.progress)
+            PTVineBar(fraction: goal.progress)
             Text(goal.figure)
                 .font(.caption)
                 .foregroundStyle(Color.ptMuted)

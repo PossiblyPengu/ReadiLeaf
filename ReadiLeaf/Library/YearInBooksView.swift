@@ -111,7 +111,7 @@ struct YearInBooksView: View {
                         .font(.ptFolio(.caption))
                         .foregroundStyle(Color.ptMuted)
                 }
-                PTRibbon(fraction: aim.progress(report))
+                PTVineBar(fraction: aim.progress(report))
                 Text(aim.label(report))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.ptMuted)
@@ -260,15 +260,9 @@ struct YearInBooksCard: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(ink)
                     }
-                    // the place toward the goal, as a bar on the card's own paper
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color(rgb: 0xE6DCCC))
-                            Capsule().fill(Color(rgb: 0x3F7A3A))
-                                .frame(width: max(proxy.size.width * aim.progress(report), 3))
-                        }
-                    }
-                    .frame(height: 6)
+                    // the place toward the goal, as the vine on the card's own paper — drawn where it is, not grown,
+                    // because the card is a picture
+                    PTVineBar(fraction: aim.progress(report), ink: .lightPaper, grows: false)
                 }
             }
             if !report.books.isEmpty {

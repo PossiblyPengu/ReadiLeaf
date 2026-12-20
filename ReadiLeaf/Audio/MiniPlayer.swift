@@ -45,8 +45,8 @@ struct MiniPlayer: View {
                 row(compact: proxy.size.width < Self.compactBelow)
             }
             .frame(height: 44)
-            // the place, as a ribbon laid under the row — the same fraction the player scrubs
-            PTRibbon(fraction: player.duration > 0 ? player.position / player.duration : 0)
+            // the place, as the vine growing under the row — the same fraction the player scrubs
+            PTVineBar(fraction: player.duration > 0 ? player.position / player.duration : 0)
                 .padding(.horizontal, 16)
         }
         // the dock's glass takes a breath of the book's colour

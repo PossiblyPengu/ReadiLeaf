@@ -167,12 +167,11 @@ struct ReadingStatsSheet: View {
             HStack(alignment: .bottom, spacing: 5) {
                 ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                     VStack(spacing: 5) {
-                        Capsule()
-                            .fill(day.minutes > 0 ? AnyShapeStyle(LinearGradient.ptGem) : AnyShapeStyle(Color.ptAccent.opacity(0.14)))
-                            .frame(height: max(4, 64 * day.minutes / peak))
-                            // each day's bar rises from the floor a beat after the one before it
-                            .scaleEffect(x: 1, y: risen ? 1 : 0.02, anchor: .bottom)
-                            .ptAnimation(.spring(duration: 0.7, bounce: 0.3).delay(0.35 + Double(index) * 0.04), value: risen)
+                        // each day a shoot as tall as its reading, a seed on the ground for a day with none — and
+                        // each one grows up out of the ground a beat after the one before it
+                        PTDayShoot(share: day.minutes / peak, growth: risen ? 1 : 0, index: index)
+                            .frame(height: 76)
+                            .ptAnimation(.spring(duration: 0.8, bounce: 0.25).delay(0.35 + Double(index) * 0.04), value: risen)
                         Text(day.date.formatted(.dateTime.weekday(.narrow)))
                             .font(.caption2)
                             .foregroundStyle(Color.ptMuted)
@@ -182,7 +181,7 @@ struct ReadingStatsSheet: View {
                     .accessibilityLabel("\(day.date.formatted(.dateTime.weekday(.wide))), \(ReadingStats.duration(minutes: day.minutes))")
                 }
             }
-            .frame(height: 84, alignment: .bottom)
+            .frame(height: 96, alignment: .bottom)
             .onAppear { risen = true }
         }
         .padding(14)
