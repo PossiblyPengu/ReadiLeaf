@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The app's one plant, drawn the same wherever it grows: wrapping a book's foot as far as the book is read (`BookVine`),
+// The app's one plant, drawn the same wherever it grows: along a book's foot as far as the book is read (`BookVine`),
 // along every bar that says how far something has come (`PTVineBar`), up a day's shoot in the reading chart
 // (`PTDayShoot`), at a spine's foot while its book is being read (`PTSprout`), in the white bloom a finished book wears
 // (`VineBloom`), as the leaf that leads a section's head (`PTLeafMark`) and the sprig between a jacket's title and author
@@ -335,51 +335,56 @@ enum PlantPen {
     /// How broad each leaf of a cover vine shows, by turns: leaves turned a little from the eye are narrower.
     private static let breadths = [1.0, 0.8, 0.94, 0.72, 0.9, 0.84, 1.0, 0.76]
 
-    /// The vine wrapping a book's foot (`BookVine`), laid out by `VineGeometry.CoverLayout`. It is a real plant on the
-    /// book: where it goes round behind the book, all that shows is what hangs below the edge, cut off by the book and
-    /// in its shade; in front, the stem, its tendrils and the seeds lie against the board and cast a tight shadow on it,
-    /// the stem darkening as it turns under the foot, and the leaves stand off it and cast theirs further and softer,
-    /// down and to the right, away from the light.
+    /// The vine along a book's foot (`BookVine`), laid out by `VineGeometry.CoverLayout`. It is a real plant on the
+    /// book: one stem on the board, its arms wrapped round the foot — over the edge in front, darkening as they turn
+    /// under it, and behind the book showing only where they hang below the edge, cut off by the book and in its shade.
+    /// The stem, its arms and tendrils and the seeds lie against the board and cast a tight shadow on it; the leaves
+    /// stand off it and cast theirs further and softer, down and to the right, away from the light.
     static func coverVine(_ context: GraphicsContext, plan: VineGeometry.CoverLayout, progress: Double, finished: Bool) {
         let ink = PlantInk.cover
+        var armInk = ink
+        armInk.stemOld = Color(rgb: 0x6C9B3D)
         let w = plan.width, u = max(1, w / 112)
         let p = finished ? 1 : min(max(progress, 0), 1)
-        let s = plan.share(p)
-        let parts = plan.parts(progress: p)
+        let arms = plan.arms(progress: p)
         let below = Path(CGRect(x: -2, y: plan.height, width: w + 4, height: plan.overhang + 4))
-        // behind the book: only what hangs below its edge, in its shade
+        // behind the book: what shows of each arm below its edge, in its shade
         var behind = context
         behind.clip(to: below)
-        for part in parts where part.behind {
-            let band = VineGeometry.stemBand(plan.track, to: s, base: plan.stemBase, tip: plan.stemTip, from: -0.5,
-                                             to: 0.5, part: (part.from, part.to))
+        for (arm, grown) in arms where grown > arm.under {
+            let band = VineGeometry.stemBand(arm.track, to: grown, base: plan.armBase, tip: plan.armTip, from: -0.5,
+                                             to: 0.5, part: (arm.under, grown))
             guard band.count > 2 else { continue }
             let shape = line(band, closed: true)
-            if let edge = ink.edge { behind.stroke(shape, with: .color(edge), lineWidth: max(0.6, plan.stemBase * 0.3)) }
-            behind.fill(shape, with: .color(ink.stemOld))
-            behind.fill(shape, with: .color(.black.opacity(0.42)))
+            if let edge = ink.edge { behind.stroke(shape, with: .color(edge), lineWidth: plan.armEdge) }
+            behind.fill(shape, with: .color(armInk.stemOld))
+            behind.fill(shape, with: .color(.black.opacity(0.45)))
         }
         // against the board
         shadowed(context, colour: ink.shadow, radius: 0.7 * u, x: 0.45 * u, y: 0.75 * u) { c in
-            if !finished { seeds(c, plan.seeds(progress: p), radius: max(0.8, w * 0.0082), ink: ink) }
-            // tendrils, under the stem
-            for curl in plan.tendrils(progress: p) {
-                tendril(c, curl, width: max(0.7, w * 0.0075), ink: ink)
+            if !finished {
+                seeds(c, VineGeometry.trail(on: plan.track, from: p, spacing: max(3.4, w * 0.034)),
+                      radius: max(0.8, w * 0.0082), ink: ink)
             }
-            for part in parts where !part.behind {
-                stem(c, track: plan.track, to: s, base: plan.stemBase, tip: plan.stemTip, ink: ink,
-                     part: (part.from, part.to))
+            // tendrils and arms, under the stem, so it covers where they leave it
+            for at in plan.tendrils where p >= at + 0.05 {
+                tendril(c, plan.tendril(at: at), width: max(0.7, w * 0.0075), ink: ink)
             }
+            for (arm, grown) in arms {
+                stem(c, track: arm.track, to: grown, base: plan.armBase, tip: plan.armTip, ink: armInk,
+                     part: (0, min(grown, arm.under)))
+            }
+            stem(c, track: plan.track, to: p, base: plan.stemBase, tip: plan.stemTip, ink: ink)
         }
-        // the stem going under the book's foot passes into its shade
+        // an arm turning under the book's foot passes into its shade
         var under = context
         under.clip(to: below)
-        for part in parts where !part.behind {
-            let band = VineGeometry.stemBand(plan.track, to: s, base: plan.stemBase, tip: plan.stemTip, from: -0.5,
-                                             to: 0.5, part: (part.from, part.to))
+        for (arm, grown) in arms {
+            let band = VineGeometry.stemBand(arm.track, to: grown, base: plan.armBase, tip: plan.armTip, from: -0.5,
+                                             to: 0.5, part: (0, min(grown, arm.under)))
             guard band.count > 2 else { continue }
             under.fill(line(band, closed: true), with: .linearGradient(
-                Gradient(colors: [.black.opacity(0), .black.opacity(0.4)]),
+                Gradient(colors: [.black.opacity(0), .black.opacity(0.42)]),
                 startPoint: CGPoint(x: 0, y: plan.height), endPoint: CGPoint(x: 0, y: plan.height + plan.under)))
         }
         // standing off it
@@ -502,15 +507,15 @@ enum PlantPen {
 
 // MARK: - Views
 
-/// How far a book has been read, as a vine wrapping the book's foot: rooted at the spine, along the board just above
-/// the edge, then over the edge and under the book, round behind it and back up over the edge in front further along
-/// — twice on a cover, once on a thumbnail — thickening as it ages and thinning toward its tip; leaves that reach up
-/// over the board and trail down over the edge by turns, opening small as the tip passes them and growing on behind it;
-/// tendrils curling up to grip the board; two young leaves at the tip where the reader is, and a trail of seeds on to
-/// the fore-edge. A finished book ends in a white bloom. It is a real plant on the book, lit as the book is: round,
-/// folded and glossy, lying against the board and casting its shadow on it. Organic rather than a filled bar, and kept to the cover's last tenth or so, so it leaves the
-/// title and art alone. It reaches a few points past the cover's foot (`CoverLayout.overhang`), drawn over what is
-/// under it; a book read further while its cover is in view grows its vine on to the new place.
+/// How far a book has been read, as a vine along the book's foot: one stem from the spine, lying on the board just
+/// above the bottom edge, thickening as it ages and thinning toward its tip; leaves that reach up over the board and
+/// trail toward the edge by turns, opening small as the tip passes them and growing on behind it; tendrils curling up
+/// to grip the board; arms it puts out as it goes, reaching over the edge and wrapping round under the book's foot;
+/// two young leaves at the tip where the reader is, and a trail of seeds on to the fore-edge. A finished book ends in a
+/// white bloom. It is a real plant on the book, lit as the book is: round, folded and glossy, lying against the board
+/// and casting its shadow on it. Organic rather than a filled bar, and kept to the cover's last tenth or so, so it
+/// leaves the title and art alone. It reaches a few points past the cover's foot (`CoverLayout.overhang`), drawn over
+/// what is under it; a book read further while its cover is in view grows its vine on to the new place.
 struct BookVine: View, Animatable {
     var progress: Double
     let width: CGFloat

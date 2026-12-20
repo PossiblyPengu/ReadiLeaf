@@ -2,7 +2,7 @@ import Foundation
 
 /// The app's one plant (`VineGeometry`): a stem measured by its length, thinning toward its tip, leaves that open as it
 /// passes them and lean forward on alternating sides (or up and over an edge), tendrils that curl, seeds on ahead, one
-/// leaf outline, and a cover's vine that wraps the book's foot and keeps to it.
+/// leaf outline, and a cover's vine along the book's foot, its arms wrapped round it, that keeps to it.
 func runVineGeometryChecks() {
     section("Vine: the plant's shapes")
     typealias P = VineGeometry.Point
@@ -21,37 +21,20 @@ func runVineGeometryChecks() {
     let grown = straight.grown(to: 0.42)
     check("a stem grown to a share ends exactly there", grown.last == straight.point(at: 0.42) && grown.first == P(0, 0))
 
-    // the cover's vine: wrapping the book's foot, even by length round its bends
-    let w = 120.0, h = 180.0, foot = 179.2, rise = 3.2, under = 3.5
-    let laid = VineGeometry.coverTrack(width: w, edge: foot, bottom: h, rise: rise, under: under, narrow: false)
-    let cover = laid.track
-    let marks = (0 ... 100).map { cover.point(at: Double($0) / 100) }
+    // the cover's vine: along the book's bottom edge, even by length round its bends
+    let w = 120.0, h = 180.0, rise = 3.2, dip = 1.0
+    let cover = VineGeometry.coverTrack(width: w, edge: h, rise: rise, dip: dip)
+    let marks = (0 ... 10).map { cover.point(at: Double($0) / 10) }
     let steps = zip(marks, marks.dropFirst()).map { $0.distance(to: $1) }
     let even = (steps.max() ?? 0) / max(steps.min() ?? 1, 1e-9)
-    check("places along a cover's vine are evenly spaced by length, bends and all", even < 1.1, "\(even)")
+    check("places along a cover's vine are evenly spaced by length, bends and all", even < 1.08, "\(even)")
     let ys = cover.points.map(\.y)
-    check("the vine keeps to the book's foot: up onto the board a little over its rise, under the foot no more than asked",
-          ys.allSatisfy { $0 >= foot - rise * 1.5 && $0 <= h + under + 1e-6 }, "\(ys.min()!)…\(ys.max()!)")
-    check("and wanders up onto the board between", ys.min()! < foot - rise * 0.8)
-    check("it grows from the spine itself toward the fore-edge, only ever forward",
-          cover.points.first!.x < w * 0.01 && cover.points.last!.x > w * 0.9 && cover.points.allSatisfy { $0.x <= w }
-          && zip(cover.points, cover.points.dropFirst()).allSatisfy { $1.x >= $0.x - 1e-9 })
-    check("it wraps the book twice: each time down under the foot, and back under it further along",
-          laid.wraps.count == 2 && laid.wraps.allSatisfy { wrap in
-              abs(cover.point(at: wrap.under).y - (h + under)) < 0.05 && abs(cover.point(at: wrap.over).y - (h + under)) < 0.05
-                  && wrap.over > wrap.under
-          } && laid.wraps[0].over < laid.wraps[1].under)
-    check("between, it is behind the book: up past the edge, hidden",
-          laid.wraps.allSatisfy { wrap in
-              cover.points.indices.contains { i in
-                  let at = cover.lengths[i] / cover.total
-                  return at > wrap.under && at < wrap.over && cover.points[i].y < h - rise * 0.5
-              }
-          })
-    check("and in front of it the rest of the way: on the board, or over its edge on the way under",
-          [0.1, 0.5, 0.95].allSatisfy { cover.point(at: $0).y < h })
-    let thumbTrack = VineGeometry.coverTrack(width: 56, edge: 83.6, bottom: 84, rise: 1.6, under: 2.2, narrow: true)
-    check("a thumbnail's vine wraps the book once", thumbTrack.wraps.count == 1)
+    check("the vine keeps to the edge: up onto the board no more than its rise, over the edge no more than its dip",
+          ys.allSatisfy { $0 >= h - rise - 0.01 && $0 <= h + dip + 0.01 }, "\(ys.min()!)…\(ys.max()!)")
+    check("and wanders, as a creeper does along a ledge: up onto the board and back down to the edge",
+          ys.min()! < h - rise * 0.5 && ys.max()! > h - rise * 0.1, "\(ys.min()!)…\(ys.max()!)")
+    check("it grows from the spine itself toward the fore-edge",
+          cover.points.first!.x < w * 0.01 && cover.points.last!.x > w * 0.9 && cover.points.allSatisfy { $0.x <= w })
 
     // the stem: thick at its root, thin at its tip
     let outline = VineGeometry.stemOutline(cover, to: 0.6, base: 3, tip: 1)
@@ -74,7 +57,7 @@ func runVineGeometryChecks() {
     check("the shaded band on its lower side", shaded.allSatisfy { $0.y >= -1e-9 && $0.y <= 2 + 1e-9 })
     check("the whole width is the outline",
           VineGeometry.stemBand(cover, to: 0.6, base: 3, tip: 1, from: -0.5, to: 0.5) == outline)
-    // a stem drawn in parts, in front of the book and behind it
+    // a stem drawn in parts: an arm in front of the book and behind it
     let piece = VineGeometry.stemBand(straight, to: 1, base: 4, tip: 2, from: -0.5, to: 0.5, part: (0.25, 0.75))
     check("a part of a stem runs from where it is asked to where it is asked",
           near(piece.first!.x, 25) && near(piece.last!.x, 25) && near(piece[piece.count / 2 - 1].x, 75))
@@ -147,8 +130,7 @@ func runVineGeometryChecks() {
                 }
                 drawn += pts
             }
-            let stem = VineGeometry.stemOutline(plan.track, to: plan.share(progress), base: plan.stemBase,
-                                                tip: plan.stemTip)
+            let stem = VineGeometry.stemOutline(plan.track, to: progress, base: plan.stemBase, tip: plan.stemTip)
             if !stem.allSatisfy({ onBoard($0, pad: edgeHalf) }) { spills.append("stem w\(Int(coverWidth)) p\(progress)") }
             drawn += stem
             let tip = plan.tip(progress: progress), a = atan2(tip.heading.y, tip.heading.x)
@@ -157,9 +139,18 @@ func runVineGeometryChecks() {
                 if !pts.allSatisfy({ onBoard($0, pad: 0.3) }) { spills.append("shoot w\(Int(coverWidth)) p\(progress)") }
                 drawn += pts
             }
-            for curl in plan.tendrils(progress: progress) {
+            for at in plan.tendrils where progress >= at + 0.05 {
+                let curl = plan.tendril(at: at)
                 if !curl.allSatisfy({ onBoard($0, pad: 1) }) { spills.append("tendril w\(Int(coverWidth)) p\(progress)") }
                 drawn += curl
+            }
+            for (arm, grown) in plan.arms(progress: progress) {
+                let band = VineGeometry.stemBand(arm.track, to: grown, base: plan.armBase, tip: plan.armTip, from: -0.5,
+                                                 to: 0.5)
+                if !band.allSatisfy({ onBoard($0, pad: plan.armEdge / 2) }) {
+                    spills.append("arm w\(Int(coverWidth)) p\(progress) at \(arm.at)")
+                }
+                drawn += band
             }
             tallest = max(tallest, (bottom - (drawn.map(\.y).min() ?? bottom)) / bottom)
         }
@@ -167,7 +158,7 @@ func runVineGeometryChecks() {
         if bloom.centre.y + bloom.size * 0.5 > bottom + 0.01 || bloom.centre.x + bloom.size * 0.5 > coverWidth {
             spills.append("bloom w\(Int(coverWidth))")
         }
-        if !plan.seeds(progress: 0.2).allSatisfy({ onBoard($0, pad: 1) }) {
+        if !VineGeometry.trail(on: plan.track, from: 0.2, spacing: 4).allSatisfy({ onBoard($0, pad: 1) }) {
             spills.append("seeds w\(Int(coverWidth))")
         }
     }
@@ -178,45 +169,37 @@ func runVineGeometryChecks() {
     check("and keeps low: the whole plant in the cover's last sixth, leaving the title and art alone",
           tallest < 1.0 / 6, "\(tallest)")
     let thumb = VineGeometry.CoverLayout(width: 56, height: 84), tile = VineGeometry.CoverLayout(width: 112, height: 168)
-    check("the plant reaches below the edge as well as above it: it grows along the edge, not near it",
-          tile.leaves(progress: 1).contains { $0.leaf.side < 0 }
-          && VineGeometry.stemOutline(tile.track, to: 1, base: tile.stemBase, tip: tile.stemTip).contains { $0.y > tile.height }
-          && tile.track.points.contains { $0.y < tile.height - tile.rise * 0.5 })
-    check("a thumbnail's vine has fewer leaves and one tendril, and wraps the book once",
-          thumb.narrow && thumb.nodes.count < tile.nodes.count && thumb.tendrils.count == 1 && thumb.wraps.count == 1
-          && tile.wraps.count == 2)
-    // a reader's place is a share of the vine that shows
-    let places = (0 ... 400).map { Double($0) / 400 }
-    let shares = places.map { tile.share($0) }
-    check("a reader's place starts at the root and ends at the tip, and only ever grows",
-          shares.first == 0 && near(shares.last!, 1) && zip(shares, shares.dropFirst()).allSatisfy { $1 >= $0 })
-    check("and never rests on its way round the book: its tip is always on the board",
-          shares.allSatisfy { s in !tile.wraps.contains { s > $0.from + 1e-9 && s < $0.to } }
-          && places.allSatisfy { tile.tip(progress: $0).point.y <= tile.height + 1e-6 })
-    check("each way round goes over the edge, under the foot, behind and back, in that order",
-          (tile.wraps + thumb.wraps).allSatisfy { $0.from < $0.under && $0.under < $0.over && $0.over < $0.to })
-    let showing = tile.track.total * (1 - tile.wraps.reduce(0) { $0 + $1.to - $1.from })
-    check("the same reading grows the vine on the board by the same length, wherever it is",
-          [(0.05, 0.1), (0.5, 0.55), (0.9, 0.95)].allSatisfy { a, b in
-              let crossing = tile.wraps.contains { tile.share(a) < $0.from && tile.share(b) > $0.from }
-              return crossing || near((tile.share(b) - tile.share(a)) * tile.track.total, (b - a) * showing, 1e-6)
-          })
-    for progress in [0.1, 0.33, 0.5, 0.8, 1.0] {
-        let parts = tile.parts(progress: progress)
-        let joined = zip(parts, parts.dropFirst()).allSatisfy { near($0.to, $1.from) && $0.behind != $1.behind }
-        let behindAt = parts.filter(\.behind).map(\.from)
-        check("grown to \(progress), the stem is in parts, in front and behind by turns, root to tip",
-              joined && parts.first?.from == 0 && near(parts.last!.to, tile.share(progress))
-              && behindAt.allSatisfy { at in tile.wraps.contains { near($0.under, at) } })
+    let stemLine = VineGeometry.stemOutline(tile.track, to: 1, base: tile.stemBase, tip: tile.stemTip)
+    check("the stem lies on the board along the foot: down to the edge at its lowest, never over it",
+          stemLine.allSatisfy { $0.y <= tile.height + 1e-6 } && stemLine.contains { $0.y > tile.height - 0.8 }
+          && tile.track.points.contains { $0.y < tile.foot - tile.rise * 0.5 })
+    check("it is one stem, root to tip, unbroken", zip(tile.track.points, tile.track.points.dropFirst()).allSatisfy {
+        $0.distance(to: $1) < tile.width * 0.05
+    })
+    check("a thumbnail's vine has fewer leaves, one tendril and fewer arms",
+          thumb.narrow && thumb.nodes.count < tile.nodes.count && thumb.tendrils.count == 1
+          && thumb.arms.count == 2 && tile.arms.count == 3)
+    // its arms wrap the book's foot
+    for (name, plan) in [("a cover", tile), ("a thumbnail", thumb)] {
+        check("\(name)'s arms each leave the stem where they grow from",
+              plan.arms.allSatisfy { $0.track.points.first!.distance(to: plan.track.point(at: $0.at)) < 1e-6 })
+        check("reach over the edge and under the book's foot, as deep as it says, at the turn",
+              plan.arms.allSatisfy { arm in
+                  let lowest = arm.track.points.map(\.y).max()!
+                  return abs(lowest - (plan.height + plan.under)) < 0.05
+                      && abs(arm.track.point(at: arm.under).y - lowest) < 1e-6 && arm.under > 0.3 && arm.under < 0.8
+              })
+        check("and come back up behind the book, past its edge, where it hides them",
+              plan.arms.allSatisfy { $0.track.points.last!.y < plan.height - plan.under * 0.3 })
+        check("going only forward, toward the fore-edge",
+              plan.arms.allSatisfy { arm in zip(arm.track.points, arm.track.points.dropFirst()).allSatisfy { $1.x >= $0.x - 1e-9 } })
+        check("each put out between two leaves", plan.arms.allSatisfy { arm in !plan.nodes.contains { abs($0 - arm.at) < 0.03 } })
+        let first = plan.arms[0].at
+        check("none before the tip has passed it; growing once it has; full grown a little further on",
+              plan.arms(progress: first).isEmpty
+              && plan.arms(progress: first + 0.05).first.map { $0.grown > 0 && $0.grown < 1 } == true
+              && plan.arms(progress: first + 0.2).first?.grown == 1 && plan.arms(progress: 1).count == plan.arms.count)
     }
-    check("no leaf grows where the stem is behind the book or passing under it",
-          tile.leaves(progress: 1).allSatisfy { leaf in
-              !tile.wraps.contains { leaf.leaf.at > $0.from && leaf.leaf.at < $0.to }
-          } && tile.leaves(progress: 1).count >= 8)
-    check("nor any tendril", tile.tendrils.allSatisfy { at in !tile.wraps.contains { at > $0.from && at < $0.to } })
-    check("and the seeds of the way ahead lie on the board",
-          [0.0, 0.3, 0.6].allSatisfy { tile.seeds(progress: $0).allSatisfy { $0.y <= tile.foot + tile.stemBase * 0.25 + 1e-9 } }
-          && tile.seeds(progress: 0).count > 10)
     check("leaves differ a little in size and angle", Set(tile.leaves(progress: 1).map { ($0.length * 100).rounded() }).count > 3)
 
     // tendrils curl

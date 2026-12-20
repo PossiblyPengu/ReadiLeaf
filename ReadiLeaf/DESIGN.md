@@ -89,21 +89,19 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   progress), a file missing or a text version, set aside — the poured leaf green (`LinearGradient.ptGem`)
   with `ptOnAccent` ink, or a quiet muted, amber or brick ribbon for the reader's own mark, one that needs
   a look or one that failed, rolled at its sides, cut to a point at its foot and casting a shadow on the
-  art. `BookVine`: the plant (below) wraps the book's foot, rooted at the spine as though it came round from
-  behind the book: along the board just above the edge, wandering a little up onto it, then over the edge and under
-  the foot, round behind the book and back under the foot to climb over the edge in front further along — twice on a
-  cover, once on a thumbnail (`VineGeometry.coverTrack`, checked). Seen from the front, the strand going under slants
-  down one way and the strand coming back from behind slants up the other, as a vine coiled round a thing does; what
-  is behind the book shows only where it hangs below the edge, cut off by the book and in its shade, and the stem
-  darkens as it turns under the foot. Leaves reach up over the board and trail down over the edge by turns, none
-  where it goes round; tendrils curl up to grip the board; the seeds of the way still to go lie on the board, with a
-  gap where the way goes round. A reader's place is measured along the vine on the board: a way round the book takes
-  none of it and is passed in a step, so the tip is always on the board — never a straight track or a bar of fill. It
-  is a real plant on a real book, lit from the upper left as the book is: the stem, its tendrils and the seeds lie
-  against the board and cast a tight shadow on it, and the leaves stand off it and cast theirs further and softer.
-  Kept to the cover's last tenth or so, it leaves the title and the art's own lettering alone, and reaches past the
-  foot by a few points at most (`VineGeometry.CoverLayout.overhang`, checked) — a grid sets a title 8 points under
-  the cover, clear of it. The art stays whole but for what hangs over it.
+  art. `BookVine`: the plant (below) grows along the book's foot as one unbroken stem, rooted at the spine as though
+  it came round from behind the book and lying on the board just above the bottom edge, its lower side on the edge
+  where it wanders lowest; leaves reach up over the board and trail toward the edge by turns; tendrils curl up to grip
+  the board; and as it grows it puts out arms between its leaves (`VineGeometry.Arm`, checked — three on a cover, two
+  on a thumbnail), each reaching forward and down over the edge, round under the foot and up behind the book, so the
+  vine holds the book. An arm is drawn over the edge in front, darkening as it turns under the foot, and behind the
+  book shows only where it hangs below the edge, cut off by the book and in its shade. All of it as far as the reader
+  is through the book, never a straight track or a bar of fill. It is a real plant on a real book, lit from the upper
+  left as the book is: the stem, its arms and tendrils and the seeds lie against the board and cast a tight shadow on
+  it, and the leaves stand off it and cast theirs further and softer. Kept to the cover's last tenth or so, it leaves
+  the title and the art's own lettering alone, and reaches past the foot by a few points at most
+  (`VineGeometry.CoverLayout.overhang`, checked) — a grid sets a title 8 points under the cover, clear of it. The art
+  stays whole but for what hangs over it.
 - **One plant, everywhere** (`Design/Botany.swift`; its shapes `Design/VineGeometry.swift`, Linux-checked). Where
   anything grows — a book read, a download coming down, a goal, a badge, a level, a day's reading — it is the same
   plant drawn by the same pen (`PlantPen`): a stem thick at its root and thinning toward its tip, measured by length
@@ -118,8 +116,8 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   along the lit half; the seeds beads, the bloom's petals cupped toward a domed heart. Its inks (`PlantInk`): over a
   cover the living greens of a plant in a fine dark rim, fully modelled, the same in both schemes because a jacket's
   colour has nothing to do with the scheme (the poured `ptGem` green vanished on a dark jacket and a pale one); on the
-  app's paper the leaf greens, modelled more gently, with seeds in `ptMuted`; on a pour, flat white. It wraps a book's
-  foot (`BookVine`), grows along every progress bar (`PTVineBar` — the only bar; there is no bar of fill), up each day
+  app's paper the leaf greens, modelled more gently, with seeds in `ptMuted`; on a pour, flat white. It grows along a
+  book's foot (`BookVine`), along every progress bar (`PTVineBar` — the only bar; there is no bar of fill), up each day
   of the reading chart as a shoot as tall as the day's reading, a seed on the ground for a day with none
   (`PTDayShoot`); a spine in the bookcase wears a sprout at its foot while its book is read and the bloom once it is
   finished (`PTSprout`, `VineBloom`); a section's head is led by a single leaf as a book's section is by its fleuron
