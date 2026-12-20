@@ -25,6 +25,11 @@ struct LibraryView: View {
     /// On until turned off: a library of series reads as series, and a book outside one stays in the wall.
     @AppStorage("libraryGroupSeries") private var groupSeries = true
 
+    /// The series folded away, kept between launches (`SeriesFolds`): a folded series keeps its heading and loses its
+    /// books and the way to its next volume, so a long library reads as a list of series. Every series is open while
+    /// books are being selected (`isFolded`).
+    @AppStorage("libraryCollapsedSeries") private var foldedRaw = ""
+
     // select mode
     @State private var selecting = false
     @State private var selected: Set<UUID> = []
@@ -443,6 +448,8 @@ struct LibraryView: View {
             .padding(.bottom, 24)
             // a download starting, a book that is in, or one that stopped eases rather than snapping the wall
             .ptAnimation(.smooth(duration: 0.35), value: downloads.busyCount + downloads.failedCount)
+            // and a series folding or opening: its books ease away or in, and the chevron turns
+            .ptAnimation(.smooth(duration: 0.3), value: foldedRaw)
         }
         .ptSoftScrollEdges()
         .ptDockScroll()
@@ -464,22 +471,27 @@ struct LibraryView: View {
         // the books with no file here, worked out once for the page: no series heading offers to queue them
         let away = away
         if !books.isEmpty {
-            if activeShelfKey == Self.seriesKey, authorFilter == nil, !searching {
+            switch seriesLayout {
+            case .shelf:
                 ForEach(SeriesShelf.groups(books)) { series in seriesSection(series, away: away) }
-            } else if order == .series, !searching {
+            case .runs:
                 // a series together, under its name
                 let grouped = SeriesShelf.groups(books)
                 ForEach(seriesSections(books), id: \.title) { section in
                     VStack(alignment: .leading, spacing: 12) {
                         runHeading(section, grouped: grouped, away: away)
-                        BookGrid(books: section.books, selection: selecting ? $selected : nil, layout: layout,
-                                 dragsToShelves: true)
-                            .padding(.horizontal, 18)
+                        // a folded series keeps its heading alone ("Other books" has no series to fold)
+                        if section.books.first?.series == nil || !isFolded(section.title) {
+                            BookGrid(books: section.books, selection: selecting ? $selected : nil, layout: layout,
+                                     dragsToShelves: true)
+                                .padding(.horizontal, 18)
+                                .transition(.opacity)
+                        }
                     }
                 }
-            } else if groupSeries, order != .yours, !searching, authorFilter == nil {
+            case .gathered:
                 gathered(books, away: away)
-            } else {
+            case nil:
                 // the wall keeps a margin from the edges of the screen — a cover cut by the bezel is no cover
                 BookGrid(books: books, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
                     .padding(.horizontal, 18)
@@ -488,6 +500,40 @@ struct LibraryView: View {
             emptyShelf
         }
     }
+
+    /// How the wall gathers its series just now, if it does: one series at a time on the Series shelf, one run per
+    /// series in series order, or — with the series gathered — each series of more than one volume under its own name.
+    /// Nil is the plain wall: a search, an author's books, the reader's own order, or the gathering turned off.
+    private enum SeriesLayout { case shelf, runs, gathered }
+
+    private var seriesLayout: SeriesLayout? {
+        guard !searching else { return nil }
+        if activeShelfKey == Self.seriesKey, authorFilter == nil { return .shelf }
+        if order == .series { return .runs }
+        if groupSeries, order != .yours, authorFilter == nil { return .gathered }
+        return nil
+    }
+
+    /// Whether the wall has series headings to fold or open all at once.
+    private var foldsSeries: Bool {
+        library.books.contains { $0.series != nil } && seriesLayout != nil
+    }
+
+    /// The series whose headings the wall shows now — what "Collapse All Series" and "Expand All Series" act on, and
+    /// so never a series the reader has filtered out of sight.
+    private var shownSeries: [String] {
+        let books = visible
+        switch seriesLayout {
+        case .shelf: return SeriesShelf.groups(books).map(\.name)
+        case .runs: return seriesSections(books).compactMap { $0.books.first?.series }
+        case .gathered: return SeriesShelf.gathered(books).series.map(\.name)
+        case nil: return []
+        }
+    }
+
+    /// Whether the series is folded away just now. Never while books are being selected: every series is open then,
+    /// so Select All takes in no book that is out of sight.
+    private func isFolded(_ name: String) -> Bool { !selecting && SeriesFolds.isFolded(name, in: foldedRaw) }
 
     /// The books with no file here to play: still in Google Drive, or their file has gone from the phone. An audiobook
     /// there cannot join the line.
@@ -515,26 +561,75 @@ struct LibraryView: View {
         }
     }
 
-    /// A run's heading in series order: a series' own, with its hold menu when two or more of its audiobooks are on
-    /// the phone — or the plain "Other books".
+    /// A run's heading in series order: a series' own, which folds the run with a tap and has its hold menu when two or
+    /// more of its audiobooks are on the phone — or the plain "Other books", which has nothing to fold.
     @ViewBuilder
     private func runHeading(_ section: (title: String, books: [Book]), grouped: [SeriesShelf.Series],
                             away: Set<UUID>) -> some View {
-        let heading = Text(section.title)
-            .font(.ptDisplay(.title3))
-            .padding(.horizontal, 18)
-            .accessibilityAddTraits(.isHeader)
         let key = section.books.first?.series.map(SeriesShelf.key)
-        if let series = key.flatMap({ k in grouped.first { $0.key == k } }),
-           SeriesShelf.audiobooks(everyEdition(of: series), away: away).count >= 2 {
-            heading.contextMenu {
-                Button { queue(series) } label: {
-                    Label("Queue the Series", systemImage: "text.badge.plus")
+        if let series = key.flatMap({ k in grouped.first { $0.key == k } }) {
+            // a series' heading folds it, as on the series shelf
+            let heading = foldHeading(section.title, detail: readLine(series), folded: isFolded(section.title))
+            if SeriesShelf.audiobooks(everyEdition(of: series), away: away).count >= 2 {
+                heading.contextMenu {
+                    Button { queue(series) } label: {
+                        Label("Queue the Series", systemImage: "text.badge.plus")
+                    }
                 }
+            } else {
+                heading
             }
         } else {
-            heading
+            Text(section.title)
+                .font(.ptDisplay(.title3))
+                .padding(.horizontal, 18)
+                .accessibilityAddTraits(.isHeader)
         }
+    }
+
+    /// A series' heading: its name and how far through it the reader is, and a chevron turned to say whether its books
+    /// are shown. A tap folds it or opens it (`SeriesFolds`). While books are being selected there is nothing to fold:
+    /// it is only the words.
+    @ViewBuilder
+    private func foldHeading(_ name: String, detail: String, folded: Bool) -> some View {
+        let row = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if !selecting {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Color.ptMuted)
+                    .rotationEffect(.degrees(folded ? 0 : 90))
+                    .frame(width: 12)
+                    .accessibilityHidden(true)
+            }
+            Text(name).font(.ptDisplay(.title3)).multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+            Text(detail)
+                .font(.ptFolio(.caption))
+                .foregroundStyle(Color.ptMuted)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        if selecting {
+            row
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            Button { toggleFold(name) } label: { row }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(folded ? "Collapsed" : "Expanded")
+                .accessibilityHint(folded ? "Shows its books" : "Hides its books")
+        }
+    }
+
+    private func toggleFold(_ name: String) {
+        foldedRaw = SeriesFolds.toggled(name, in: foldedRaw)
+    }
+
+    /// "3 of 7 read", or "All 7 read" — how far through a series the reader is.
+    private func readLine(_ series: SeriesShelf.Series) -> String {
+        series.finished == series.volumes ? "All \(series.volumes) read" : "\(series.finished) of \(series.volumes) read"
     }
 
     /// Nothing on this shelf — or nothing at all — with the way out of it.
@@ -726,19 +821,13 @@ struct LibraryView: View {
     private static func countNoun(_ key: String) -> String { key == seriesKey ? "series" : "books" }
 
     /// One series: its name, how many of its volumes are read, a way straight into the next, and its books in order.
-    /// Held, the heading queues the series' audiobooks — when two or more of them are on the phone.
+    /// A tap on the heading folds the series to that heading alone, and opens it again. Held, the heading queues the
+    /// series' audiobooks — when two or more of them are on the phone.
     private func seriesSection(_ series: SeriesShelf.Series, away: Set<UUID>) -> some View {
         let all = everyEdition(of: series)
-        let heading = HStack(alignment: .firstTextBaseline) {
-            Text(series.name).font(.ptDisplay(.title3))
-            Spacer(minLength: 8)
-            Text(series.finished == series.volumes ? "All \(series.volumes) read" : "\(series.finished) of \(series.volumes) read")
-                .font(.ptFolio(.caption))
-                .foregroundStyle(Color.ptMuted)
-        }
-        .accessibilityElement(children: .combine)
-        .padding(.horizontal, 18)
-        return VStack(alignment: .leading, spacing: 10) {
+        let folded = isFolded(series.name)
+        let heading = foldHeading(series.name, detail: readLine(series), folded: folded)
+        return VStack(alignment: .leading, spacing: 6) {
             if SeriesShelf.audiobooks(all, away: away).count >= 2 {
                 heading.contextMenu {
                     Button { queue(series) } label: {
@@ -748,21 +837,28 @@ struct LibraryView: View {
             } else {
                 heading
             }
-            if let next = series.next, !selecting {
-                Button { router.open(next, library: library) } label: {
-                    Label {
-                        Text("Next: \(next.title)").lineLimit(1)
-                    } icon: {
-                        Image(systemName: next.isAudio ? "headphones" : "book")
+            // a folded series is its heading alone: its books, and the way to the next of them, are one tap away
+            if !folded {
+                if let next = series.next, !selecting {
+                    Button { router.open(next, library: library) } label: {
+                        Label {
+                            Text("Next: \(next.title)").lineLimit(1)
+                        } icon: {
+                            Image(systemName: next.isAudio ? "headphones" : "book")
+                        }
+                        .font(.subheadline.weight(.medium))
                     }
-                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.bordered)
+                    .tint(.ptAccent)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 4)
+                    .accessibilityHint(SeriesShelf.place(of: next) ?? "")
+                    .transition(.opacity)
                 }
-                .buttonStyle(.bordered)
-                .tint(.ptAccent)
-                .accessibilityHint(SeriesShelf.place(of: next) ?? "")
+                BookGrid(books: series.books, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
+                    .padding(.horizontal, 18)
+                    .transition(.opacity)
             }
-            BookGrid(books: series.books, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
-                .padding(.horizontal, 18)
         }
     }
 
@@ -1141,6 +1237,19 @@ struct LibraryView: View {
                             Label("Group by Series", systemImage: "checkmark")
                         } else {
                             Text("Group by Series")
+                        }
+                    }
+                    // the series on show, all folded to their headings or all opened again
+                    if foldsSeries {
+                        Button {
+                            foldedRaw = SeriesFolds.setting(shownSeries, folded: true, in: foldedRaw)
+                        } label: {
+                            Label("Collapse All Series", systemImage: "rectangle.compress.vertical")
+                        }
+                        Button {
+                            foldedRaw = SeriesFolds.setting(shownSeries, folded: false, in: foldedRaw)
+                        } label: {
+                            Label("Expand All Series", systemImage: "rectangle.expand.vertical")
                         }
                     }
                     // a shelf of the reader's own can be put in the order they want it in

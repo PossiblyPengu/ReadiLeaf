@@ -175,6 +175,7 @@ func runData() async {
     runPronunciationChecks()
     runHandsFreeChecks()
     runSeriesShelfChecks()
+    runSeriesFoldsChecks()
     runWordStudyChecks()
     runCompanionChecks()
     await runStoryRecapChecks()

@@ -299,7 +299,12 @@ day early in the US), and the update feeds are read too, so a build the source m
   outside such a series follow under **Other books**, in the sort chosen; a series of a single volume is no group to make.
   The sort menu's **Group by Series** turns it off and on; the Series shelf and the Series sort show the same groups
   (the Series shelf, single volumes too), and a shelf put in **Your Order** is never gathered — the order arranged is the
-  one shown. Only a search or an author's books hide it, as they filter. Held, a series' heading offers **Queue the
+  one shown. Only a search or an author's books hide it, as they filter. A tap on a series' heading **folds** it to the
+  heading alone and opens it again (`SeriesFolds`, Linux-checked: the folded series' `SeriesShelf.key`s, one per line, in
+  `libraryCollapsedSeries`, so "Dune" and "the dune" are one fold and it is kept between launches): the Series shelf, the
+  Series sort and the gathered wall all fold, "Other books" does not, and the sort menu's **Collapse All Series** /
+  **Expand All Series** act on the series on show. Every series is open while selecting (`LibraryView.isFolded`), so
+  Select All never takes in a book that is out of sight. Held, a series' heading offers **Queue the
   Series**: the series' audiobooks on the phone, not yet finished, go on the audio queue in reading order (`SeriesShelf.queueable`,
   `AudioQueueOrder.addingSeries`), after anything already waiting — when two or more audiobooks of the series are on the phone.
 - Fewer places, not fewer things (the UX pass of Nov 2026 — keep it that way when adding): three tabs (Read, Library,
