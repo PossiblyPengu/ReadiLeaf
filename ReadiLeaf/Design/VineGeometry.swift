@@ -68,6 +68,14 @@ enum VineGeometry {
         /// The point a share of the way along by length, 0…1 (held to the ends).
         func point(at share: Double) -> Point { point(atLength: clampShare(share) * total) }
 
+        /// The share of the way along, by length, at which the track comes nearest `p`.
+        func share(nearest p: Point) -> Double {
+            guard let i = points.indices.min(by: { points[$0].distance(to: p) < points[$1].distance(to: p) }) else {
+                return 0
+            }
+            return lengths[i] / max(total, 1e-9)
+        }
+
         /// Which way the stem runs there, as a unit direction.
         func tangent(at share: Double) -> Point {
             guard points.count > 1 else { return Point(1, 0) }
@@ -131,24 +139,33 @@ enum VineGeometry {
         ])
     }
 
-    /// An arm a cover's vine puts out to wrap the book's foot: from the stem at `at` (a share of it), forward and down
-    /// over the bottom edge and under the foot — lowest at `under`, a share of its own track — then up behind the book,
-    /// where it is hidden but for what hangs below the edge.
+    /// An arm a cover's vine puts out to wrap the book (`BookBlock`): from the stem at `at` (a share of it), forward and
+    /// down as a shoot branches, over the board's bottom edge at `over` (a share of its own track), back across the foot
+    /// — slanting forward as far as this one does — and round the foot's back edge at `round`, up behind the book,
+    /// where the book hides it but for its bend. No two are alike.
     struct Arm {
         let at: Double
         let track: Track
-        let under: Double
+        let over: Double
+        let round: Double
+        /// How thick it is where it leaves the stem.
+        let base: Double
+        /// Where along its own track it carries a small leaf, if it does.
+        let leaf: Double?
     }
 
     /// Where a cover's vine grows, and how big, on a cover `width` by `height`: the one place for its numbers, so the
     /// checks can hold the whole plant — stem, leaves, arms, the young shoot at its tip, tendrils and bloom — to the
-    /// book's foot. It is one stem along the foot, rooted at the spine and lying on the board just above the bottom
-    /// edge, with leaves reaching up over the board and trailing toward the edge by turns, tendrils curling up to grip
-    /// the board, and every so often an arm wrapped round the foot (`Arm`). All of it keeps to the cover's last tenth
-    /// or so, past the edge by no more than `overhang`.
+    /// book. It is one stem along the foot of the front board, rooted at the spine and lying on the board just above
+    /// its bottom edge, with leaves reaching up over the board and trailing toward the edge by turns, tendrils curling
+    /// up to grip the board, and every so often an arm wrapped round the book's foot (`Arm`), across the foot the book
+    /// shows (`BookBlock`). All of it keeps to the board's last tenth or so and the foot, past the foot by no more than
+    /// an arm's bend.
     struct CoverLayout {
         let width: Double
         let height: Double
+        /// The book the vine grows on.
+        let block: BookBlock
         /// A thumbnail's vine: fewer leaves, one tendril and two arms.
         let narrow: Bool
         let stemBase: Double
@@ -162,14 +179,12 @@ enum VineGeometry {
         let foot: Double
         let rise: Double
         let dip: Double
-        /// An arm: as wide where it leaves the stem and at its tip, the rim round it, and how far below the book's
-        /// bottom it goes where it passes under the foot.
+        /// An arm: as wide where it leaves the stem (the thickest of them) and at its tip, and the rim round it.
         let armBase: Double
         let armTip: Double
         let armEdge: Double
-        let under: Double
-        /// The most the plant reaches past the book's bottom edge: an arm passing under the foot. The cover is drawn
-        /// this much taller, and what is under a cover leaves this much room.
+        /// The most the plant reaches past the front board's bottom edge: the foot, and an arm's bend round its back
+        /// edge. The cover is drawn this much taller, and what is under a cover leaves this much room.
         let overhang: Double
         let track: Track
         let nodes: [Double]
@@ -181,6 +196,8 @@ enum VineGeometry {
         init(width: Double, height: Double) {
             self.width = width
             self.height = height
+            let block = BookBlock(width: width, height: height)
+            self.block = block
             narrow = width < 70
             stemBase = max(2.0, width * 0.03)
             stemTip = max(0.8, width * 0.009)
@@ -193,28 +210,65 @@ enum VineGeometry {
             armBase = min(2.0, max(1.1, stemBase * 0.5))
             armTip = max(0.55, stemTip * 0.65)
             armEdge = max(0.7, armBase * 0.32)
-            under = max(2.4, min(3.8, width * 0.032))
-            overhang = under + armBase * 0.5 + armEdge * 0.5 + 0.25
             let track = VineGeometry.coverTrack(width: width, edge: foot, rise: rise, dip: dip)
             self.track = track
             nodes = narrow ? [0.1, 0.27, 0.44, 0.61, 0.78, 0.92]
                 : [0.05, 0.14, 0.23, 0.32, 0.41, 0.5, 0.59, 0.68, 0.77, 0.86, 0.94]
             tendrils = narrow ? [0.52] : [0.28, 0.63]
-            let bottom = height + under
-            arms = (narrow ? [0.355, 0.695] : [0.185, 0.455, 0.725]).map { at in
-                // forward and down off the stem, over the edge and round under the foot, then up behind the book
+            let armBase = self.armBase, height = self.height, thin = narrow
+            let thick = width * BookBlock.thickness, back = block.depth
+            arms = (narrow ? [0.36, 0.7] : [0.19, 0.445, 0.73]).enumerated().map { i, at in
+                // no two alike: each reaches its own way, crosses the foot at its own slant and is as thick as it is
+                let shape = Self.armShapes[(thin ? i + 1 : i) % Self.armShapes.count]
+                let base = armBase * shape.thickness
                 let from = track.point(at: at), t = track.tangent(at: at)
-                let drop = bottom - from.y, reach = drop * 0.85
-                let low = Point(from.x + reach, bottom)
+                let drop = height - from.y
+                // off the stem forward and down, as a shoot branches, and over the board's bottom edge a little ahead
+                let out = t * cos(shape.lean) - t.upward * sin(shape.lean)
+                let edgeAt = Point(from.x + (drop + base * 3.2) * shape.reach, height)
+                // back across the foot to its back edge, slanting forward
+                let behind = block.onFoot(along: edgeAt.x + thick * shape.slant, back: 1)
+                let across = (behind - edgeAt).unit
+                // over the edge it turns from down the board to back along the foot: one bend, not a corner
+                let turning = (across + Point(0, 1)).unit
+                let reach = edgeAt.x - from.x, span = behind.distance(to: edgeAt)
+                // round the back edge as tight as it holds, and up behind the book
+                let bend = max(base * 0.9, 0.8)
                 let arm = VineGeometry.track([
-                    Cubic(start: from, control1: from + t * (reach * 0.35) + Point(0, drop * 0.12),
-                          control2: Point(low.x - reach * 0.4, bottom), end: low),
-                    Cubic(start: low, control1: Point(low.x + reach * 0.35, bottom),
-                          control2: Point(low.x + reach * 0.55, height - drop * 0.1),
-                          end: Point(low.x + reach * 0.6, height - drop * 0.6)),
-                ], samplesEach: 24)
-                let lowest = arm.points.indices.max { arm.points[$0].y < arm.points[$1].y } ?? 0
-                return Arm(at: at, track: arm, under: arm.lengths[lowest] / max(arm.total, 1e-9))
+                    Cubic(start: from, control1: from + out * (reach * 0.5),
+                          control2: edgeAt - turning * min(drop * 0.9 + base * 1.2, reach * 0.45), end: edgeAt),
+                    Cubic(start: edgeAt, control1: edgeAt + turning * (span * 0.3),
+                          control2: behind - across * (span * 0.3), end: behind),
+                    Cubic(start: behind, control1: behind + across * bend,
+                          control2: behind + Point(across.x * bend * 1.3 + 0.15, -bend * 0.5),
+                          end: behind + Point(across.x * bend * 1.5 + 0.3, -(back.y * 0.5 + bend * 2))),
+                ], samplesEach: 20)
+                let over = arm.share(nearest: edgeAt), round = arm.share(nearest: behind)
+                return Arm(at: at, track: arm, over: over, round: round, base: base,
+                           leaf: shape.leaf ? over * 0.5 : nil)
+            }
+            // the foot, and how far the lowest arm's bend hangs past its back edge
+            let bends = arms.map { arm in (arm.track.points.map(\.y).max() ?? height) + arm.base * 0.5 }
+            overhang = max(back.y, (bends.max() ?? height) - height) + armEdge * 0.5 + 0.25
+        }
+
+        /// How the arms differ, one to the next: how far forward each reaches before it goes over the edge, how far
+        /// forward it slants across the foot (a share of the book's thickness), how thick it is, how far down it leans
+        /// as it leaves the stem, and whether it carries a leaf.
+        private static let armShapes: [(reach: Double, slant: Double, thickness: Double, lean: Double, leaf: Bool)] = [
+            (1.0, 0.3, 1.0, 0.35, true), (0.75, 0.12, 0.82, 0.6, false), (1.3, 0.45, 0.92, 0.3, true),
+        ]
+
+        /// The small leaves the arms of a stem grown to `progress` carry, each where it grows on its arm, the way it
+        /// points (forward and up off the arm, onto the board), its length, and whether it is still young.
+        func armLeaves(progress: Double) -> [(point: Point, angle: Double, length: Double, young: Bool)] {
+            arms(progress: progress).compactMap { arm, grown in
+                guard let at = arm.leaf, grown > at else { return nil }
+                let t = arm.track.tangent(at: at)
+                let axis = t * cos(1.25) + t.upward * sin(1.25)
+                let age = min(max((grown - at) / 0.45, 0), 1)
+                let size = 0.38 + 0.62 * age
+                return (arm.track.point(at: at), atan2(axis.y, axis.x), leafLength * 0.46 * size, age < 0.55)
             }
         }
 

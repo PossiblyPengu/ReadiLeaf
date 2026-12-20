@@ -103,6 +103,38 @@ func runVineGeometryChecks() {
           VineGeometry.edgeLeaves(on: straight, nodes: edgeNodes, progress: 0.32).map(\.at) == [0.1, 0.3]
           && VineGeometry.edgeLeaves(on: straight, nodes: [0.5], progress: 0.5)[0].size > 0.3)
 
+    // a library book is a solid: its board square to the eye, its fore-edge and foot behind it, in its own proportions
+    let blocks = [40.0, 60, 112, 140, 220].map { BookBlock(width: $0, height: $0 * 1.5) }
+    check("a book's depth shows to the right and below — its fore-edge and its foot — in the book's own proportions",
+          blocks.allSatisfy { $0.depth.x > 0 && $0.depth.y > $0.depth.x }
+          && abs(blocks[2].depth.x / 112 - blocks[3].depth.x / 140) < 1e-9
+          && abs(blocks[2].depth.y / 112 - blocks[3].depth.y / 140) < 1e-9)
+    check("its faces meet the board along its trailing and bottom edges, and each other at the back corner",
+          blocks.allSatisfy { b in
+              b.foreEdge[0] == P(b.width, 0) && b.foreEdge[3] == P(b.width, b.height) && b.foot[0] == P(0, b.height)
+                  && b.foot[1] == P(b.width, b.height) && b.foreEdge[2] == b.foot[2]
+          })
+    check("its outline holds the board and both faces, and nothing past them",
+          blocks.allSatisfy { b in
+              let d = b.depth, w = b.width, h = b.height
+              return [P(w / 2, h / 2), P(w / 2 + d.x / 2, h + d.y / 2), P(w + d.x / 2, h / 2 + d.y / 2)].allSatisfy(b.covers)
+                  && ![P(w / 2, h + d.y + 0.5), P(w + d.x + 0.5, h / 2), P(-0.5, h / 2), P(d.x * 0.3, h + d.y * 0.9),
+                       P(w + d.x * 0.7, d.y * 0.3)].contains(where: b.covers)
+          })
+    check("the faces turned from the light are in its shade, never black; the board is as its art is drawn",
+          abs(BookBlock.light(.front) - 1) < 1e-9 && (0.4 ... 0.8).contains(BookBlock.light(.foreEdge))
+          && (0.4 ... 0.85).contains(BookBlock.light(.foot)), "\(BookBlock.light(.foreEdge)) \(BookBlock.light(.foot))")
+    check("it throws its shadow down and to the right, away from the light, and never into the next book",
+          blocks.allSatisfy { b in
+              let s = b.shadow
+              return s.offset.x > 0 && s.offset.y > 0 && s.offset.length <= 6 + 1e-9 && (2 ... 7).contains(s.blur)
+          })
+    check("its boards show as edges at any size, never the whole of its thickness",
+          blocks.allSatisfy { $0.boardShare * $0.depth.length >= 0.55 - 1e-9 && $0.boardShare <= 0.3 })
+    check("a point on a face is where it says",
+          blocks[2].onFoot(along: 0, back: 1) == P(blocks[2].depth.x, 168 + blocks[2].depth.y)
+          && blocks[2].onForeEdge(down: 0, back: 1) == blocks[2].foreEdge[1])
+
     // the whole cover plant keeps to the book's foot, at every size the app draws a cover and every stage of growth
     func leafPoints(at point: P, angle: Double, length: Double) -> [P] {
         let o = VineGeometry.leafOutline(length: length)
@@ -145,7 +177,7 @@ func runVineGeometryChecks() {
                 drawn += curl
             }
             for (arm, grown) in plan.arms(progress: progress) {
-                let band = VineGeometry.stemBand(arm.track, to: grown, base: plan.armBase, tip: plan.armTip, from: -0.5,
+                let band = VineGeometry.stemBand(arm.track, to: grown, base: arm.base, tip: plan.armTip, from: -0.5,
                                                  to: 0.5)
                 if !band.allSatisfy({ onBoard($0, pad: plan.armEdge / 2) }) {
                     spills.append("arm w\(Int(coverWidth)) p\(progress) at \(arm.at)")
@@ -164,8 +196,11 @@ func runVineGeometryChecks() {
     }
     check("every part of a cover's vine keeps to the book: past its foot no further than the overhang drawn for it",
           spills.isEmpty, spills.prefix(6).joined(separator: ", "))
-    check("which leaves room for a title set 8 points under the cover",
-          [44.0, 112, 220, 400].allSatisfy { VineGeometry.CoverLayout(width: $0, height: $0 * 1.5).overhang <= 6 })
+    check("which is the book's foot and, past it, no more than an arm's bend round its back edge",
+          [44.0, 56, 112, 168, 220, 400].allSatisfy { w in
+              let plan = VineGeometry.CoverLayout(width: w, height: w * 1.5)
+              return plan.overhang >= plan.block.depth.y && plan.overhang <= plan.block.depth.y + 3
+          })
     check("and keeps low: the whole plant in the cover's last sixth, leaving the title and art alone",
           tallest < 1.0 / 6, "\(tallest)")
     let thumb = VineGeometry.CoverLayout(width: 56, height: 84), tile = VineGeometry.CoverLayout(width: 112, height: 168)
@@ -183,17 +218,49 @@ func runVineGeometryChecks() {
     for (name, plan) in [("a cover", tile), ("a thumbnail", thumb)] {
         check("\(name)'s arms each leave the stem where they grow from",
               plan.arms.allSatisfy { $0.track.points.first!.distance(to: plan.track.point(at: $0.at)) < 1e-6 })
-        check("reach over the edge and under the book's foot, as deep as it says, at the turn",
+        let block = plan.block, h = plan.height, d = block.depth
+        check("\(name)'s arms go over the board's bottom edge where they say, keeping to the board till then",
               plan.arms.allSatisfy { arm in
-                  let lowest = arm.track.points.map(\.y).max()!
-                  return abs(lowest - (plan.height + plan.under)) < 0.05
-                      && abs(arm.track.point(at: arm.under).y - lowest) < 1e-6 && arm.under > 0.3 && arm.under < 0.8
+                  abs(arm.track.point(at: arm.over).y - h) < 1e-6
+                      && arm.track.points.filter { arm.track.share(nearest: $0) < arm.over }.allSatisfy { $0.y <= h + 1e-6 }
               })
-        check("and come back up behind the book, past its edge, where it hides them",
-              plan.arms.allSatisfy { $0.track.points.last!.y < plan.height - plan.under * 0.3 })
+        check("back across the foot to its back edge, where they round it",
+              plan.arms.allSatisfy { arm in
+                  let back = arm.track.point(at: arm.round)
+                  let across = arm.track.points.filter {
+                      let at = arm.track.share(nearest: $0)
+                      return at > arm.over && at < arm.round
+                  }
+                  return abs(back.y - (h + d.y)) < 1e-6 && back.x > d.x && back.x < plan.width + d.x
+                      && arm.round > arm.over && !across.isEmpty
+                      && across.allSatisfy { $0.y >= h - 1e-6 && $0.y <= h + d.y + 1e-6 && block.covers($0) }
+              })
+        check("all of it in front of the book till then, over the board and the foot",
+              plan.arms.allSatisfy { arm in
+                  arm.track.points.filter { arm.track.share(nearest: $0) <= arm.round }.allSatisfy(block.covers)
+              })
+        check("then up behind the book, where it hides them, but for the bend round its edge",
+              plan.arms.allSatisfy { arm in
+                  let last = arm.track.points.last!
+                  return block.covers(last) && last.y < h + d.y - 0.5
+                      && arm.track.points.allSatisfy { block.covers($0) || $0.y <= h + d.y + arm.base * 1.2 }
+              })
         check("going only forward, toward the fore-edge",
               plan.arms.allSatisfy { arm in zip(arm.track.points, arm.track.points.dropFirst()).allSatisfy { $1.x >= $0.x - 1e-9 } })
         check("each put out between two leaves", plan.arms.allSatisfy { arm in !plan.nodes.contains { abs($0 - arm.at) < 0.03 } })
+        check("no two alike: each crosses the foot at its own slant, and is as thick as it is",
+              Set(plan.arms.map { arm in
+                  ((arm.track.point(at: arm.round).x - arm.track.point(at: arm.over).x) * 10).rounded()
+              }).count == plan.arms.count && Set(plan.arms.map(\.base)).count == plan.arms.count)
+        let armLeaves = plan.armLeaves(progress: 1)
+        check("some carry a leaf, up off the arm onto the board, where it has grown past it",
+              !armLeaves.isEmpty && armLeaves.count < plan.arms.count
+              && armLeaves.allSatisfy { leaf in
+                  leaf.point.y <= h && leafPoints(at: leaf.point, angle: leaf.angle, length: leaf.length).allSatisfy {
+                      $0.y <= h + 0.5 && $0.x >= 0 && $0.x <= plan.width
+                  }
+              }
+              && plan.armLeaves(progress: plan.arms[0].at + 0.001).isEmpty)
         let first = plan.arms[0].at
         check("none before the tip has passed it; growing once it has; full grown a little further on",
               plan.arms(progress: first).isEmpty

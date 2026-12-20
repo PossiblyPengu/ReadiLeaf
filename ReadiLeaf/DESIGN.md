@@ -93,15 +93,27 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   it came round from behind the book and lying on the board just above the bottom edge, its lower side on the edge
   where it wanders lowest; leaves reach up over the board and trail toward the edge by turns; tendrils curl up to grip
   the board; and as it grows it puts out arms between its leaves (`VineGeometry.Arm`, checked — three on a cover, two
-  on a thumbnail), each reaching forward and down over the edge, round under the foot and up behind the book, so the
-  vine holds the book. An arm is drawn over the edge in front, darkening as it turns under the foot, and behind the
-  book shows only where it hangs below the edge, cut off by the book and in its shade. All of it as far as the reader
-  is through the book, never a straight track or a bar of fill. It is a real plant on a real book, lit from the upper
-  left as the book is: the stem, its arms and tendrils and the seeds lie against the board and cast a tight shadow on
-  it, and the leaves stand off it and cast theirs further and softer. Kept to the cover's last tenth or so, it leaves
-  the title and the art's own lettering alone, and reaches past the foot by a few points at most
-  (`VineGeometry.CoverLayout.overhang`, checked) — a grid sets a title 8 points under the cover, clear of it. The art
-  stays whole but for what hangs over it.
+  on a thumbnail), each branching forward along the stem and bending down over the board's edge, back across the
+  book's foot at its own slant and round the foot's back edge, up behind the book, so the vine holds the book. No two
+  arms are alike — each reaches, slants and thickens its own way, and some carry a small leaf at the bend. An arm
+  passes into the foot's shade by degrees as it turns under (never a hard line), and past the foot's back edge the book
+  itself hides it but for the bend that shows round the edge, in the book's shade. All of it as far as the reader is
+  through the book, never a straight track or a bar of fill. It is a real plant on a real book, lit from the upper left
+  as the book is: the stem, its arms and tendrils and the seeds lie against the board and cast a tight shadow on it,
+  and the leaves stand off it and cast theirs further and softer. Kept to the cover's last tenth or so and the foot, it
+  leaves the title and the art's own lettering alone, and reaches past the foot by an arm's bend at most
+  (`VineGeometry.CoverLayout.overhang`, checked). The art stays whole but for what hangs over it.
+- **A library book is a solid, and throws a shadow.** `BookBlock` (`Design/BookBlock.swift`, Linux-checked) is a
+  book on a ledge, leant back a little and turned a little: the front board square to the eye — the art is never
+  bent — and behind it the fore-edge to the right and the foot below, the two boards' edges in the spine's colour and
+  the page block between them, its leaves running along each face, and the spine's foot at the foot's leading end,
+  in the book's own proportions (its thickness the standing book's), so a thumbnail is the same book as a tile. The
+  faces turned from the light are in its shade (`BookBlock.light`, from the standing book's `BookSolid.lit` — warm,
+  never grey or black, deepening toward the back), and the book throws its shadow down and to the right, away from the
+  light, soft and no further than it is thick, and tight under its foot where it stands — in place of a flat drop
+  shadow under a picture. `BookCoverView` binds every cover this way (`ptBound(block:)`, `BlockFaces`); a grid gives
+  each cover the room its foot and the arms' bend take, worked out from its own size (`CoverFootRoom`), and sets its
+  title under that. Elsewhere a cover's thickness is the page block past its fore-edge (`PageEdge`).
 - **One plant, everywhere** (`Design/Botany.swift`; its shapes `Design/VineGeometry.swift`, Linux-checked). Where
   anything grows — a book read, a download coming down, a goal, a badge, a level, a day's reading — it is the same
   plant drawn by the same pen (`PlantPen`): a stem thick at its root and thinning toward its tip, measured by length

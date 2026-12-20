@@ -3,11 +3,13 @@ import SwiftUI
 /// A book's cover — the real art when there is some, otherwise a designed
 /// jacket in a colour chosen from the title so the shelf isn't a wall of one
 /// gradient — bound as a book (`ptBound`: nearly square corners, the spine and
-/// hinge, the page block past the fore-edge), as BookMaster draws its covers.
+/// hinge) and drawn as the solid it is (`BookBlock`): its fore-edge and its foot
+/// behind the board, as a book on a ledge shows them, and the shadow it throws.
 /// What the book is (an audiobook, a download, a file missing) hangs over
 /// the art as a short ribbon from the head (`BookRibbon`), and where the
-/// reader is a vine along its foot from the spine, its arms wrapped round it (`BookVine`) — never glass or a bar of fill. The one big cover on a screen is
-/// `BookSolidView`, the same book standing turned in the light.
+/// reader is a vine along its foot from the spine, its arms wrapped round the
+/// foot (`BookVine`) — never glass or a bar of fill. The one big cover on a
+/// screen is `BookSolidView`, the same book standing turned in the light.
 struct BookCoverView: View {
     let book: Book
     let cover: UIImage?
@@ -38,9 +40,11 @@ struct BookCoverView: View {
                     jacket
                 }
             }
-            // a book, not a picture: its corners, spine and hinge, and its pages past the fore-edge — the boards' edges
-            // in the jacket's cloth, or the dark default under art
-            .ptBound(cloth: cover == nil ? BookJacket.colour(title: book.title, author: book.author) : BookJacket.defaultCloth)
+            // a book, not a picture: its corners, spine and hinge, and the solid behind the board (`BookBlock`) — its
+            // fore-edge and its foot, the boards' edges and the spine's foot in the spine's colour, and the shadow it
+            // throws
+            .ptBound(cloth: cover == nil ? BookJacket.colour(title: book.title, author: book.author) : BookJacket.defaultCloth,
+                     block: true)
             // a cover is artwork with a fixed shape: its lettering doesn't grow with the text size
             .dynamicTypeSize(...DynamicTypeSize.large)
             .overlay {
@@ -58,9 +62,6 @@ struct BookCoverView: View {
                         .padding(6)
                 }
             }
-            // sitting on the shelf: a tight shadow where it touches and a soft one under it
-            .shadow(color: .black.opacity(0.14), radius: 1.5, y: 1)
-            .shadow(color: .black.opacity(0.16), radius: 9, y: 6)
             .accessibilityHidden(true)
     }
 
@@ -81,7 +82,7 @@ struct BookCoverView: View {
     /// audiobook and set aside — in the poured leaf green, or a quiet, amber or brick ribbon for the reader's
     /// own mark, one that needs a look or one that failed. Along the book's foot, a vine grows from the spine as far
     /// as the reader is through the book (`BookVine`), its leaves reaching up over the board, its arms wrapped round
-    /// under the foot and, finished, a white bloom at its tip. A ribbon is never a bar of fill, the vine never a straight track and no mark is glass:
+    /// the book's foot and, finished, a white bloom at its tip. A ribbon is never a bar of fill, the vine never a straight track and no mark is glass:
     /// the art stays whole but for what one hangs over.
     private var ribbons: some View {
         GeometryReader { proxy in
@@ -550,20 +551,22 @@ struct BookGrid: View {
                           hasAudioVersion: Bool) -> some View {
         // the art on disk, if this book has any: a generated jacket is not art
         let cover = library.coverThumbnail(for: book, maxPixels: 640)
-        // room under the cover for the vine's arms where they pass under the book (`CoverLayout.overhang`)
-        return VStack(alignment: .leading, spacing: 8) {
-            BookCoverView(
-                book: book, cover: cover,
-                selected: selection.map { $0.wrappedValue.contains(book.id) },
-                cloud: cloud,
-                missing: library.hasNoFile(book),
-                hasTextVersion: hasTextVersion,
-                hasAudioVersion: hasAudioVersion)
-                // the book's page grows out of this cover, and goes back into it (iOS 18)
-                .ptZoomSource(book.id)
-                // and the book itself opens from it — off the shelf while it does (`BookOpeningLayer` draws it)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { covers[book.id] = $0 }
-                .opacity(router.opening?.book.id == book.id ? 0 : 1)
+        return VStack(alignment: .leading, spacing: 5) {
+            // the cover with the room its foot takes under it, whatever the tile's size
+            CoverFootRoom {
+                BookCoverView(
+                    book: book, cover: cover,
+                    selected: selection.map { $0.wrappedValue.contains(book.id) },
+                    cloud: cloud,
+                    missing: library.hasNoFile(book),
+                    hasTextVersion: hasTextVersion,
+                    hasAudioVersion: hasAudioVersion)
+                    // the book's page grows out of this cover, and goes back into it (iOS 18)
+                    .ptZoomSource(book.id)
+                    // and the book itself opens from it — off the shelf while it does (`BookOpeningLayer` draws it)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { covers[book.id] = $0 }
+                    .opacity(router.opening?.book.id == book.id ? 0 : 1)
+            }
             // a real jacket has no name printed on it, so the name goes under the cover where it always reads; a
             // generated jacket already names its book, and is not made to say it twice
             if cover != nil { coverName(book) }
@@ -808,6 +811,27 @@ struct BookGrid: View {
     }
 }
 
+
+/// A cover in a grid, and under it the room its foot takes: the book's foot (`BookBlock`) and the bend of the vine's
+/// arms round it (`CoverLayout.overhang`), worked out from the cover's own size, so what is under a cover starts below
+/// them on a narrow tile and a wide one alike. The cover is laid out at the top, as wide as it is offered.
+struct CoverFootRoom: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let cover = subviews.first else { return .zero }
+        let size = cover.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: size.width, height: size.height + Self.room(for: size))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading,
+                              proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+
+    private static func room(for cover: CGSize) -> CGFloat {
+        guard cover.width > 0, cover.height > 0 else { return 0 }
+        return CGFloat(VineGeometry.CoverLayout(width: Double(cover.width), height: Double(cover.height)).overhang)
+    }
+}
 
 /// A cover under a finger: it gives a little, lifts off the shelf and throws a deeper shadow, and settles back on
 /// release. `configuration.isPressed` is the exact touch state — true while held, false on lift — so a drag that

@@ -211,9 +211,99 @@ struct PageEdge: View {
     }
 }
 
+/// A library book's depth past its front board (`BookBlock`), drawn behind the board, which covers the faces' edges at
+/// its own: the shadow the book throws — soft, down and to the right, away from the light, and tight under its foot,
+/// where it stands — then its fore-edge and its foot: on each, the two boards' edges in the book's colour and the page
+/// block between them, its leaves running along the face, and at the foot's leading end the spine's foot; each in the
+/// shade of the light it is turned from (`BookBlock.light`), deepening toward the back.
+struct BlockFaces: View {
+    let block: BookBlock
+    /// The colour of the book's spine and its boards (0xRRGGBB).
+    let tone: Int
+
+    var body: some View {
+        // the canvas reaches past the book far enough that the shadow's soft edge is not cut off
+        let m = CGFloat(block.shadow.blur * 2 + block.shadow.offset.length)
+        Canvas { context, _ in
+            context.translateBy(x: m, y: m)
+            Self.draw(context, block: block, tone: tone)
+        }
+        .frame(width: CGFloat(block.width + block.depth.x) + m * 2, height: CGFloat(block.height + block.depth.y) + m * 2)
+        .offset(x: -m, y: -m)
+        .frame(width: CGFloat(block.width), height: CGFloat(block.height), alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+
+    private static func draw(_ c: GraphicsContext, block b: BookBlock, tone: Int) {
+        typealias Point = BookBlock.Point
+        let paper = Color(rgb: 0xF4ECDA), paperBack = Color(rgb: 0xD3C5A6)
+        let leafLine = Color(red: 90 / 255, green: 70 / 255, blue: 40 / 255)
+        // the shade a face turned from the light is in: warm, as shadow on paper and cloth is, not grey
+        let shade = Color(rgb: 0x2B1D0F)
+        func shape(_ points: [Point]) -> Path {
+            var path = Path()
+            path.addLines(points.map { CGPoint(x: $0.x, y: $0.y) })
+            path.closeSubpath()
+            return path
+        }
+        func stroke(_ from: Point, _ to: Point, opacity: Double) {
+            var path = Path()
+            path.move(to: CGPoint(x: from.x, y: from.y))
+            path.addLine(to: CGPoint(x: to.x, y: to.y))
+            c.stroke(path, with: .color(leafLine.opacity(opacity)), lineWidth: 0.35)
+        }
+        let w = b.width, h = b.height, d = b.depth, bs = b.boardShare, sq = b.squareSize
+        // its shadow: soft and away from the light, and tight where it stands
+        let shadow = b.shadow
+        c.drawLayer { layer in
+            layer.addFilter(.blur(radius: shadow.blur / 2))
+            layer.fill(shape(b.outline.map { $0 + shadow.offset }), with: .color(.black.opacity(0.26)))
+        }
+        c.drawLayer { layer in
+            layer.addFilter(.blur(radius: max(0.6, d.y * 0.18)))
+            layer.fill(shape(b.foot.map { $0 + Point(d.x * 0.2, d.y * 0.35) }), with: .color(.black.opacity(0.4)))
+        }
+        let edge = Color(rgb: BookJacket.boardEdge(tone))
+        // the fore-edge — reaching in under the board's rounded corners — its boards' edges, and between them the pages,
+        // their leaves running head to foot
+        let fore = shape([Point(w - 2, 0), b.foreEdge[1], b.foreEdge[2], Point(w - 2, h)])
+        c.fill(fore, with: .color(edge))
+        c.fill(shape([b.onForeEdge(down: sq, back: bs), b.onForeEdge(down: sq, back: 1 - bs),
+                      b.onForeEdge(down: h - sq, back: 1 - bs), b.onForeEdge(down: h - sq, back: bs)]),
+               with: .linearGradient(Gradient(colors: [paper, paperBack]), startPoint: CGPoint(x: w, y: 0),
+                                     endPoint: CGPoint(x: w + d.x, y: 0)))
+        for back in stride(from: bs + 0.12, to: 1 - bs - 0.04, by: 0.28) {
+            stroke(b.onForeEdge(down: sq, back: back), b.onForeEdge(down: h - sq, back: back), opacity: 0.22)
+        }
+        let foreShade = 1 - BookBlock.light(.foreEdge)
+        c.fill(fore, with: .linearGradient(
+            Gradient(colors: [shade.opacity(foreShade * 0.7), shade.opacity(foreShade * 0.95)]),
+            startPoint: .zero, endPoint: CGPoint(x: 0, y: h + d.y)))
+        // the foot — reaching up under the board's corners — the spine's foot, the boards' edges and the pages
+        let foot = shape([Point(0, h - 1.5), Point(w, h - 1.5), b.foot[2], b.foot[3]])
+        c.fill(foot, with: .color(edge))
+        let spine = w * Double(SpineEdge.fraction)
+        c.fill(shape([b.onFoot(along: 0, back: 0), b.onFoot(along: spine, back: 0), b.onFoot(along: spine, back: 1),
+                      b.onFoot(along: 0, back: 1)]), with: .color(Color(rgb: tone)))
+        let first = spine + sq * 0.6, last = w - sq
+        c.fill(shape([b.onFoot(along: first, back: bs), b.onFoot(along: last, back: bs),
+                      b.onFoot(along: last, back: 1 - bs), b.onFoot(along: first, back: 1 - bs)]),
+               with: .linearGradient(Gradient(colors: [paper, paperBack]), startPoint: CGPoint(x: 0, y: h),
+                                     endPoint: CGPoint(x: 0, y: h + d.y)))
+        for back in stride(from: bs + 0.16, to: 1 - bs - 0.04, by: 0.24) {
+            stroke(b.onFoot(along: first, back: back), b.onFoot(along: last, back: back), opacity: 0.2)
+        }
+        let footShade = 1 - BookBlock.light(.foot)
+        c.fill(foot, with: .linearGradient(
+            Gradient(colors: [shade.opacity(footShade * 0.8), shade.opacity(min(0.6, footShade * 1.05))]),
+            startPoint: CGPoint(x: 0, y: h), endPoint: CGPoint(x: 0, y: h + d.y)))
+    }
+}
+
 private struct BookBinding: ViewModifier {
     let cloth: Int
     let pages: Bool
+    let block: Bool
     let wrap: UIImage?
 
     func body(content: Content) -> some View {
@@ -229,12 +319,22 @@ private struct BookBinding: ViewModifier {
             // pale art (a white PDF page) still has an edge
             .overlay { BookShape().stroke(Color.black.opacity(0.22), lineWidth: 1).clipShape(BookShape()) }
             .background {
-                if pages {
+                if pages && !block {
                     GeometryReader { proxy in
                         // the thickness past the fore-edge, built round the front board
                         PageEdge(bookWidth: proxy.size.width, cloth: cloth)
                             .frame(width: PageEdge.width(for: proxy.size.width), height: proxy.size.height)
                             .offset(x: proxy.size.width - 1)
+                    }
+                }
+            }
+            // or the whole book behind the board: its fore-edge and foot, and the shadow it throws, its boards' edges
+            // and its spine's foot in the spine's colour
+            .backgroundPreferenceValue(SpineToneKey.self) { told in
+                if block {
+                    GeometryReader { proxy in
+                        BlockFaces(block: BookBlock(width: Double(proxy.size.width), height: Double(proxy.size.height)),
+                                   tone: wrap.flatMap(SpineTone.prominent(of:)) ?? told ?? cloth)
                     }
                 }
             }
@@ -245,8 +345,10 @@ extension View {
     /// Bind this as a book: its shape, the spine at its leading edge, and — with `pages` — its thickness past the
     /// fore-edge, the boards in `cloth` (a jacket's own, or the default for a book with art). The spine is the art's
     /// most prominent colour — told by the face (`spineTone`), or from `wrap`, the art itself — and the cloth without
-    /// either.
-    func ptBound(cloth: Int = BookJacket.defaultCloth, pages: Bool = true, wrap: UIImage? = nil) -> some View {
-        modifier(BookBinding(cloth: cloth, pages: pages, wrap: wrap))
+    /// either. With `block`, the whole book is drawn behind the board in place of that (`BlockFaces`): a library book's
+    /// fore-edge and foot as a solid on a ledge shows them, and the shadow it throws.
+    func ptBound(cloth: Int = BookJacket.defaultCloth, pages: Bool = true, block: Bool = false,
+                 wrap: UIImage? = nil) -> some View {
+        modifier(BookBinding(cloth: cloth, pages: pages, block: block, wrap: wrap))
     }
 }
