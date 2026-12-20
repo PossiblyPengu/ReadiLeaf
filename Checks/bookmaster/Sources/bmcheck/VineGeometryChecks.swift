@@ -44,6 +44,19 @@ func runVineGeometryChecks() {
     let tipLeft = outline[line.count - 1], tipRight = outline[line.count]
     check("and the tip as narrow", near(tipLeft.distance(to: tipRight), 1, 0.05))
     check("a stem not yet grown has no outline", VineGeometry.stemOutline(cover, to: 0, base: 3, tip: 1).isEmpty)
+    // a round stem, lit: bands across it
+    let lit = VineGeometry.stemBand(straight, to: 1, base: 4, tip: 2, from: 0.1, to: 0.4)
+    let litLine = straight.grown(to: 1)
+    check("a band runs the stem's length, one edge out and the other back", lit.count == litLine.count * 2)
+    check("the lit band is on the stem's upper side, inside it", lit.allSatisfy { $0.y < 0 && $0.y >= -2 - 1e-9 },
+          "\(lit.map(\.y))")
+    check("as wide as its share of the stem at the root, and narrowing with it toward the tip",
+          near(lit.first!.distance(to: lit.last!), 4 * 0.3, 1e-6)
+          && near(lit[litLine.count - 1].distance(to: lit[litLine.count]), 2 * 0.3, 1e-6))
+    let shaded = VineGeometry.stemBand(straight, to: 1, base: 4, tip: 2, from: -0.5, to: 0)
+    check("the shaded band on its lower side", shaded.allSatisfy { $0.y >= -1e-9 && $0.y <= 2 + 1e-9 })
+    check("the whole width is the outline",
+          VineGeometry.stemBand(cover, to: 0.6, base: 3, tip: 1, from: -0.5, to: 0.5) == outline)
 
     // leaves
     let nodes = [0.1, 0.3, 0.5, 0.7, 0.9]

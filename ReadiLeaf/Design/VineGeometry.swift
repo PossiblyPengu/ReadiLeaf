@@ -236,20 +236,28 @@ enum VineGeometry {
     /// The outline of a stem grown to `share` of its track: down one side from the root to the tip and back up the
     /// other, `base` wide at the root and narrowing to `tip` where it is still growing — an older stem is a thicker one.
     static func stemOutline(_ track: Track, to share: Double, base: Double, tip: Double) -> [Point] {
+        stemBand(track, to: share, base: base, tip: tip, from: -0.5, to: 0.5)
+    }
+
+    /// A band along a stem grown to `share`, from `lo` to `hi` across it as it narrows (-0.5 its lower side, 0.5 its
+    /// upper — the side `upward` turns toward, the side the light is on): the lit and the shaded sides of a round
+    /// stem. The whole width is `stemOutline`.
+    static func stemBand(_ track: Track, to share: Double, base: Double, tip: Double, from lo: Double,
+                         to hi: Double) -> [Point] {
         let line = track.grown(to: share)
         guard line.count > 1 else { return [] }
         var run: [Double] = [0]
         for i in 1 ..< line.count { run.append(run[i - 1] + line[i - 1].distance(to: line[i])) }
         let total = max(run.last ?? 0, 1e-9)
-        var left: [Point] = [], right: [Point] = []
+        var upper: [Point] = [], lower: [Point] = []
         for (i, p) in line.enumerated() {
             let a = line[max(i - 1, 0)], b = line[min(i + 1, line.count - 1)]
             let normal = (b - a).unit.upward
             let width = base + (tip - base) * pow(run[i] / total, 0.85)
-            left.append(p + normal * (width / 2))
-            right.append(p - normal * (width / 2))
+            upper.append(p + normal * (width * hi))
+            lower.append(p + normal * (width * lo))
         }
-        return left + right.reversed()
+        return upper + lower.reversed()
     }
 
     /// A leaf on a stem: where its stalk meets the stem, the way its blade points (radians, screen-wise: 0 is to the

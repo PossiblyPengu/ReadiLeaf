@@ -8,13 +8,14 @@ import SwiftUI
 // pen for all of them, so a leaf is the same leaf in every one. Each is a `Canvas`: one draw for a whole vine, however
 // many leaves it wears, so a wall of covers stays light.
 
-/// The colours a plant is drawn in on each kind of ground.
+/// The colours a plant is drawn in on each kind of ground, and how far the light models it.
 struct PlantInk {
-    /// The deep line round the stem and every leaf, so the plant reads on a pale ground and a dark one alike; nil for
-    /// none.
+    /// The fine dark rim round the stem and every leaf, so the plant keeps its edge on a ground near its own colour;
+    /// nil for none.
     var edge: Color?
-    var stemTop: Color
-    var stemBottom: Color
+    /// The stem where it is oldest — woody, at its root — and where it is still growing.
+    var stemOld: Color
+    var stemYoung: Color
     var leafBase: Color
     var leafTip: Color
     /// A leaf just opened, behind the growing tip: paler and yellower.
@@ -25,31 +26,35 @@ struct PlantInk {
     /// The seeds of the way still to go.
     var seed: Color
     var seedEdge: Color?
-    /// The shade on a leaf's lower half, which makes it a leaf turned to the light rather than a flat shape.
-    var shade: Double
-    /// The one soft shadow the whole plant casts.
+    /// How far the plant is modelled by the light from the upper left, where the book's own light is (`BindingLight`,
+    /// `BookSolid.lit`): 0 is flat, as on a pour; 1 is a real plant on a real book — the round of the stem, lit along
+    /// its upper side and shaded under it, each leaf folded on its midrib with one half to the light and a gloss on it.
+    var depth: Double
+    /// The tight shadow of what lies against the ground (the stem, its tendrils, the seeds).
     var shadow: Color
+    /// The softer shadow, cast further, of what stands off it (the leaves, the young tip, the bloom).
+    var liftShadow: Color
 
-    /// Over a cover: any jacket, dark or pale, so a pale plant in a deep outline — the same in both colour schemes,
-    /// because a jacket's colour has nothing to do with the scheme.
+    /// Over a cover: any jacket, dark or pale — a living plant in the greens of one, woody at the root, the same in
+    /// both colour schemes because a jacket's colour has nothing to do with the scheme.
     static let cover = PlantInk(
-        edge: Color(rgb: 0x16401B).opacity(0.62),
-        stemTop: Color(rgb: 0xC9EBA0), stemBottom: Color(rgb: 0x6BAA4C),
-        leafBase: Color(rgb: 0x3E8A34), leafTip: Color(rgb: 0xA3D774),
-        youngBase: Color(rgb: 0x7DC152), youngTip: Color(rgb: 0xD8F2AE),
-        rib: Color(rgb: 0xF2FBE6).opacity(0.7),
-        seed: .white.opacity(0.8), seedEdge: Color(rgb: 0x16401B).opacity(0.4),
-        shade: 0.13, shadow: .black.opacity(0.32))
+        edge: Color(rgb: 0x10300E).opacity(0.5),
+        stemOld: Color(rgb: 0x6F6A37), stemYoung: Color(rgb: 0x78B046),
+        leafBase: Color(rgb: 0x2C6A28), leafTip: Color(rgb: 0x6AAA42),
+        youngBase: Color(rgb: 0x6BB040), youngTip: Color(rgb: 0xB4DA78),
+        rib: Color(rgb: 0xDDEFC6).opacity(0.6),
+        seed: Color(rgb: 0xEFEBD8), seedEdge: Color(rgb: 0x10300E).opacity(0.3),
+        depth: 1, shadow: .black.opacity(0.45), liftShadow: .black.opacity(0.32))
 
-    /// On the app's own paper and cards: the leaf greens, a lighter outline, and seeds in the page's muted ink.
+    /// On the app's own paper and cards: the leaf greens, modelled more gently, and seeds in the page's muted ink.
     static let paper = PlantInk(
-        edge: Color(rgb: 0x1F4D22).opacity(0.45),
-        stemTop: Color(rgb: 0x8CC96A), stemBottom: Color(rgb: 0x4C8F3D),
-        leafBase: Color(rgb: 0x3E8A34), leafTip: Color(rgb: 0x9BD06C),
-        youngBase: Color(rgb: 0x6DB548), youngTip: Color(rgb: 0xC6EA96),
-        rib: Color(rgb: 0xF2FBE6).opacity(0.65),
+        edge: Color(rgb: 0x1F4D22).opacity(0.35),
+        stemOld: Color(rgb: 0x657A38), stemYoung: Color(rgb: 0x6FAA48),
+        leafBase: Color(rgb: 0x37802F), leafTip: Color(rgb: 0x8CC45E),
+        youngBase: Color(rgb: 0x66AE45), youngTip: Color(rgb: 0xB8DE88),
+        rib: Color(rgb: 0xF2FBE6).opacity(0.6),
         seed: Color.ptMuted.opacity(0.55), seedEdge: nil,
-        shade: 0.13, shadow: .black.opacity(0.18))
+        depth: 0.65, shadow: .black.opacity(0.2), liftShadow: .black.opacity(0.14))
 
     /// The paper ink on a card that is always light whatever the scheme (the Year in Books card).
     static let lightPaper: PlantInk = {
@@ -58,15 +63,21 @@ struct PlantInk {
         return ink
     }()
 
-    /// On a pour (a hero, the year book's cover): everything on a pour is white.
+    /// On a pour (a hero, the year book's cover): everything on a pour is white, and flat.
     static let pour = PlantInk(
         edge: nil,
-        stemTop: .white, stemBottom: .white,
+        stemOld: .white, stemYoung: .white,
         leafBase: .white.opacity(0.94), leafTip: .white.opacity(0.94),
         youngBase: .white.opacity(0.94), youngTip: .white.opacity(0.94),
         rib: Color(rgb: 0x2F6A2C).opacity(0.35),
         seed: .white.opacity(0.45), seedEdge: nil,
-        shade: 0, shadow: .black.opacity(0.15))
+        depth: 0, shadow: .black.opacity(0.15), liftShadow: .black.opacity(0.1))
+
+    /// One colour, flat: a mark of type (`PTSprig`).
+    static func flat(_ colour: Color, rib: Color) -> PlantInk {
+        PlantInk(edge: nil, stemOld: colour, stemYoung: colour, leafBase: colour, leafTip: colour, youngBase: colour,
+                 youngTip: colour, rib: rib, seed: colour, seedEdge: nil, depth: 0, shadow: .clear, liftShadow: .clear)
+    }
 }
 
 /// The one pen every plant in the app is drawn with.
@@ -108,46 +119,81 @@ enum PlantPen {
 
     // MARK: Parts
 
-    /// A stem, from its outline (`VineGeometry.stemOutline`): its deep edge, then its body lit from above.
-    static func stem(_ context: GraphicsContext, outline: [Point], top: Double, bottom: Double, ink: PlantInk,
-                     edge: Double) {
+    /// Toward the light: up and to the left, where the book's own light is.
+    static let light = Point(-0.55, -0.835)
+
+    /// A stem grown to `share` of its track, `base` wide at the root and `tip` at its tip: its fine rim, its body woody
+    /// at the root and green toward the tip, and — as deep as the ink models it — the shade along its lower side and a
+    /// light along its upper, so it is round.
+    static func stem(_ context: GraphicsContext, track: VineGeometry.Track, to share: Double, base: Double, tip: Double,
+                     ink: PlantInk) {
+        let outline = VineGeometry.stemOutline(track, to: share, base: base, tip: tip)
         guard outline.count > 2 else { return }
         let path = line(outline, closed: true)
         if let colour = ink.edge {
-            context.stroke(path, with: .color(colour), style: StrokeStyle(lineWidth: edge, lineJoin: .round))
+            context.stroke(path, with: .color(colour),
+                           style: StrokeStyle(lineWidth: max(0.7, base * (ink.depth > 0 ? 0.32 : 0.5)), lineJoin: .round))
         }
-        context.fill(path, with: .linearGradient(Gradient(colors: [ink.stemTop, ink.stemBottom]),
-                                                 startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom)))
+        let root = track.point(at: 0), end = track.point(at: share)
+        context.fill(path, with: .linearGradient(
+            Gradient(stops: [.init(color: ink.stemOld, location: 0), .init(color: ink.stemYoung, location: 0.6),
+                             .init(color: ink.stemYoung, location: 1)]),
+            startPoint: cg(root), endPoint: cg(end.distance(to: root) > 1 ? end : root + Point(1, 0))))
+        guard ink.depth > 0 else { return }
+        context.fill(line(VineGeometry.stemBand(track, to: share, base: base, tip: tip, from: -0.5, to: -0.04), closed: true),
+                     with: .color(.black.opacity(0.3 * ink.depth)))
+        context.fill(line(VineGeometry.stemBand(track, to: share, base: base, tip: tip, from: 0.12, to: 0.36), closed: true),
+                     with: .color(.white.opacity(0.42 * ink.depth)))
     }
 
-    /// One leaf, its stalk at `point`, pointing `angle` (radians, screen-wise), `length` long: the stalk, the deep edge,
-    /// the blade darker at its foot and paler at its point, the shade on its lower half, the midrib and — on a leaf big
-    /// enough to show them — its veins.
+    /// One leaf, its stalk at `point`, pointing `angle` (radians, screen-wise), `length` long and `breadth` of its full
+    /// width (a leaf turned a little from the eye): the stalk, the fine rim, the blade darker at its foot and paler at
+    /// its point, and — as deep as the ink models it — lit on the side toward the light and shaded on the other,
+    /// folded on its midrib with the half turned from the light in shade, and a gloss along the lit half; then the
+    /// midrib and, on a leaf big enough to show them, its veins.
     static func leaf(_ context: GraphicsContext, at point: Point, angle: Double, length: Double, young: Bool,
-                     ink: PlantInk) {
+                     ink: PlantInk, breadth: Double = 1) {
         guard length > 0.6, angle.isFinite else { return }
         var c = context
         c.translateBy(x: point.x, y: point.y)
         c.rotate(by: .radians(angle))
+        if breadth < 1 { c.scaleBy(x: 1, y: max(breadth, 0.3)) }
         let o = VineGeometry.leafOutline(length: length)
         let shape = blade(o)
         var stalk = Path()
         stalk.move(to: .zero)
         stalk.addLine(to: cg(o.blade))
-        c.stroke(stalk, with: .color(ink.stemBottom), style: StrokeStyle(lineWidth: max(0.5, length * 0.07), lineCap: .round))
+        c.stroke(stalk, with: .color(ink.stemYoung), style: StrokeStyle(lineWidth: max(0.5, length * 0.07), lineCap: .round))
         if let edge = ink.edge {
-            c.stroke(shape, with: .color(edge), style: StrokeStyle(lineWidth: max(0.9, length * 0.11), lineJoin: .round))
+            c.stroke(shape, with: .color(edge), style: StrokeStyle(lineWidth: max(0.6, length * (ink.depth > 0 ? 0.06 : 0.11)),
+                                                                    lineJoin: .round))
         }
         let (base, tip) = young ? (ink.youngBase, ink.youngTip) : (ink.leafBase, ink.leafTip)
         c.fill(shape, with: .linearGradient(Gradient(colors: [base, tip]), startPoint: .zero,
                                             endPoint: CGPoint(x: length, y: 0)))
-        if ink.shade > 0 {
-            var lower = Path()
-            lower.move(to: cg(o.blade))
-            add(o.lower, to: &lower)
-            lower.addCurve(to: cg(o.blade), control1: cg(o.midrib.control2), control2: cg(o.midrib.control1))
-            lower.closeSubpath()
-            c.fill(lower, with: .color(.black.opacity(ink.shade)))
+        if ink.depth > 0 {
+            // the light, turned into the leaf's own frame
+            let lx = light.x * cos(angle) + light.y * sin(angle), ly = -light.x * sin(angle) + light.y * cos(angle)
+            let middle = length * 0.5, reach = length * 0.34
+            c.fill(shape, with: .linearGradient(
+                Gradient(colors: [.white.opacity(0.24 * ink.depth), .clear, .black.opacity(0.2 * ink.depth)]),
+                startPoint: CGPoint(x: middle + lx * reach, y: ly * reach),
+                endPoint: CGPoint(x: middle - lx * reach, y: -ly * reach)))
+            // folded on its midrib: the half turned from the light is in shade
+            let upperLit = ly < 0
+            c.fill(half(o, upper: !upperLit), with: .color(.black.opacity(0.1 + 0.12 * ink.depth)))
+            // and the lit half catches a gloss along the rib
+            let toward: Double = upperLit ? -1 : 1
+            let from = o.midrib.point(0.2), to = o.midrib.point(0.78)
+            var gloss = Path()
+            gloss.move(to: cg(from))
+            gloss.addQuadCurve(to: cg(to), control: CGPoint(x: length * 0.5, y: toward * length * 0.25))
+            gloss.addQuadCurve(to: cg(from), control: CGPoint(x: length * 0.48, y: toward * length * 0.08))
+            gloss.closeSubpath()
+            c.fill(gloss, with: .linearGradient(Gradient(colors: [.white.opacity(0.34 * ink.depth), .white.opacity(0.06)]),
+                                                startPoint: cg(from), endPoint: cg(to)))
+        } else if ink.edge != nil {
+            c.fill(half(o, upper: false), with: .color(.black.opacity(0.13)))
         }
         var rib = Path()
         rib.move(to: cg(o.midrib.start))
@@ -164,18 +210,32 @@ enum PlantPen {
         }
     }
 
-    /// A tendril's curl, edged as the stem is.
-    static func tendril(_ context: GraphicsContext, _ points: [Point], width: Double, ink: PlantInk) {
-        let path = line(points)
-        let style = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-        if let edge = ink.edge {
-            context.stroke(path, with: .color(edge), style: StrokeStyle(lineWidth: width + 1.1, lineCap: .round,
-                                                                         lineJoin: .round))
-        }
-        context.stroke(path, with: .color(ink.stemBottom), style: style)
+    /// One half of a leaf's blade, between its edge and the midrib: the upper (toward -y) or the lower.
+    static func half(_ o: VineGeometry.LeafOutline, upper: Bool) -> Path {
+        var path = Path()
+        path.move(to: cg(o.blade))
+        add(upper ? o.upper : o.lower, to: &path)
+        path.addLine(to: cg(o.midrib.end))
+        path.addCurve(to: cg(o.blade), control1: cg(o.midrib.control2), control2: cg(o.midrib.control1))
+        path.closeSubpath()
+        return path
     }
 
-    /// The seeds of the way still to go.
+    /// A tendril's curl, rimmed as the stem is, with a thread of light along it so it is round.
+    static func tendril(_ context: GraphicsContext, _ points: [Point], width: Double, ink: PlantInk) {
+        let path = line(points)
+        if let edge = ink.edge {
+            context.stroke(path, with: .color(edge), style: StrokeStyle(lineWidth: width + (ink.depth > 0 ? 0.8 : 1.1),
+                                                                         lineCap: .round, lineJoin: .round))
+        }
+        context.stroke(path, with: .color(ink.stemYoung), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        if ink.depth > 0 {
+            context.stroke(path, with: .color(.white.opacity(0.4 * ink.depth)),
+                           style: StrokeStyle(lineWidth: width * 0.35, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    /// The seeds of the way still to go: round, each lit on its upper left and shaded below as deep as the ink models.
     static func seeds(_ context: GraphicsContext, _ points: [Point], radius: Double, ink: PlantInk) {
         guard !points.isEmpty else { return }
         var dots = Path()
@@ -183,18 +243,30 @@ enum PlantPen {
             dots.addEllipse(in: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
         }
         context.fill(dots, with: .color(ink.seed))
+        if ink.depth > 0 {
+            for p in points {
+                let dot = Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
+                context.fill(dot, with: .radialGradient(
+                    Gradient(stops: [.init(color: .white.opacity(0.8 * ink.depth), location: 0),
+                                     .init(color: .clear, location: 0.45),
+                                     .init(color: .black.opacity(0.3 * ink.depth), location: 1)]),
+                    center: CGPoint(x: p.x - radius * 0.38, y: p.y - radius * 0.42), startRadius: 0,
+                    endRadius: radius * 1.6))
+            }
+        }
         if let edge = ink.seedEdge { context.stroke(dots, with: .color(edge), lineWidth: 0.5) }
     }
 
     /// The growing tip: two young leaves folded forward, where the reader has got to.
     static func shoot(_ context: GraphicsContext, at point: Point, tangent: Point, length: Double, ink: PlantInk) {
         let a = atan2(tangent.y, tangent.x)
-        leaf(context, at: point, angle: a - 0.42, length: length, young: true, ink: ink)
-        leaf(context, at: point, angle: a + 0.30, length: length * 0.8, young: true, ink: ink)
+        leaf(context, at: point, angle: a - 0.42, length: length, young: true, ink: ink, breadth: 0.8)
+        leaf(context, at: point, angle: a + 0.30, length: length * 0.8, young: true, ink: ink, breadth: 0.7)
     }
 
-    /// The small white flower a finished vine ends in: five petals, each with a faint vein, round a gold heart.
-    static func bloom(_ context: GraphicsContext, at centre: Point, size: Double, edged: Bool) {
+    /// The small white flower a finished vine ends in: five petals, each with a faint vein, round a gold heart; with
+    /// `depth`, each petal lit as it faces the light and cupped, shaded toward the heart, and the heart a lit dome.
+    static func bloom(_ context: GraphicsContext, at centre: Point, size: Double, edged: Bool, depth: Double = 0) {
         var c = context
         c.translateBy(x: centre.x, y: centre.y)
         let w = size * 0.42, h = size * 0.5
@@ -208,51 +280,82 @@ enum PlantPen {
         vein.move(to: .zero)
         vein.addLine(to: CGPoint(x: 0, y: -h * 0.7))
         for i in 0 ..< 5 {
+            let turn = Double(i) * 72 * .pi / 180
             var p = c
-            p.rotate(by: .degrees(Double(i) * 72))
+            p.rotate(by: .radians(turn))
             p.fill(petal, with: .linearGradient(Gradient(colors: [Color(rgb: 0xE4ECDD), .white]),
                                                 startPoint: .zero, endPoint: CGPoint(x: 0, y: -h)))
+            if depth > 0 {
+                // how squarely this petal (pointing up, turned by `turn`) faces the light
+                let facing = sin(turn) * light.x - cos(turn) * light.y
+                let lit = (1 - facing) / 2 // 0 toward the light, 1 away from it
+                p.fill(petal, with: .color(Color(rgb: 0x4A5A44).opacity(0.22 * depth * lit)))
+                p.fill(petal, with: .radialGradient(Gradient(colors: [Color(rgb: 0x5C6B52).opacity(0.32 * depth), .clear]),
+                                                    center: .zero, startRadius: 0, endRadius: h * 0.6))
+            }
             if edged { p.stroke(petal, with: .color(Color(rgb: 0x16401B).opacity(0.3)), lineWidth: 0.5) }
             p.stroke(vein, with: .color(Color(rgb: 0xCBD8C4)), lineWidth: 0.5)
         }
         let r = size * 0.15
         let heart = Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
-        c.fill(heart, with: .linearGradient(Gradient(colors: [Color(rgb: 0xF0D27D), Color(rgb: 0xB98F2F)]),
-                                            startPoint: CGPoint(x: -r, y: -r), endPoint: CGPoint(x: r, y: r)))
+        if depth > 0 {
+            c.fill(heart, with: .radialGradient(
+                Gradient(colors: [Color(rgb: 0xFBE9A6), Color(rgb: 0xE2B850), Color(rgb: 0x9A7322)]),
+                center: CGPoint(x: r * light.x * 0.45, y: r * light.y * 0.45), startRadius: 0, endRadius: r * 1.5))
+        } else {
+            c.fill(heart, with: .linearGradient(Gradient(colors: [Color(rgb: 0xF0D27D), Color(rgb: 0xB98F2F)]),
+                                                startPoint: CGPoint(x: -r, y: -r), endPoint: CGPoint(x: r, y: r)))
+        }
         c.stroke(heart, with: .color(Color(rgb: 0xA87F22)), lineWidth: 0.5)
     }
 
-    /// Everything drawn in `draw` as one layer under one soft shadow, so leaves over the stem cast none on it.
+    /// Everything drawn in `draw` as one layer under one soft shadow, so leaves over the stem cast none on it. The
+    /// shadow falls down and to the right, away from the light.
     static func shadowed(_ context: GraphicsContext, ink: PlantInk, radius: Double = 1.2, y: Double = 0.8,
                          _ draw: (inout GraphicsContext) -> Void) {
+        shadowed(context, colour: ink.shadow, radius: radius, x: y * 0.5, y: y, draw)
+    }
+
+    static func shadowed(_ context: GraphicsContext, colour: Color, radius: Double, x: Double, y: Double,
+                         _ draw: (inout GraphicsContext) -> Void) {
         var c = context
-        c.addFilter(.shadow(color: ink.shadow, radius: radius, x: 0.4, y: y))
+        c.addFilter(.shadow(color: colour, radius: radius, x: x, y: y))
         c.drawLayer { layer in draw(&layer) }
     }
 
     // MARK: Whole plants
 
-    /// The vine growing along a book's bottom edge (`BookVine`), laid out by `VineGeometry.CoverLayout`.
+    /// How broad each leaf of a cover vine shows, by turns: leaves turned a little from the eye are narrower.
+    private static let breadths = [1.0, 0.8, 0.94, 0.72, 0.9, 0.84, 1.0, 0.76]
+
+    /// The vine growing along a book's bottom edge (`BookVine`), laid out by `VineGeometry.CoverLayout`. It is a real
+    /// plant on the book: the stem, its tendrils and the seeds lie against the board and cast a tight shadow on it;
+    /// the leaves stand off it and cast theirs further and softer, down and to the right, away from the light.
     static func coverVine(_ context: GraphicsContext, plan: VineGeometry.CoverLayout, progress: Double, finished: Bool) {
         let ink = PlantInk.cover
-        let w = plan.width
+        let w = plan.width, u = max(1, w / 112)
         let p = finished ? 1 : min(max(progress, 0), 1)
-        shadowed(context, ink: ink, radius: 1.0, y: 0.6) { c in
+        // against the board
+        shadowed(context, colour: ink.shadow, radius: 0.7 * u, x: 0.45 * u, y: 0.75 * u) { c in
             if !finished {
                 seeds(c, VineGeometry.trail(on: plan.track, from: p, spacing: max(3.4, w * 0.034)),
-                      radius: max(0.75, w * 0.0078), ink: ink)
+                      radius: max(0.8, w * 0.0082), ink: ink)
             }
             // tendrils, under the stem, once the tip is a little past where they leave it
             for at in plan.tendrils where p >= at + 0.05 {
                 tendril(c, plan.tendril(at: at), width: max(0.7, w * 0.0075), ink: ink)
             }
-            stem(c, outline: VineGeometry.stemOutline(plan.track, to: p, base: plan.stemBase, tip: plan.stemTip),
-                 top: plan.foot - plan.rise - plan.stemBase, bottom: plan.foot + plan.stemBase, ink: ink, edge: plan.edge)
-            for (leafAt, length) in plan.leaves(progress: p) {
-                leaf(c, at: leafAt.point, angle: leafAt.angle, length: length, young: leafAt.size < 0.72, ink: ink)
+            stem(c, track: plan.track, to: p, base: plan.stemBase, tip: plan.stemTip, ink: ink)
+        }
+        // standing off it
+        shadowed(context, colour: ink.liftShadow, radius: 1.5 * u, x: 1.1 * u, y: 1.8 * u) { c in
+            for (i, (leafAt, length)) in plan.leaves(progress: p).enumerated() {
+                let trailing = leafAt.side < 0
+                leaf(c, at: leafAt.point, angle: leafAt.angle, length: length, young: leafAt.size < 0.72, ink: ink,
+                     breadth: breadths[i % breadths.count] * (trailing ? 0.85 : 1))
             }
             if finished {
-                bloom(c, at: plan.bloom.centre, size: plan.bloom.size, edged: true)
+                bloom(c, at: plan.bloom.centre, size: plan.bloom.size, edged: true, depth: ink.depth)
             } else if p > 0.015 {
                 let tip = plan.tip(progress: p)
                 shoot(c, at: tip.point, tangent: tip.heading, length: plan.shootLength, ink: ink)
@@ -270,15 +373,14 @@ enum PlantPen {
         shadowed(context, ink: ink, radius: 0.6, y: 0.5) { c in
             if !done { seeds(c, VineGeometry.trail(on: track, from: f, spacing: 4.6), radius: 0.85, ink: ink) }
             guard f > 0.002 else { return }
-            stem(c, outline: VineGeometry.stemOutline(track, to: f, base: 2.6, tip: 1.3),
-                 top: height / 2 - 1.5, bottom: height / 2 + 1.5, ink: ink, edge: 1.2)
+            stem(c, track: track, to: f, base: 2.6, tip: 1.3, ink: ink)
             for leafAt in VineGeometry.leaves(on: track, nodes: nodes, progress: f,
                                               maturity: min(0.3, 40 / max(track.total, 1)),
                                               spread: 0.85, lowerSpread: 0.85, lowerScale: 1) {
                 leaf(c, at: leafAt.point, angle: leafAt.angle, length: 8 * leafAt.size, young: leafAt.size < 0.72, ink: ink)
             }
             if done {
-                bloom(c, at: track.point(at: 1) - Point(3, 0), size: 11, edged: ink.edge != nil)
+                bloom(c, at: track.point(at: 1) - Point(3, 0), size: 11, edged: ink.edge != nil, depth: ink.depth)
             } else if f > 0.01 {
                 shoot(c, at: track.point(at: f), tangent: track.tangent(at: f), length: 3.8, ink: ink)
             }
@@ -316,8 +418,7 @@ enum PlantPen {
                     leaf(c, at: leafAt.point, angle: leafAt.angle, length: leafLength * 0.72 * scale, young: false, ink: ink)
                 }
             }
-            stem(c, outline: VineGeometry.stemOutline(track, to: 1, base: 2.6, tip: 1.5), top: ground - grownHeight,
-                 bottom: ground, ink: ink, edge: 1.0)
+            stem(c, track: track, to: 1, base: 2.6, tip: 1.5, ink: ink)
             let top = track.point(at: 1), t = track.tangent(at: 1), a = atan2(t.y, t.x)
             leaf(c, at: top, angle: a - 0.75, length: leafLength * scale, young: false, ink: ink)
             leaf(c, at: top, angle: a + 0.75, length: leafLength * 0.92 * scale, young: false, ink: ink)
@@ -333,8 +434,7 @@ enum PlantPen {
                                        end: Point(x, foot - size * 0.52))
         let track = VineGeometry.track([curve], samplesEach: 12)
         shadowed(context, ink: ink, radius: 0.6, y: 0.5) { c in
-            stem(c, outline: VineGeometry.stemOutline(track, to: 1, base: max(1.4, size * 0.13), tip: max(0.7, size * 0.07)),
-                 top: foot - size * 0.52, bottom: foot, ink: ink, edge: 1.0)
+            stem(c, track: track, to: 1, base: max(1.4, size * 0.13), tip: max(0.7, size * 0.07), ink: ink)
             let top = track.point(at: 1), t = track.tangent(at: 1), a = atan2(t.y, t.x)
             leaf(c, at: top, angle: a - 0.85, length: size * 0.46, young: false, ink: ink)
             leaf(c, at: top, angle: a + 0.85, length: size * 0.42, young: false, ink: ink)
@@ -344,9 +444,7 @@ enum PlantPen {
     /// A sprig across the middle of a rule, in one colour: a stem out to each side thinning to nothing, a leaf up at
     /// the middle and smaller ones along it, and a bud where the two meet — the fleuron between a title and its author.
     static func sprig(_ context: GraphicsContext, width w: Double, height h: Double, colour: Color, rib: Color) {
-        let ink = PlantInk(edge: nil, stemTop: colour, stemBottom: colour, leafBase: colour, leafTip: colour,
-                           youngBase: colour, youngTip: colour, rib: rib, seed: colour, seedEdge: nil, shade: 0,
-                           shadow: .clear)
+        let ink = PlantInk.flat(colour, rib: rib)
         let cx = w / 2, cy = h / 2
         let leafScale = min(1.4, max(0.6, h / 14))
         for side in [-1.0, 1.0] {
@@ -373,7 +471,8 @@ enum PlantPen {
 /// the edge, thickening as it ages and thinning toward its tip; leaves that reach up over the board and trail down over
 /// the edge by turns, opening small as the tip passes them and growing on behind it; tendrils curling up to grip the
 /// board; two young leaves at the tip where the reader is, and a trail of seeds on to the fore-edge. A finished book
-/// ends in a white bloom. Organic rather than a filled bar, and kept to the cover's last tenth or so, so it leaves the
+/// ends in a white bloom. It is a real plant on the book, lit as the book is: round, folded and glossy, lying against
+/// the board and casting its shadow on it. Organic rather than a filled bar, and kept to the cover's last tenth or so, so it leaves the
 /// title and art alone. It reaches a few points past the cover's foot (`CoverLayout.overhang`), drawn over what is
 /// under it; a book read further while its cover is in view grows its vine on to the new place.
 struct BookVine: View, Animatable {
@@ -488,7 +587,7 @@ struct VineBloom: View {
         let s = Double(size)
         Canvas { context, _ in
             PlantPen.shadowed(context, ink: .cover, radius: 0.8, y: 0.6) { c in
-                PlantPen.bloom(c, at: VineGeometry.Point(s / 2, s / 2), size: s, edged: true)
+                PlantPen.bloom(c, at: VineGeometry.Point(s / 2, s / 2), size: s, edged: true, depth: 1)
             }
         }
         .frame(width: size, height: size)
