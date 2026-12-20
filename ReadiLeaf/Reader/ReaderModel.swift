@@ -1855,7 +1855,7 @@ final class ReaderModel: ObservableObject {
         Task {
             let result = await BookMaster.shared.postQuote(
                 ref: ref, content: text, percent: highlight.progression, note: note, color: color,
-                type: highlight.note == nil ? "quote" : "quote")
+                type: "quote")
             if result.delivery != .failed { markQuoted(id, remote: result.remoteId) }
         }
     }

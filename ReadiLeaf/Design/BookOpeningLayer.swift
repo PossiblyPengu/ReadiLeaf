@@ -119,6 +119,14 @@ private struct BookOpeningScene: View {
             router.openingDone(opening)
             return
         }
+        // a backstop: this window holds every touch, so were an animation's completion never to run (the app sent
+        // away part way), it must not stay up over a book that never opens — the reader goes up if it is not, and
+        // the opening is over
+        DispatchQueue.main.asyncAfter(deadline: .now() + BookOpening.duration + BookOpening.fade + 3) {
+            guard router.opening?.id == opening.id else { return }
+            if router.reading == nil { router.openingCovered(opening, opened: true) }
+            router.openingDone(opening)
+        }
         // once the book has grown to the screen, the page in the reader's colour covers it all: the book's page
         // (still up under the opening) is put away unseen
         DispatchQueue.main.asyncAfter(deadline: .now() + BookOpening.duration * BookOpening.grown + 0.02) {

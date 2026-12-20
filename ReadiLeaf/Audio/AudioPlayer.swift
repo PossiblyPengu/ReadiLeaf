@@ -251,17 +251,16 @@ final class AudioPlayer: ObservableObject {
         if target > 1 { seek(to: target, resume: false) }
         _ = checkpoint.adopt(position: book.audioPosition, progression: book.progression, playhead: position)
         opened = true
-        // a bookmark's moment plays on from there; handed the stage by the queue, it plays on from the beginning
-        if moment != nil { startsPlaying = true }
-        if startsPlaying {
-            startsPlaying = false
-            play()
-        }
+        // a bookmark's moment plays on from there; handed the stage by the queue, it plays on from the beginning —
+        // once it has registered below: play() claims the buttons for a player that is already known to them (claiming
+        // before registering hands them to no one, and the audiobook would play with the voice's buttons)
+        let starting = moment != nil || startsPlaying
+        startsPlaying = false
         configureSession()
         // Opening a book is not playing it. A paused audiobook opened while read-aloud is speaking used to take the
         // lock screen's buttons and overwrite the voice's Now Playing card — the buttons then paused nothing. It
         // claims when play() runs; with nothing else making sound it shows itself as before.
-        let quiet = !AudioFocus.shared.isIdle && AudioFocus.shared.holder != "audiobook"
+        let quiet = !starting && !AudioFocus.shared.isIdle && AudioFocus.shared.holder != "audiobook"
         AudioFocus.shared.register("audiobook", pause: { [weak self] in self?.pause() }, remote: remoteHandlers,
                                    claiming: !quiet)
         if AudioFocus.shared.holder == "audiobook" { updateNowPlaying() }
@@ -304,6 +303,7 @@ final class AudioPlayer: ObservableObject {
             else { return }
             Task { @MainActor in self?.pause() }
         }
+        if starting { play() }
     }
 
     /// The library's record of this book changed from outside — a restart, "Go to N%" from

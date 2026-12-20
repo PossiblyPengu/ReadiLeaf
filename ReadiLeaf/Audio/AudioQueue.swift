@@ -25,15 +25,6 @@ final class AudioQueue {
         UserDefaults.standard.set(items.map(\.uuidString), forKey: Self.key)
     }
 
-    /// Take the next queued book off the line, when there is one.
-    func takeNext() -> UUID? {
-        guard !items.isEmpty else { return nil }
-        return items.removeFirst()
-    }
-
-    /// The next book in line, without taking it.
-    var next: UUID? { items.first }
-
     var count: Int { items.count }
 
     /// Nothing left waiting.
@@ -72,11 +63,6 @@ final class AudioQueue {
     func drop(_ id: UUID) {
         guard items.contains(id) else { return }
         items.removeAll { $0 == id }
-    }
-
-    /// Whether the book is the one holding the stage or already in line.
-    func holds(_ id: UUID) -> Bool {
-        items.contains(id) || PlaybackCoordinator.shared.playing == id
     }
 
     /// The book the line hands over when the finished prompt is answered, minus any that have gone from the library
