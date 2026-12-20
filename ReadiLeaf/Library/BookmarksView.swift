@@ -199,9 +199,13 @@ struct BookmarksView: View {
         }
     }
 
-    /// Forget one bookmark: it goes from the book that kept it, and from this list with it.
+    /// Forget one bookmark: it goes from the book that kept it, and from this list with it — and from BookMaster
+    /// when it is there.
     private func remove(_ item: Item) {
         library.mutate(item.book.id) { $0.bookmarks.removeAll { $0.id == item.bookmark.id } }
+        if item.bookmark.remoteBookmarkId != nil {
+            Task { await BookMaster.shared.removeBookmark(item.bookmark) }
+        }
     }
 }
 

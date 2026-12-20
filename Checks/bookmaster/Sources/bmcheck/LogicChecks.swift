@@ -507,6 +507,12 @@ func runLogic() {
     check("a book kept without its file stays so, and an older book has its file",
           keptRound?.fileRemoved == true && withWords.fileRemoved == false
           && (try? JSONDecoder().decode([Book].self, from: Data(old.utf8)))?.first?.fileRemoved == false)
+    var shelved = withWords
+    shelved.genres = ["Science Fiction", "Classics"]
+    let genresRound = try? JSONDecoder().decode(Book.self, from: JSONEncoder().encode(shelved))
+    check("genres survive the library file, and an older book has none",
+          genresRound?.genres == ["Science Fiction", "Classics"]
+          && (try? JSONDecoder().decode([Book].self, from: Data(old.utf8)))?.first?.genres == [])
 }
 
 

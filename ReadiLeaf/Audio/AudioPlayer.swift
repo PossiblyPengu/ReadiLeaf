@@ -338,13 +338,42 @@ final class AudioPlayer: ObservableObject {
         let moment = position.isFinite ? max(position, 0) : 0
         let chapter = currentChapter
         let into = chapter.map { max(moment - $0.start, 0) } ?? moment
+        let id = UUID()
         let bookmark = Bookmark(
+            id: id,
             title: AudioBookmark.title(chapter: chapter?.title, into: into),
             locatorJSON: "",
             progression: AudioBookmark.progression(at: moment, duration: duration),
-            audioPosition: moment)
+            audioPosition: moment,
+            remoteBookmarkId: BookMaster.shared.isLinked ? ReadingHistorySync.remoteID(for: id) : nil)
         library.mutate(book.id) { $0.bookmarks.append(bookmark) }
+        if let remote = bookmark.remoteBookmarkId {
+            let ref = book.bookMasterRef
+            let bookID = book.id
+            Task { [weak self] in
+                let result = await BookMaster.shared.syncBookmark(bookmark, ref: ref, isNew: true)
+                guard let self else { return }
+                guard let result else {
+                    noteBookmarkRemote(id, nil, in: bookID)
+                    return
+                }
+                if result.delivery == .failed {
+                    noteBookmarkRemote(id, nil, in: bookID)
+                } else if let rid = result.remoteId, rid != remote {
+                    noteBookmarkRemote(id, rid, in: bookID)
+                }
+            }
+        }
         return bookmark
+    }
+
+    /// A bookmark's BookMaster id as its push answered — the row it went under, or none when the bridge refused it.
+    private func noteBookmarkRemote(_ id: UUID, _ remote: String?, in bookID: UUID) {
+        library.mutate(bookID) { book in
+            guard let i = book.bookmarks.firstIndex(where: { $0.id == id }),
+                  book.bookmarks[i].remoteBookmarkId != remote else { return }
+            book.bookmarks[i].remoteBookmarkId = remote
+        }
     }
 
     func adopt(_ latest: Book) {
@@ -880,15 +909,17 @@ final class AudioPlayer: ObservableObject {
         let minutes = Date().timeIntervalSince(start.at) / 60
         let moved = (end - start.progression) * 100 >= 0.5
         // the local log keeps any real listen — even a long one that went nowhere
+        var sittingID: UUID?
         if moved || minutes >= 2 {
-            ReadingLog.shared.record(book: book, minutes: minutes, from: start.progression, to: end, audio: true)
+            sittingID = ReadingLog.shared.record(book: book, minutes: minutes, from: start.progression, to: end,
+                                                 audio: true)
         }
         guard moved else { return }
         let ref = book.bookMasterRef
         Task {
             await BookMaster.shared.syncSession(
                 ref: ref, percentStart: start.progression, percentEnd: end,
-                minutes: minutes, at: Date())
+                minutes: minutes, at: Date(), clientId: sittingID)
         }
     }
 

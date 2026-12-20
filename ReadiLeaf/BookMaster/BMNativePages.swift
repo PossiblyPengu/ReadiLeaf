@@ -319,8 +319,8 @@ struct BMTogetherPage: View {
     }
 }
 
-/// The phone's own reading figures — the ones the Reading tab shows, which never leave it (`ReadingLog`) — as a page of
-/// the almanac, beside BookMaster's.
+/// The reading figures the Reading tab shows — one history with BookMaster's (`ReadingLog`, `ReadingHistorySync`), so
+/// what this page says agrees with BookMaster's Progress and Wrapped.
 struct BMPhoneStatsPage: View {
     @ObservedObject private var log = ReadingLog.shared
 
@@ -328,7 +328,7 @@ struct BMPhoneStatsPage: View {
 
     var body: some View {
         BMPageScroll(above: "Progress", title: "On This iPhone",
-                     deck: "The reading kept on this phone, from the Reading tab’s own log.", refresh: {}) {
+                     deck: "The reading record, shared with BookMaster — sittings from here and there in one history.", refresh: {}) {
             // the day against its goal, the streak and the week — the card the Reading tab shows, with the goals it
             // sets and the fuller sheet behind it
             ReadingGoalCard()

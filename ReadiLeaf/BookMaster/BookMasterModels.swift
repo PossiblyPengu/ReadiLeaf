@@ -94,9 +94,12 @@ struct BMBookRef: Encodable {
     /// pushed percent into pages so a PDF or a page-listed EPUB can say
     /// "page 138 of 320" rather than a bare 43%.
     var totalPages: Int?
+    /// The book's genres, when this copy knows them — a row BookMaster makes from a push keeps them, and an
+    /// existing row only where it has none (`fillBookGaps`).
+    var genres: [String]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case title, author, isbn
+        case title, author, isbn, genres
         case openLibraryId = "open_library_id"
         case userBookId = "user_book_id"
         case bookDescription = "description"
@@ -183,12 +186,16 @@ struct BMSessionPush: Encodable {
     var durationMinutes: Int?
     /// When the stretch ended, in milliseconds since 1970 — what the bridge requires.
     var at: Double
+    /// The sitting's id on this phone (32 hex letters), which BookMaster keeps as the row's own id so the two logs
+    /// hold one sitting under one id. A BookMaster from before this ignores it and makes its own id.
+    var clientId: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case username, at
         case percentStart = "percent_start"
         case percentEnd = "percent_end"
         case durationMinutes = "duration_minutes"
+        case clientId = "client_id"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -199,6 +206,7 @@ struct BMSessionPush: Encodable {
         try c.encode(percentEnd, forKey: .percentEnd)
         try c.encodeIfPresent(durationMinutes, forKey: .durationMinutes)
         try c.encode(at, forKey: .at)
+        try c.encodeIfPresent(clientId, forKey: .clientId)
     }
 }
 
@@ -207,8 +215,16 @@ struct BMQuotePush: Encodable {
     var book: BMBookRef
     var content: String
     var percent: Double?
+    /// The note kept under the passage on BookMaster, when it has one.
+    var note: String?
+    /// The highlight's colour (`HighlightColor` raw value: yellow, green, blue, pink, purple).
+    var color: String?
+    /// `quote` (a passage) or `note` (a note on the book with no passage).
+    var type: String?
+    /// An existing BookMaster quote or note to update in place (a linked highlight edited here).
+    var id: String?
 
-    enum CodingKeys: String, CodingKey { case username, content, percent }
+    enum CodingKeys: String, CodingKey { case username, content, percent, note, color, type, id }
 
     func encode(to encoder: Encoder) throws {
         try book.encode(to: encoder)
@@ -216,6 +232,57 @@ struct BMQuotePush: Encodable {
         try c.encode(username, forKey: .username)
         try c.encode(content, forKey: .content)
         try c.encodeIfPresent(percent, forKey: .percent)
+        try c.encodeIfPresent(note, forKey: .note)
+        try c.encodeIfPresent(color, forKey: .color)
+        try c.encodeIfPresent(type, forKey: .type)
+        try c.encodeIfPresent(id, forKey: .id)
+    }
+}
+
+/// A bookmark pushed to BookMaster: the book fields at the top level (as every push carries them), then the
+/// bookmark's own title, place, note and colour. `title` is the book's — the bookmark's comes as `bookmark_title`.
+struct BMBookmarkPush: Encodable {
+    var username: String
+    var book: BMBookRef
+    /// What the bookmark is called in the reader's lists: its chapter or page, or its moment in an audiobook.
+    var bookmarkTitle: String
+    /// The page's place, as a Readium `Locator` in JSON; nil for an audiobook's moment.
+    var locator: String?
+    /// 0…100 through the book — the bridge's percent shape, turned back to 0…1 by BookMaster.
+    var percent: Double?
+    /// The moment in an audiobook, in seconds from the start of the book.
+    var audioPosition: Double?
+    var note: String?
+    /// The bookmark's colour (`HighlightColor` raw value: yellow, green, blue, pink, purple).
+    var color: String?
+    /// An existing BookMaster bookmark to update in place; nil for a new one.
+    var id: String?
+    /// A new bookmark's row id: the bookmark's own id here (32 hex letters), so both sides keep one id.
+    var clientId: String?
+    /// When it was marked, in milliseconds since 1970.
+    var createdAt: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case username, locator, percent, note, color, id
+        case bookmarkTitle = "bookmark_title"
+        case audioPosition = "audio_position"
+        case clientId = "client_id"
+        case createdAt = "created_at"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try book.encode(to: encoder)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(username, forKey: .username)
+        try c.encode(bookmarkTitle, forKey: .bookmarkTitle)
+        try c.encodeIfPresent(locator, forKey: .locator)
+        try c.encodeIfPresent(percent, forKey: .percent)
+        try c.encodeIfPresent(audioPosition, forKey: .audioPosition)
+        try c.encodeIfPresent(note, forKey: .note)
+        try c.encodeIfPresent(color, forKey: .color)
+        try c.encodeIfPresent(id, forKey: .id)
+        try c.encodeIfPresent(clientId, forKey: .clientId)
+        try c.encodeIfPresent(createdAt, forKey: .createdAt)
     }
 }
 

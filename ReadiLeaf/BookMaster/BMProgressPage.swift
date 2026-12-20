@@ -92,7 +92,7 @@ struct BMProgressPage: View {
                 .font(.footnote.weight(.semibold))
         }) {
             if mine.isEmpty {
-                Text("No goals yet. Set one for the year — a number of books or pages — or for this month.")
+                Text("No goals yet. Set one for the year — books, pages or hours — or books for this month.")
                     .font(.footnote)
                     .foregroundStyle(Color.ptMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,6 +122,7 @@ struct BMProgressPage: View {
         bookMaster.attempt {
             try await bookMaster.removeGoal(goal.id)
             overview?.goals.removeAll { $0.id == goal.id }
+            bookMaster.noteGoalRemoved(goal)
         }
     }
 
@@ -210,6 +211,7 @@ struct BMGoalSheet: View {
                     Picker("Goal", selection: $type) {
                         Text("Books this year").tag("yearly_books")
                         Text("Pages this year").tag("yearly_pages")
+                        Text("Hours this year").tag("yearly_hours")
                         Text("Books this month").tag("monthly_books")
                     }
                     Stepper(value: $target, in: 1...step.max, step: step.by) {
@@ -231,13 +233,21 @@ struct BMGoalSheet: View {
                 }
             }
             .onChange(of: type) { _, kind in
-                target = kind == "yearly_pages" ? 10_000 : (kind == "monthly_books" ? 3 : 24)
+                target = kind == "yearly_pages" ? 10_000
+                    : kind == "yearly_hours" ? 100
+                    : kind == "monthly_books" ? 3 : 24
             }
         }
         .presentationDetents([.medium, .large])
     }
 
-    private var step: (max: Int, by: Int) { type == "yearly_pages" ? (200_000, 500) : (500, 1) }
+    private var step: (max: Int, by: Int) {
+        switch type {
+        case "yearly_pages": return (200_000, 500)
+        case "yearly_hours": return (100_000, 5)
+        default: return (500, 1)
+        }
+    }
     private var year: Int { Calendar.current.component(.year, from: Date()) }
     private var month: Int? { type == "monthly_books" ? Calendar.current.component(.month, from: Date()) : nil }
 

@@ -17,8 +17,10 @@ struct BookCoverView: View {
     var cloud: DriveDownloads.Badge?
     /// The book's file has gone from the device.
     var missing = false
-    /// A PDF that has a text version.
+    /// A PDF that has a text version, or an audiobook whose book is under the same entry.
     var hasTextVersion = false
+    /// An ebook whose audiobook is under the same entry.
+    var hasAudioVersion = false
     /// Whether the cover carries its marks (its ribbons and the vine at its place): off where the facts are
     /// said beside it (a list row, a sheet, a finished book).
     var showsRibbons = true
@@ -102,6 +104,11 @@ struct BookCoverView: View {
                     if hasTextVersion {
                         BookRibbon(width: tab, height: tabHeight, tint: .leaf, label: "Has a text version") {
                             Image(systemName: "doc.plaintext")
+                        }
+                    }
+                    if hasAudioVersion {
+                        BookRibbon(width: tab, height: tabHeight, tint: .leaf, label: "Has an audiobook") {
+                            Image(systemName: "headphones")
                         }
                     }
                     if book.isAudio {
@@ -563,17 +570,24 @@ struct BookGrid: View {
 
     var body: some View {
         let textVersions = library.pdfsWithTextVersions
+        let companions = library.companionEditions
         return Group {
             switch layout {
             case .list:
                 LazyVStack(spacing: 0) {
-                    ForEach(books) { bookCell($0, hasTextVersion: textVersions.contains($0.id)) }
+                    ForEach(books) { book in
+                        bookCell(book, hasTextVersion: textVersions.contains(book.id) || companions[book.id] == false,
+                                 hasAudioVersion: companions[book.id] == true)
+                    }
                 }
             case .bookcase:
-                bookcase(books)
+                bookcase(books, companions: companions)
             case .covers:
                 LazyVGrid(columns: columns, spacing: 18) {
-                    ForEach(books) { bookCell($0, hasTextVersion: textVersions.contains($0.id)) }
+                    ForEach(books) { book in
+                        bookCell(book, hasTextVersion: textVersions.contains(book.id) || companions[book.id] == false,
+                                 hasAudioVersion: companions[book.id] == true)
+                    }
                 }
             }
         }
@@ -588,7 +602,7 @@ struct BookGrid: View {
 
     /// One book, whichever shape the list takes — the tap, the menu and what it
     /// says to VoiceOver are the same either way.
-    private func bookCell(_ book: Book, hasTextVersion: Bool) -> some View {
+    private func bookCell(_ book: Book, hasTextVersion: Bool, hasAudioVersion: Bool) -> some View {
         let cloud = downloads.badge(for: book.id, inCloud: library.inCloud.contains(book.id))
         return Button {
             if let selection {
@@ -599,14 +613,15 @@ struct BookGrid: View {
             }
         } label: {
             if layout == .list {
-                listRow(book, cloud: cloud, hasTextVersion: hasTextVersion)
+                listRow(book, cloud: cloud, hasTextVersion: hasTextVersion, hasAudioVersion: hasAudioVersion)
             } else {
-                gridCell(book, cloud: cloud, hasTextVersion: hasTextVersion)
+                gridCell(book, cloud: cloud, hasTextVersion: hasTextVersion, hasAudioVersion: hasAudioVersion)
             }
         }
         .buttonStyle(CoverPressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel(for: book))
+        .accessibilityLabel(accessibilityLabel(for: book, hasTextVersion: hasTextVersion,
+                                               hasAudioVersion: hasAudioVersion))
         .accessibilityAddTraits(selection?.wrappedValue.contains(book.id) == true ? .isSelected : [])
         .accessibilityHint(selection == nil ? (library.inCloud.contains(book.id) ? "Shows the book’s page, where it can be downloaded" : "Shows the book’s page, where it can be opened")
             : (selection?.wrappedValue.contains(book.id) == true ? "Double tap to deselect" : "Double tap to select"))
@@ -621,7 +636,7 @@ struct BookGrid: View {
 
     /// The books standing as spines on paper shelves. A tap pulls a spine out under its shelf with its cover, title
     /// and Read; a tap on the pulled book, or on its spine again, opens it. Taps tick while selecting.
-    private func bookcase(_ books: [Book]) -> some View {
+    private func bookcase(_ books: [Book], companions: [UUID: Bool]) -> some View {
         let rows = shelfWidth > 0 ? bookcaseRows(books, width: shelfWidth) : []
         return VStack(alignment: .leading, spacing: 26) {
             if rows.isEmpty {
@@ -630,13 +645,15 @@ struct BookGrid: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .bottom, spacing: 3) {
-                            ForEach(row) { book in bookcaseSpine(book) }
+                            ForEach(row) { book in
+                                bookcaseSpine(book, hasAudioVersion: companions[book.id] == true)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
                         BookcaseShelf()
                         if selection == nil, let pulled = row.first(where: { $0.id == pulledOut }) {
-                            bookcasePullout(pulled)
+                            bookcasePullout(pulled, hasAudioVersion: companions[pulled.id] == true)
                                 .padding(.top, 12)
                                 .transition(.asymmetric(
                                     insertion: .move(edge: .top).combined(with: .opacity),
@@ -654,7 +671,7 @@ struct BookGrid: View {
     }
 
     /// One spine on a bookcase shelf: a tap pulls it out, a second tap opens it, and select mode ticks it.
-    private func bookcaseSpine(_ book: Book) -> some View {
+    private func bookcaseSpine(_ book: Book, hasAudioVersion: Bool) -> some View {
         let open = pulledOut == book.id && selection == nil
         return Button {
             if let selection {
@@ -669,11 +686,12 @@ struct BookGrid: View {
             BookSpine(book: book, tone: bookSpineTone(book), width: spineWidth(book), height: 148,
                       inCloud: library.inCloud.contains(book.id),
                       removed: library.hasNoFile(book) && book.fileRemoved,
+                      hasAudioVersion: hasAudioVersion,
                       selected: selection?.wrappedValue.contains(book.id) == true)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel(for: book))
+        .accessibilityLabel(accessibilityLabel(for: book, hasAudioVersion: hasAudioVersion))
         .accessibilityAddTraits(selection?.wrappedValue.contains(book.id) == true ? .isSelected : [])
         .accessibilityHint(selection == nil ? (open ? "Shows the book’s page" : "Shows the book’s cover")
             : (selection?.wrappedValue.contains(book.id) == true ? "Double tap to deselect" : "Double tap to select"))
@@ -683,10 +701,10 @@ struct BookGrid: View {
     }
 
     /// The pulled-out book under its shelf.
-    private func bookcasePullout(_ book: Book) -> some View {
+    private func bookcasePullout(_ book: Book, hasAudioVersion: Bool) -> some View {
         let act = pulloutAction(book)
         return BookcasePullout(book: book, cover: library.coverThumbnail(for: book, maxPixels: 320),
-                               action: act.label, symbol: act.symbol,
+                               action: act.label, symbol: act.symbol, hasAudioVersion: hasAudioVersion,
                                info: { router.detail = book },
                                open: { router.open(book, library: library) })
         .contextMenu { bookMenu(book) }
@@ -749,7 +767,8 @@ struct BookGrid: View {
 
     private var ticked: Bool { selection != nil }
 
-    private func gridCell(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool) -> some View {
+    private func gridCell(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool,
+                          hasAudioVersion: Bool) -> some View {
         // the art on disk, if this book has any: a generated jacket is not art
         let cover = library.coverThumbnail(for: book, maxPixels: 640)
         return VStack(alignment: .leading, spacing: 6) {
@@ -758,7 +777,8 @@ struct BookGrid: View {
                 selected: selection.map { $0.wrappedValue.contains(book.id) },
                 cloud: cloud,
                 missing: library.hasNoFile(book),
-                hasTextVersion: hasTextVersion)
+                hasTextVersion: hasTextVersion,
+                hasAudioVersion: hasAudioVersion)
                 // the book's page grows out of this cover, and goes back into it (iOS 18)
                 .ptZoomSource(book.id)
                 // and the book itself opens from it — off the shelf while it does (`BookOpeningLayer` draws it)
@@ -812,7 +832,8 @@ struct BookGrid: View {
 
     /// The row for list style: a small cover, the title, and the facts the grid keeps
     /// as cover marks — progress, audio, cloud — as marks beside it.
-    private func listRow(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool) -> some View {
+    private func listRow(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool,
+                         hasAudioVersion: Bool) -> some View {
         HStack(spacing: 12) {
             ZStack(alignment: .topTrailing) {
                 BookCoverView(
@@ -866,6 +887,9 @@ struct BookGrid: View {
                     if hasTextVersion {
                         Image(systemName: "doc.plaintext").foregroundStyle(Color.ptMuted)
                     }
+                    if hasAudioVersion {
+                        Image(systemName: "headphones").foregroundStyle(Color.ptMuted)
+                    }
                 }
                 .font(.caption2)
             }
@@ -902,6 +926,12 @@ struct BookGrid: View {
             } else {
                 Button { router.open(book, library: library) } label: {
                     Label(book.isAudio ? "Play" : "Read", systemImage: book.isAudio ? "play.fill" : "book.fill")
+                }
+            }
+            // the other edition under the same entry: its audiobook, or its ebook
+            if let other = library.companion(of: book), !library.hasNoFile(other) {
+                Button { router.openCompanion(of: book, in: library) } label: {
+                    Label(companionLabel(other), systemImage: other.isAudio ? "headphones" : "book.fill")
                 }
             }
             if book.isAudio, !library.inCloud.contains(book.id) {
@@ -968,18 +998,26 @@ struct BookGrid: View {
                     Label("Want to Read", systemImage: "bookmark")
                 }
             }
-            if book.bmStatus != BMShelfStatus.abandoned.rawValue {
-                Button { BookMaster.shared.moveToShelf(.abandoned, bookID: book.id, library: library) } label: {
-                    Label("Abandoned", systemImage: "pause.circle")
-                }
-            }
         }
     }
 
-    private func accessibilityLabel(for book: Book) -> String {
+    /// "Listen"/"Read" for the other edition under this book's entry, or "Download Audiobook"/"Download Ebook" when
+    /// it is still in Google Drive (its page then says how to get it).
+    private func companionLabel(_ other: Book) -> String {
+        if library.inCloud.contains(other.id) { return other.isAudio ? "Download Audiobook" : "Download Ebook" }
+        let p = other.progression ?? 0
+        if p >= BulkStatus.finishedMargin { return other.isAudio ? "Listen Again" : "Read Again" }
+        if p > 0.001 { return other.isAudio ? "Continue Listening" : "Continue Reading" }
+        return other.isAudio ? "Listen" : "Read"
+    }
+
+    private func accessibilityLabel(for book: Book, hasTextVersion: Bool = false,
+                                    hasAudioVersion: Bool = false) -> String {
         var parts = [book.title]
         if !book.author.isEmpty { parts.append("by \(book.author)") }
         if book.isAudio { parts.append("audiobook") }
+        if hasAudioVersion { parts.append("has an audiobook") }
+        if hasTextVersion { parts.append("has a text version") }
         if book.setAside { parts.append("set aside") }
         if let p = book.progression, p > 0 {
             parts.append(p >= BulkStatus.finishedMargin ? "finished" : "\(Int((p * 100).rounded())) percent")

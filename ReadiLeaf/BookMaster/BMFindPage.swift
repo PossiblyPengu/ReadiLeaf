@@ -174,7 +174,7 @@ struct BMFindPage: View {
                 HStack(alignment: .center, spacing: 8) {
                     card
                     Menu {
-                        ForEach(BMShelfStatus.allCases.filter { $0 != .abandoned }) { status in
+                        ForEach(BMShelfStatus.allCases, id: \.rawValue) { status in
                             Button(status.label) { add(hit, as: status) }
                         }
                     } label: {
@@ -198,7 +198,8 @@ struct BMFindPage: View {
         adding.insert(hit.key)
         let ref = BMBookRef(title: hit.title, author: hit.author, isbn: hit.isbn,
                             openLibraryId: hit.openLibraryId.isEmpty ? nil : hit.openLibraryId,
-                            bookDescription: hit.summary, publishedYear: hit.publishedYear, totalPages: hit.totalPages)
+                            bookDescription: hit.summary, publishedYear: hit.publishedYear, totalPages: hit.totalPages,
+                            genres: hit.genres.isEmpty ? nil : hit.genres)
         var extra: [String: Any] = [:]
         if let cover = hit.coverUrl { extra["cover_url"] = cover }
         bookMaster.attempt {

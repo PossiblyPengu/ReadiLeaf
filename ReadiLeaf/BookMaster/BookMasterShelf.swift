@@ -16,9 +16,11 @@ struct BMShelfRow: Codable, Hashable, Identifiable {
     var openLibraryId: String?
     var isbn: String?
     /// Catalogue facts the bridge shares so this device can fill what its own
-    /// file never said — a year, a blurb, the jacket.
+    /// file never said — a year, a blurb, the genres, the jacket.
     var publishedYear: Int?
     var description: String?
+    /// The book's genres as BookMaster keeps them: a list of tags (a BookMaster from before this sends none).
+    var genres: [String]?
     /// The cover BookMaster actually serves for the row, already absolute —
     /// including jackets this app pushed up (`/api/covers/…`).
     var coverUrl: String?
@@ -27,6 +29,11 @@ struct BMShelfRow: Codable, Hashable, Identifiable {
     var coverSource: String?
     var coverAt: Double?
     var coverSquare: Bool?
+    /// The series BookMaster has the book filed in — its id, name and place in it — when it is in one. A BookMaster
+    /// from before this sends none: those fields read as nil.
+    var seriesId: String?
+    var seriesName: String?
+    var seriesPosition: Double?
     /// When it was finished, and when the row last moved — the "recently
     /// finished" list a member card draws.
     var finishDate: String?
@@ -310,42 +317,181 @@ extension BookMaster {
                 b.bmRating = shelf.rating
                 b.bmRemotePercent = shelf.percent
                 b.bmUpNext = shelf.upNext
-                // catalogue facts fill gaps only — what this copy already
+                // the standing is one in both apps: Abandoned there is Set Aside here, Read is finished here, and
+                // Want to Read or Reading clears a Set Aside mark
+                SetAside.applyStanding(shelf.status, &b)
+                // the blurb and the genres are the catalogue's in both apps: one BookMaster has comes over even
+                // when this copy has its own (an edit made on BookMaster's page reaches Book Info on the next
+                // pull), and a copy BookMaster has none for keeps its own
+                if let blurb = row.description, !blurb.isEmpty {
+                    let text = BookText.plain(fromHTML: blurb)
+                    if !text.isEmpty { b.bookDescription = text }
+                }
+                if let genres = row.genres, !genres.isEmpty { b.genres = BMCatalogueEdit.cleaned(genres) }
+                // the other catalogue facts fill gaps only — what this copy already
                 // knows about itself is never rewritten from afar
                 if b.isbn == nil { b.isbn = row.isbn }
                 if b.openLibraryId == nil { b.openLibraryId = row.openLibraryId }
                 if b.year == nil, let year = row.publishedYear { b.year = String(year) }
-                if b.bookDescription == nil || b.bookDescription?.isEmpty == true {
-                    if let blurb = row.description, !blurb.isEmpty { b.bookDescription = blurb }
+                // the series BookMaster has it filed in comes over too, so the Library's Series shelf and the
+                // BookMaster tab are one series; BookMaster's number wins, and where it has none the library's
+                // own goes up when the shelf is next pushed (`pushSeries`)
+                if let series = row.seriesName?.trimmingCharacters(in: .whitespaces), !series.isEmpty {
+                    if let place = row.seriesPosition {
+                        b.series = series
+                        b.seriesIndex = place
+                    } else if b.series?.compare(series, options: [.caseInsensitive, .diacriticInsensitive])
+                                != .orderedSame {
+                        b.series = series
+                        b.seriesIndex = nil
+                    }
                 }
             }))
         }
         library.applyShelf(changes)
+        // the library's own series (its file's, or its own number in a series BookMaster has) go up to BookMaster
+        // where it has none for the book — after the shelf pull's own changes, not in front of them
+        Task { [weak self] in await self?.pushSeries(into: library) }
+        // BookMaster's sittings, finishes and re-reads join the reading log under the same ids (`BookMasterHistory`)
+        await pullHistory(into: library)
+        // a bookmark removed on BookMaster goes here too; one whose book left the shelf stays as this phone's own
+        await pullBookmarks(into: library)
+        // BookMaster's goals, so a goal made or changed on the web is the year and month goal here
+        await pullGoals()
         // and the covers, settled with the shelf's by the one rule (`syncCovers`) — in the background: the refresh
         // spinner should not wait on a string of image transfers
         syncCoversSoon(library)
         return true
     }
 
+    /// File the library's own series into BookMaster: a shelf book BookMaster has in no series is gathered into the
+    /// series its library names (the series made when BookMaster has none of that name), at its number when the
+    /// library has one; a book BookMaster put in the series without a number is given the library's. What BookMaster
+    /// had came over on the pull first, so a series both have agrees already.
+    func pushSeries(into library: LibraryStore) async {
+        guard let account = user?.username, syncEnabled else { return }
+        #if DEBUG
+        if isFake { return }
+        #endif
+        var wanted: [String: (series: String, author: String, position: Int?)] = [:]
+        for book in library.books where book.textVersionOf == nil {
+            guard let series = book.series?.trimmingCharacters(in: .whitespaces), !series.isEmpty else { continue }
+            guard let row = BMShelf.match(book, in: shelfRows), wanted[row.bookId] == nil else { continue }
+            let named = row.seriesName?.trimmingCharacters(in: .whitespaces) ?? ""
+            let same = named.compare(series, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+            let place = Self.seriesPosition(book.seriesIndex)
+            if named.isEmpty {
+                wanted[row.bookId] = (series, book.author, place)
+            } else if same, row.seriesPosition == nil, let place {
+                wanted[row.bookId] = (series, book.author, place)
+            }
+        }
+        for (bookID, want) in wanted {
+            guard self.user?.username == account else { return }
+            do {
+                let id = try await fileBySeriesName(bookId: bookID, series: want.series, author: want.author,
+                                                    position: want.position)
+                noteSeries(want.series, seriesId: id, position: want.position, forBookID: bookID)
+            } catch {
+                // a series that could not be filed waits for the next pull; it is not a notice over the shelf
+            }
+        }
+    }
+
+    /// The library's series for a book changed in Edit Details: BookMaster's shelf row for it is refiled into the
+    /// new series (the series made when BookMaster has none of that name) at its number, or taken out of the series
+    /// it had when the series was cleared. A book BookMaster has no row for has nothing to file.
+    func syncSeries(of id: UUID, library: LibraryStore) async {
+        guard user != nil, syncEnabled else { return }
+        #if DEBUG
+        if isFake { return }
+        #endif
+        guard let book = library.books.first(where: { $0.id == id }),
+              let row = BMShelf.match(book, in: shelfRows) else { return }
+        let series = book.series?.trimmingCharacters(in: .whitespaces) ?? ""
+        if !series.isEmpty {
+            let place = Self.seriesPosition(book.seriesIndex)
+            do {
+                // it may have been in another series there: the book moves rather than joining a second one
+                if let oldId = row.seriesId, let old = row.seriesName,
+                   old.compare(series, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame {
+                    try? await file(bookId: row.bookId, inSeries: oldId, remove: true)
+                }
+                let newId = try await fileBySeriesName(bookId: row.bookId, series: series, author: book.author,
+                                                       position: place)
+                noteSeries(series, seriesId: newId, position: place, forBookID: row.bookId)
+            } catch {
+                notice = error.localizedDescription
+            }
+        } else if let old = row.seriesName?.trimmingCharacters(in: .whitespaces), !old.isEmpty {
+            do {
+                if let seriesId = row.seriesId {
+                    try await file(bookId: row.bookId, inSeries: seriesId, remove: true)
+                }
+                noteSeries(nil, position: nil, forBookID: row.bookId)
+            } catch {
+                notice = error.localizedDescription
+            }
+        }
+    }
+
+    /// BookMaster has filed a catalogue book into a series (`name`, `seriesId`), or taken it out (`name` nil): the
+    /// library's editions mapped to that book take the series too, so the Library's Series shelf and the BookMaster
+    /// tab show one series. `position` is its place there, when BookMaster has one.
+    func applySeries(_ name: String?, seriesId: String? = nil, position: Int?, toBookID bookID: String,
+                     library: LibraryStore) {
+        noteSeries(name, seriesId: seriesId, position: position, forBookID: bookID)
+        let rows = shelfRows.filter { $0.bookId == bookID }
+        let pins = Set(rows.map(\.userBookId))
+        let ids = library.books.filter { book in
+            if let pin = book.bookmasterId, pins.contains(pin) { return true }
+            return rows.contains { BMShelf.match(book, in: [$0]) != nil }
+        }.map(\.id)
+        guard !ids.isEmpty else { return }
+        let trimmed = name?.trimmingCharacters(in: .whitespaces)
+        let series = trimmed?.isEmpty == false ? trimmed : nil
+        let index = series == nil ? nil : position.map(Double.init)
+        library.applyShelf(ids.map { id in (id, { b in
+            b.series = series
+            b.seriesIndex = index
+        }) })
+    }
+
+    /// A series number as BookMaster files it: a whole number from 1, up to what the bridge takes.
+    static func seriesPosition(_ index: Double?) -> Int? {
+        guard let index, index.isFinite, index >= 1, index <= 1000 else { return nil }
+        return Int(index.rounded())
+    }
+
     /// A library book moved to another shelf — the way out of Reading now. "Want to read" means
     /// never started: the local place is forgotten with it (left standing, the next position push
-    /// would flip the row back to "reading"). "Abandoned" sets it aside and keeps the place.
-    /// The book's BookMaster fields follow the row the bridge answers with; on a failure nothing
-    /// local changes and the reason is shown.
+    /// would flip the row back to "reading"). "Abandoned" sets it aside and keeps the place, "Read"
+    /// finishes it here, and a standing out of Abandoned clears Set Aside (`SetAside.applyStanding`).
+    /// The book's companion edition under the same entry moves with it. The book's BookMaster fields
+    /// follow the row the bridge answers with; on a failure nothing local changes and the reason is
+    /// shown.
     func moveToShelf(_ status: BMShelfStatus, bookID: UUID, library: LibraryStore) {
         guard let book = library.books.first(where: { $0.id == bookID }) else { return }
+        var entries = [book]
+        if let other = Companion.match(for: book, in: library.books), other.id != book.id { entries.append(other) }
         Task {
             do {
-                let reply = try await shelve(pin: book.bookmasterId, ref: book.bookMasterRef, status: status)
-                library.updateBookMaster(bookID) { b in
-                    if let row = reply.userBook {
-                        b.bookmasterId = row.userBookId
-                        b.bmStatus = row.status
-                        b.bmRating = row.rating
-                        b.bmRemotePercent = row.percent
-                        b.bmUpNext = row.upNext != nil
-                    } else {
-                        b.bmStatus = status.rawValue
+                let pin = book.bookmasterId ?? BMShelf.match(book, in: shelfRows)?.userBookId
+                let reply = try await shelve(pin: pin, ref: book.bookMasterRef, status: status)
+                let row = reply.userBook
+                let standing = row?.status ?? status.rawValue
+                for entry in entries {
+                    library.updateBookMaster(entry.id) { b in
+                        if let row {
+                            b.bookmasterId = row.userBookId
+                            b.bmStatus = row.status
+                            b.bmRating = row.rating
+                            b.bmRemotePercent = row.percent
+                            b.bmUpNext = row.upNext != nil
+                        } else {
+                            b.bmStatus = standing
+                        }
+                        SetAside.applyStanding(standing, &b)
                     }
                 }
                 if status == .wantToRead {
@@ -355,6 +501,40 @@ extension BookMaster {
             } catch {
                 notice = error.localizedDescription
             }
+        }
+    }
+
+    /// One entry's standing changed on this phone — set aside is BookMaster's Abandoned, and picked up again (or read
+    /// on, or started over) is Reading — so its shelf row is moved through the shelf write the BookMaster tab's own
+    /// pages use. `books` are the editions under the entry (`LibraryStore.editions`); one write goes to the pinned
+    /// row (or the row that matches by title and author), and `status` goes to all of them. The library's BookMaster
+    /// fields follow the row's answer, and the Set Aside mark follows the standing the row now has
+    /// (`SetAside.applyStanding`). A write that fails says why in `notice`; the next pull says what BookMaster holds.
+    func pushStanding(_ status: BMShelfStatus, for books: [Book], library: LibraryStore) async {
+        guard user != nil, let first = books.first else { return }
+        let book = books.first { $0.bookmasterId != nil } ?? first
+        let pin = book.bookmasterId ?? BMShelf.match(book, in: shelfRows)?.userBookId
+        do {
+            let reply = try await shelve(pin: pin, ref: book.bookMasterRef, status: status)
+            let row = reply.userBook
+            let standing = row?.status ?? status.rawValue
+            for target in books {
+                library.updateBookMaster(target.id) { b in
+                    if let row {
+                        b.bookmasterId = row.userBookId
+                        b.bmStatus = row.status
+                        b.bmRating = row.rating
+                        b.bmRemotePercent = row.percent
+                        b.bmUpNext = row.upNext != nil
+                    } else {
+                        if let pin { b.bookmasterId = pin }
+                        b.bmStatus = standing
+                    }
+                    SetAside.applyStanding(standing, &b)
+                }
+            }
+        } catch {
+            notice = error.localizedDescription
         }
     }
 

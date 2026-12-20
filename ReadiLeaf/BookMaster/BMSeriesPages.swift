@@ -89,6 +89,7 @@ struct BMSeriesScreen: View {
     @State private var failure: String?
     @State private var filing = false
     @State private var unfiling: String?
+    @EnvironmentObject private var library: LibraryStore
     private let bookMaster = BookMaster.shared
 
     var body: some View {
@@ -202,6 +203,8 @@ struct BMSeriesScreen: View {
         unfiling = nil
         bookMaster.attempt {
             try await bookMaster.file(bookId: entry.bookId, inSeries: id, remove: true)
+            // the Library's Series shelf follows: the book leaves the series there too
+            bookMaster.applySeries(nil, position: nil, toBookID: entry.bookId, library: library)
             await load()
         }
     }
@@ -262,6 +265,7 @@ struct BMFileIntoSeriesSheet: View {
     let detail: BMSeriesDetail
     let onFiled: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var library: LibraryStore
     @State private var query = ""
     private let bookMaster = BookMaster.shared
 
@@ -301,6 +305,9 @@ struct BMFileIntoSeriesSheet: View {
         let seriesId = detail.series.id
         bookMaster.attempt {
             try await bookMaster.file(bookId: row.bookId, inSeries: seriesId, position: position)
+            // the Library's Series shelf follows: the book is in the series there too, at its place
+            bookMaster.applySeries(detail.series.name, seriesId: seriesId, position: position,
+                                   toBookID: row.bookId, library: library)
             onFiled()
         }
         dismiss()

@@ -330,7 +330,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   Remove… (each cover's own dialog offers what removing can mean: a Drive book can keep itself without its download) — and Book Info
   the same, with Edit and Share in its bar. **A `.toolbar` must go inside the `NavigationStack`** (on its content): Book Info's was
   put on the stack from a modifier outside it, so its Edit and Share were never drawn and a book's details could not be edited at all.
-  Edit Details has the series name and number (the Series shelf and next-in-series go by them). Book Info's author shows
+  Edit Details has the genres and the series name and number (the Series shelf and next-in-series go by them). Book Info's author shows
   that author's books in the library as the strip's lit shelf (`LibraryView.authorFilter`,
   `BMShelf.sameAuthor`); ✕ or any other shelf goes back. It used to fill the search field, and iOS hides the field's clear
   button once it isn't being edited: no way back to all the books. In the reader the selection menu is iOS's own + Highlight + More… (`SelectionChoicesSheet`,
@@ -707,18 +707,45 @@ day early in the US), and the update feeds are read too, so a build the source m
   `shelve` is still the only write for a found book.
 - Offline: progress is coalesced by book identity (BookMaster / Open Library / ISBN, then title and author).
   Sessions and quotes always queue, oldest first, a 4xx is dropped. Presence beats are never queued.
+  A bookmark is its own queued event too (`kind: "bookmark"` for a new one or an edit, `kind: "remove"` for a
+  removal), sent while automatic sync is paused (`BookMasterClient.explicit`), and kept when the queue trims.
   Only a push reply or a shelf pull may change a book's `bm*`
   fields (`LibraryStore.updateBookMaster` / `applyShelf`); `update()` always keeps the stored ones.
+- Bookmarks reach BookMaster and come home (`Library/BookmarkSync.swift`, Linux-checked;
+  `BookMaster/BookMasterBookmarks.swift`; BookMaster migration `0037_bookmarks.sql` and its
+  `functions/_lib/routes/readileaf.ts`): a new bookmark goes up under its own id as BookMaster's row id from the
+  start (`Bookmark.remoteBookmarkId` = 32 hex `client_id`), so an edit or removal made offline still names the
+  same row. `BookMaster.syncBookmark` pushes `POST bookmark` with the title as `bookmark_title` (the book's own
+  `title` stays at the top level), the locator or `audio_position` in seconds, note, colour, 0–100 percent and
+  `created_at` in ms; an id already there updates that row, and one removed there is made again under its id
+  (undo), while a client-id replay lands once (`INSERT OR IGNORE`). Edits push from `ReaderModel.setBookmarkNote`
+  and `LibraryStore.setBookmark`; removals from `ReaderModel.toggleBookmark`/`removeBookmark` through
+  `saveReading` and `BookmarksView.remove`; new ones from `ReaderModel.toggleBookmark`, `bookmarkHereForEditing`
+  and `AudioPlayer.addBookmark`. BookMaster's book page lists a book's bookmarks beside quotes and sittings and
+  takes one back (`BMBookmark`, `BMBookScreen`), as does the web (`GET/DELETE /bookmarks`, `BookmarksSection`
+  on BookDetail); its JSON archive export carries them; deleting a shelf row deletes its bookmarks. Every shelf pull
+  runs `pullBookmarks`: after flushing the queue, a bookmark whose row is gone there leaves here while its book is
+  still on BookMaster's shelf, a book that left the shelf keeps its bookmarks as this phone's own (remote ids
+  cleared), and a bookmark still there is left exactly as it is here — its place, title, note and colour are never
+  moved or rewritten by a pull (`BookmarkSync.pruned`, Linux-checked).
 - Details edited here reach BookMaster (`BookMaster/BMCatalogueEdit.swift`, Linux-checked; the live run in `Checks` proves the round
   trip and the offline path): saving Edit Details on a book that is on the shelf (pinned, and the pin not changed by the edit) sends what
-  changed — title, author, pages, year, ISBN — to the bridge's `edit-book`. A push (progress, session…) never did this: it only fills blanks
-  in the row (`fillBookGaps`), so an edit stopped at the phone. `edit-book` writes BookMaster's **shared** catalogue row (the web's own
-  book edit does the same, for both readers) and **clears what it isn't sent** — the genres (the cover is not `edit-book`'s: it goes by its own
-  route and rule, below) — so the app reads the row
-  (`GET book?ub=<pin>`) at send time and lays the change over it (`BookMaster.completeEdit`, `BMCatalogueEdit.merged`): a field the reader
-  did not change keeps BookMaster's value (a title edited there since is not written over), and genres are sent back as they
-  are. The edit rides the offline queue as a diff (`kind: "edit-book"`, merged with another parked for the same row); a row that is gone
-  (404) is dropped, a struggling server waits. The description and the series have no place on BookMaster's page, so they stay here.
+  changed — title, author, pages, year, ISBN, blurb and genres — to the bridge's `edit-book`. A push (progress, session…) never did this: it
+  only fills blanks in the row (`fillBookGaps`, which takes the genres and the blurb a push carries too), so an edit stopped at the phone.
+  `edit-book` writes BookMaster's **shared** catalogue row (the web's own book edit does the same, for both readers) and **clears what it
+  isn't sent** — the genres (the cover is not `edit-book`'s: it goes by its own route and rule, below; the blurb is written only when the
+  edit carries one, so an older build's edit does not clear it) — so the app reads the row (`GET book?ub=<pin>`) at send time and lays the
+  change over it (`BookMaster.completeEdit`, `BMCatalogueEdit.merged`): a field the reader did not change keeps BookMaster's value (a title
+  edited there since is not written over), and its blurb and genres are sent back as they are. What a lookup fills — Find Details, the
+  review sheet and `autoApply` — goes on to the row too (`pushCatalogueEdit`), so a blurb and genres found here are not kept only here.
+  The shelf pull brings BookMaster's blurb and genres down (`BMShelfRow.genres`; the bridge sends the genres as a list, up to ten): one
+  BookMaster has comes over even when this copy had its own — an edit made on BookMaster's book page or the web reaches Book Info on the
+  next pull — and a copy BookMaster has none for keeps its own. BookMaster's book edit form has the blurb too (`BookDetailsForm` →
+  `PUT /books/:bookId`, written only when the form carries one), its archive and CSV/JSON exports carry the blurb and genres, and so
+  does the bridge's `/readileaf/export`. Book Info shows the genres as chips (`BMChips`), and Edit Details has the field for them
+  (`BMCatalogueEdit.typed`: comma separated, trimmed, no repeats, up to ten). The edit rides the offline queue as a diff
+  (`kind: "edit-book"`, merged with another parked for the same row); a row that is gone (404) is dropped, a struggling server waits.
+  The series goes to BookMaster's series on its own (`syncSeries` below).
 - Covers follow **one rule in both apps** (`Library/CoverRule.swift`; BookMaster's `shared/covers.ts`), held to the same cases in
   `contracts/covers.json` (BookMaster's file, copied byte for byte; `CoverRuleChecks` runs it on Linux, BookMaster's vitest runs it there).
   Every cover is a kind and a time: `pick` (the reader chose it, in either app), `file` (the art inside the book's own file), `found` (a
@@ -1057,11 +1084,18 @@ day early in the US), and the update feeds are read too, so a build the source m
   (`StoryPeople.debugChapters`, the real tagger; the log's `PTPeople` line) and fills the rest.
 - Ebook and audiobook of one book (`Library/Companion.swift`, Linux-checked): `Companion.match` finds the other
   edition (same title by `BMShelf.titlesAgree`, authors agreeing either way round, the very same title first). The
-  reader's More menu has "Listen from Here" and Now Playing's "Read from Here": the place goes over as a chapter name,
-  how far into it and how far through the book (`Companion.Place`), and is found in the other edition by the chapter's
-  folded name (`chapterKey`: "Chapter Three", "03 - Chapter 3" and "III" are all "3"; the one nearest the same share
-  when several match), else by the same share. The audiobook takes it through `AudioStartAt` (in `open()`, or
-  `go(to:)` when it is loaded already), the ebook through `OpenAt.Place.companion`, resolved against its contents.
+  two live under **one entry** on the library's shelf (`Companion.onShelf`, `LibraryStore.shelfBooks`): one card,
+  row or spine — the Audiobooks shelf shows the audiobook under it and the Books shelf the ebook, and elsewhere the
+  edition on the phone stands, or with both the one opened last. The entry carries the other edition's mark
+  (`companionEditions`: headphones for an audiobook under an ebook, the text mark for an ebook under an audiobook),
+  Book Info and the hold menu open the other edition at the same place (`AppRouter.openCompanion`), a shelf files
+  both editions together (`LibraryStore.setShelf`), Set Aside and Finished apply to both, and removing the entry
+  removes both. The reader's More menu has "Listen from Here" and Now Playing's "Read from Here": the place goes over
+  as a chapter name, how far into it and how far through the book (`Companion.Place`), and is found in the other
+  edition by the chapter's folded name (`chapterKey`: "Chapter Three", "03 - Chapter 3" and "III" are all "3"; the
+  one nearest the same share when several match), else by the same share. The audiobook takes it through
+  `AudioStartAt` (in `open()`, or `go(to:)` when it is loaded already), the ebook through `OpenAt.Place.companion`,
+  resolved against its contents.
 - Saved words (`Library/SavedWordsView.swift`; pure parts in `WordStudy.swift`, Linux-checked): each word gets a short
   definition from Wiktionary's REST API when saved (`WordDefinitions`, only the word is sent, a Wikimedia-style
   User-Agent; "" marks "looked, none", nil "not asked yet", so a failure offline is retried when the list next opens).
@@ -1073,7 +1107,15 @@ day early in the US), and the update feeds are read too, so a build the source m
 - Series (`Library/SeriesShelf.swift`, Linux-checked): the library's "Series" shelf chip shows each series under its
   name with "2 of 5 read" and a Next button, counted by volume (the ebook and audiobook of one number are one volume,
   read when either is). The finished-book sheet offers `SeriesShelf.next(after:)` — the next unread volume, the same
-  kind as the one finished when the library has both — and that alone makes the sheet worth showing.
+  kind as the one finished when the library has both — and that alone makes the sheet worth showing. **BookMaster's
+  series and the library's are one** (`BookMaster/BookMasterShelf.swift`; BookMaster's `functions/_lib/routes/readileaf.ts`):
+  every shelf row carries the series the catalogue book is filed in (`seriesId`/`seriesName`/`seriesPosition`, from
+  `book_series` in the bridge's `library` rows), and the shelf pull writes it onto the book (`pullShelf`). A series the
+  library has and BookMaster has not for the book is filed up by name on the pull (`pushSeries` → `fileBySeriesName` →
+  `series-book` with `series_name`; the bridge finds a run by folded name and makes it once, its author the book's).
+  Filing or taking a book out on the BookMaster tab's series pages sets or clears the library's series at once
+  (`applySeries`), and a series changed or cleared in Edit Details goes over (`syncSeries`, moving the book out of its
+  old run first).
 - Author lines (`Library/AuthorNames.swift`, Linux-checked): every place that builds one from several names (EPUB details,
   FB2, OPDS entries) goes through `AuthorNames.joined` — each person once, joined by " & " (a comma reads as "Last,
   First"). A book's details often name one person twice ("John doe" and "John Doe", "Doe, John" and "John Doe"), and the
@@ -1327,12 +1369,24 @@ day early in the US), and the update feeds are read too, so a build the source m
   its book's name. The search words and clearing them work as the passages' section does.
 - **Reading goals** (`Settings/AppPrefs.swift`, `Library/ReadingExtras.swift`, `ReadingStatsSheet`): a daily goal
   (`daily-goal-min`, the Reading tab's ring) and, when the reader sets one, a week's (`weekly-goal-min`, 0 for off) — "2 h 10
-  min of 3 h this week" under the ring and in the stats sheet, which also says it when shared. The goal menu offers both.
-  The **year's goal** is there too (`annual-goal-kind` "books" or "hours", `annual-goal-amount` 0 for off; `ReadingYear.Goal` in
-  `Library/ReadingStats.swift`, Linux-checked, set in Settings → Goals & stats (`YearGoalSection`) and the card's menu): a number of
-  books finished or of hours read and listened to. The card draws its own bar for the year, the Year in Books screen and the
-  shared card draw a "12 of 20 books" bar, and Reading Stats' "This year" row says it beside the year's totals. Moving the kind
-  puts the amount back to Off — 20 books is no 20 hours.
+  min of 3 h this week" under the ring and in the stats sheet, which also says it when shared. The goal menu offers both;
+  the daily and weekly goals stay this phone's own.
+  The **year's goal** is BookMaster's yearly goal (`ReadingYear.Goal` in `Library/ReadingStats.swift`, Linux-checked;
+  `ReadingGoals` and `BookMaster/BookMasterGoals.swift`, Linux-checked; set in Settings → Goals & stats
+  (`YearGoalSection`) and the card's menu (`ReadingGoalCard`)): a number of books finished, pages read or hours read and
+  listened to (`annual-goal-kind` "books", "pages" or "hours", `annual-goal-amount` 0 for off). The **month's goal** is
+  BookMaster's monthly books goal (`monthly-goal-books`, `MonthGoalSection`); the card draws bars for the year and the
+  month beside the day and the week, Year in Books and the shared card draw "12 of 20 books" / "80 of 1,000 pages" /
+  "8h 30m of 100h", and Reading Stats' "This year" row says the year's. Moving the kind puts the amount back to Off —
+  20 books is no 20 hours. BookMaster keeps one goal for a kind and period (`POST /readileaf/goal` and `POST /goals`
+  change the one there; removing names its id, or its kind and period). Linked, an edit here goes up (`setYearGoal`,
+  `setMonthGoal`; a kind changed clears the old kind there too), and every shelf pull (and BookMaster's overview) mirrors
+  BookMaster's goals with `ReadingGoals.mirrorYear`/`mirrorMonth`: a goal there becomes the local goal and is marked shared
+  (`annual-goal-shared`, `monthly-goal-shared`); a goal cleared there clears a shared local one; a local goal from before
+  linking is kept and sent up when BookMaster has none. BookMaster's `goalTotals` counts books from finishes and pages
+  and hours from the same `reading_sessions` (hours in hours) for its Progress and Today and the bridge's overview, and
+  ReadiLeaf counts the same sessions — `ReadingSession.pages` (BookMaster's pages rule, or its shared history, where
+  `ReadingHistorySync` aligns minutes and pages to BookMaster's) and `ReadingYear.pagesRead`.
 - **A book's history** (`Library/ReadingHistory.swift`, `Library/ReadingHistoryView.swift`, Linux-checked): Book Info's
   **Your History** lists that book's sittings from this phone's own log (`ReadingHistory.of`), newest first — the day, how long,
   whether it was read or listened to and where it stopped, with the first and last time it was read and the days they fall on.

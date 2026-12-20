@@ -6,8 +6,8 @@ import Observation
 /// Every call goes through the Pages Function at `readileaf.pages.dev`, the
 /// only place the bridge secret lives. Pushes the network can't take are parked
 /// in a small on-disk queue and replayed oldest-first: progress is a position,
-/// so a newer one replaces a queued one for the same book, while every session
-/// and quote is its own event and always rides the queue.
+/// so a newer one replaces a queued one for the same book, while every session,
+/// quote and bookmark is its own event and always rides the queue.
 @Observable
 @MainActor
 final class BookMaster {
@@ -94,7 +94,7 @@ final class BookMaster {
     }
 
     /// Whether reading progress, sessions and presence are sent while linked.
-    /// Off keeps the account linked (comments, suggestions and quotes still work)
+    /// Off keeps the account linked (comments, suggestions, quotes and bookmarks still work)
     /// but stops the automatic reporting. Stored in UserDefaults, observable.
     var syncEnabled: Bool {
         get {
@@ -109,7 +109,7 @@ final class BookMaster {
     }
 
     private struct QueueEntry: Codable {
-        var kind: String          // "progress" | "session" | "quote" | "cover" | "edit-book"
+        var kind: String          // "progress" | "session" | "quote" | "bookmark" | "cover" | "edit-book"
         var title: String         // progress de-dupe key
         var body: Data
         /// Which entry a drain step means after its await; older files have none.
@@ -210,6 +210,9 @@ final class BookMaster {
         defaults.removeObject(forKey: "bm-covers-sent")
         defaults.removeObject(forKey: refusalKey)
         defaults.removeObject(forKey: refusalKey + "-at")
+        // the goals set here stay this phone's own until another link has seen them
+        defaults.removeObject(forKey: "annual-goal-shared")
+        defaults.removeObject(forKey: "monthly-goal-shared")
         lastPush.removeAll()
     }
 
@@ -281,11 +284,12 @@ final class BookMaster {
 
     /// A finished stretch of reading; BookMaster logs it as a real session.
     /// True when it landed or is parked to send later; false when sync is off,
-    /// the reader isn't linked, or the bridge refused it.
+    /// the reader isn't linked, or the bridge refused it. `clientId` is the sitting's id here, sent as `client_id`
+    /// so BookMaster's row carries the same id (`ReadingHistorySync`) and the two logs count it once.
     @discardableResult
     func syncSession(
         ref: BMBookRef, percentStart: Double, percentEnd: Double,
-        minutes: Double, at: Date, manual: Bool = false
+        minutes: Double, at: Date, manual: Bool = false, clientId: UUID? = nil
     ) async -> Bool {
         // pausing automatic sync must not swallow a session the reader typed in on purpose
         guard let user, syncEnabled || manual, percentStart.isFinite, percentEnd.isFinite else { return false }
@@ -298,13 +302,32 @@ final class BookMaster {
             percentEnd: (percentEnd * 1000).rounded() / 10,
             // the bridge refuses a day or more — and a longer sitting was a screen left on
             durationMinutes: minutes >= 0.5 ? min(Int(minutes.rounded()), 24 * 60) : nil,
-            at: (at.timeIntervalSince1970 * 1000).rounded())
+            at: (at.timeIntervalSince1970 * 1000).rounded(),
+            clientId: clientId.map(ReadingHistorySync.remoteID(for:)))
         guard let body = try? JSONEncoder().encode(payload) else { return false }
         let out = await submit(kind: "session", title: ref.title, body: body, manual: manual)
         if let data = out.data {
             announce((try? JSONDecoder().decode(BMPushReply.self, from: data))?.newAchievements)
         }
         return out.delivery != .failed
+    }
+
+    /// A sitting put back by Undo after its removal reached BookMaster: pushed again as a session under this phone's
+    /// id (`client_id`), so it is the same sitting in both logs and the next pull links it again.
+    func restoreHistorySession(_ session: ReadingSession, ref: BMBookRef) async {
+        guard let user, syncEnabled else { return }
+        #if DEBUG
+        if isFake { return }
+        #endif
+        let payload = BMSessionPush(
+            username: user.username, book: ref,
+            percentStart: (min(max(session.progressStart, 0), 1) * 1000).rounded() / 10,
+            percentEnd: (min(max(session.progressEnd, 0), 1) * 1000).rounded() / 10,
+            durationMinutes: session.minutes >= 0.5 ? min(Int(session.minutes.rounded()), 24 * 60) : nil,
+            at: (session.end.timeIntervalSince1970 * 1000).rounded(),
+            clientId: ReadingHistorySync.remoteID(for: session.id))
+        guard let body = try? JSONEncoder().encode(payload) else { return }
+        _ = await submit(kind: "session", title: ref.title, body: body, manual: true)
     }
 
     /// A book's jacket, for BookMaster's shelf, saying what kind of cover it is. BookMaster's answer when it took the
@@ -323,9 +346,9 @@ final class BookMaster {
     }
 
     /// Details edited here, on to BookMaster's catalogue row for a book on its shelf (`pin`): the title, author, pages,
-    /// year and ISBN the reader changed (`BMCatalogueEdit.changes`). Parked like a push when offline: what is held is
-    /// only what changed, and the row is read — and the edit laid over it — at the moment it is sent
-    /// (`completeEdit`), so BookMaster's own genres, cover and later edits are not written over by a stale copy.
+    /// year, ISBN, blurb and genres the reader changed (`BMCatalogueEdit.changes`). Parked like a push when offline:
+    /// what is held is only what changed, and the row is read — and the edit laid over it — at the moment it is sent
+    /// (`completeEdit`), so BookMaster's own blurb, genres, cover and later edits are not written over by a stale copy.
     func pushCatalogueEdit(pin: String, changes: [String: Any]) async {
         guard let user, syncEnabled, !changes.isEmpty else { return }
         #if DEBUG
@@ -350,17 +373,106 @@ final class BookMaster {
         }
     }
 
+    /// What sending a quote or note answered: how it went, and the BookMaster row's id when it was answered at once.
+    struct QuoteSendResult: Equatable {
+        var delivery: QuoteDelivery
+        var remoteId: String?
+    }
+
+    /// What sending a bookmark answered: how it went, and the BookMaster row's id.
+    struct BookmarkSendResult: Equatable {
+        var delivery: QuoteDelivery
+        var remoteId: String?
+    }
+
+    /// Send a highlight or selection as a quote or note to BookMaster with its passage, place, note and colour.
+    /// With `id` (a quote already there, a linked highlight) the row is updated in place.
     @discardableResult
-    func postQuote(ref: BMBookRef, content: String, percent: Double?) async -> QuoteDelivery {
-        guard let user, !content.isEmpty else { return .failed }
+    func postQuote(
+        ref: BMBookRef, content: String, percent: Double?, note: String? = nil, color: String? = nil,
+        type: String = "quote", id: String? = nil
+    ) async -> QuoteSendResult {
+        let body = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let user, !body.isEmpty || (note?.isEmpty == false) else {
+            return QuoteSendResult(delivery: .failed, remoteId: nil)
+        }
         #if DEBUG
-        if isFake { return .sent }
+        if isFake { return QuoteSendResult(delivery: .sent, remoteId: id ?? "debug-quote") }
         #endif
+        let noteText = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let payload = BMQuotePush(
-            username: user.username, book: ref, content: content,
-            percent: percent.flatMap { $0.isFinite ? $0 * 100 : nil })
-        guard let body = try? JSONEncoder().encode(payload) else { return .failed }
-        return await submit(kind: "quote", title: ref.title, body: body).delivery
+            username: user.username, book: ref, content: body,
+            percent: percent.flatMap { $0.isFinite ? $0 * 100 : nil },
+            note: noteText?.isEmpty == false ? noteText : nil,
+            color: color, type: type, id: id)
+        guard let encoded = try? JSONEncoder().encode(payload) else {
+            return QuoteSendResult(delivery: .failed, remoteId: nil)
+        }
+        let result = await submit(kind: "quote", title: ref.title, body: encoded)
+        guard result.delivery == .sent || result.delivery == .queued else {
+            return QuoteSendResult(delivery: result.delivery, remoteId: nil)
+        }
+        var remote = id
+        if remote == nil, let data = result.data,
+           let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let quote = obj["quote"] as? [String: Any], let quoteID = quote["id"] as? String {
+            remote = quoteID
+        }
+        return QuoteSendResult(delivery: result.delivery, remoteId: remote)
+    }
+
+    /// A bookmark made here (`isNew`) or changed, sent to BookMaster as it stands. A new one goes under this
+    /// phone's id for it (`client_id`), so the row has the same id on both sides and an edit or a removal names
+    /// it even when the phone was offline; a changed one goes under its BookMaster id (`remoteBookmarkId`) and
+    /// updates that row. The bookmark's place here is its own: the answer only says which row it went under.
+    /// Nil when not linked.
+    @discardableResult
+    func syncBookmark(_ bookmark: Bookmark, ref: BMBookRef, isNew: Bool = false) async -> BookmarkSendResult? {
+        guard let user else { return nil }
+        let remoteId = isNew ? nil : bookmark.remoteBookmarkId
+        if !isNew && remoteId == nil { return nil }
+        #if DEBUG
+        if isFake {
+            return BookmarkSendResult(delivery: .sent, remoteId: remoteId ?? ReadingHistorySync.remoteID(for: bookmark.id))
+        }
+        #endif
+        let clientId = isNew ? ReadingHistorySync.remoteID(for: bookmark.id) : nil
+        let noteText = bookmark.note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let locator = bookmark.locatorJSON.trimmingCharacters(in: .whitespacesAndNewlines)
+        let payload = BMBookmarkPush(
+            username: user.username, book: ref, bookmarkTitle: bookmark.title,
+            locator: locator.isEmpty ? nil : locator,
+            percent: bookmark.progression.flatMap { $0.isFinite ? min(max($0, 0), 1) * 100 : nil },
+            audioPosition: bookmark.audioPosition.flatMap { $0.isFinite ? max($0, 0) : nil },
+            note: noteText?.isEmpty == false ? noteText : nil,
+            color: bookmark.color, id: remoteId, clientId: clientId,
+            createdAt: (bookmark.createdAt.timeIntervalSince1970 * 1000).rounded())
+        guard let encoded = try? JSONEncoder().encode(payload) else {
+            return BookmarkSendResult(delivery: .failed, remoteId: nil)
+        }
+        let result = await submit(kind: "bookmark", title: ref.title, body: encoded)
+        guard result.delivery == .sent || result.delivery == .queued else {
+            return BookmarkSendResult(delivery: result.delivery, remoteId: nil)
+        }
+        var remote = remoteId ?? clientId
+        if result.delivery == .sent, let data = result.data,
+           let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let row = obj["bookmark"] as? [String: Any], let id = row["id"] as? String {
+            remote = id
+        }
+        return BookmarkSendResult(delivery: result.delivery, remoteId: remote)
+    }
+
+    /// A bookmark removed here: taken back on BookMaster under its row id, when it has one. Parked like any other
+    /// push when offline, so a removal made without a network is sent on the next flush.
+    func removeBookmark(_ bookmark: Bookmark) async {
+        guard let user, let remote = bookmark.remoteBookmarkId else { return }
+        #if DEBUG
+        if isFake { return }
+        #endif
+        let json: [String: Any] = ["username": user.username, "kind": "bookmark", "id": remote]
+        guard let body = try? JSONSerialization.data(withJSONObject: json) else { return }
+        _ = await submit(kind: "remove", title: "bookmark", body: body)
     }
 
     /// "I'm here" — never queued: a replayed beat lies about when you were there.
@@ -530,6 +642,27 @@ final class BookMaster {
         if let data = try? JSONEncoder().encode(shelfRows) { defaults.set(data, forKey: shelfKey) }
     }
 
+    /// A catalogue book's series as BookMaster now has it — filed under `name` (`seriesId`), or taken out (`name`
+    /// nil): kept on its cached shelf rows ahead of the next pull, so a second pass neither files it again nor
+    /// unfiles what BookMaster no longer holds.
+    func noteSeries(_ name: String?, seriesId: String? = nil, position: Int?, forBookID bookID: String) {
+        let trimmed = name?.trimmingCharacters(in: .whitespaces)
+        let series = trimmed?.isEmpty == false ? trimmed : nil
+        let place = series == nil ? nil : position.map(Double.init)
+        let id = series == nil ? nil : seriesId
+        var changed = false
+        for i in shelfRows.indices where shelfRows[i].bookId == bookID {
+            if shelfRows[i].seriesName != series || shelfRows[i].seriesPosition != place
+                || shelfRows[i].seriesId != id {
+                shelfRows[i].seriesId = id
+                shelfRows[i].seriesName = series
+                shelfRows[i].seriesPosition = place
+                changed = true
+            }
+        }
+        if changed, let data = try? JSONEncoder().encode(shelfRows) { defaults.set(data, forKey: shelfKey) }
+    }
+
     /// The cover BookMaster says a row wears now (a cover push's answer), into the cached shelf — so the next sync
     /// weighs the cover there as it is, not as the last pull saw it.
     func noteRowCover(_ pin: String, _ cover: BMCoverReply.Cover?) {
@@ -577,7 +710,7 @@ final class BookMaster {
         let generation = accountGeneration
         await flush()
         guard generation == accountGeneration, Self.owner(of: body) == user?.username,
-              !queue.contains(where: { syncEnabled || $0.kind == "quote" || $0.manual == true }) else { return nil }
+              !queue.contains(where: { syncEnabled || Self.explicit($0.kind) || $0.manual == true }) else { return nil }
         do {
             let (data, status) = try await postResolving(kind, body: body)
             guard generation == accountGeneration else { return nil }
@@ -616,7 +749,7 @@ final class BookMaster {
         drainLoop: while let user {
             queue.removeAll { Self.owner(of: $0.body) != user.username }
             saveQueue()
-            guard let head = queue.first(where: { syncEnabled || $0.kind == "quote" || $0.manual == true }) else { break }
+            guard let head = queue.first(where: { syncEnabled || Self.explicit($0.kind) || $0.manual == true }) else { break }
             let generation = accountGeneration
             let result: (Data, Int)
             do {
@@ -697,6 +830,8 @@ final class BookMaster {
             shelfRows[i].totalPages = row["total_pages"] as? Int
             shelfRows[i].publishedYear = row["published_year"] as? Int
             shelfRows[i].isbn = row["isbn"] as? String
+            shelfRows[i].description = row["description"] as? String
+            shelfRows[i].genres = BMCatalogueEdit.genres(row["genres"])
             touched = true
         }
         if touched, let data = try? JSONEncoder().encode(shelfRows) { defaults.set(data, forKey: shelfKey) }
@@ -732,9 +867,9 @@ final class BookMaster {
             queue.removeAll { $0.kind == "progress" && Self.sameBook($0.body, entry.body) }
         }
         queue.append(entry)
-        // Over the limit, a stale position or jacket goes first: a queued session or quote is history that cannot be
-        // re-derived, while progress is sent again on the next page turn and a cover can be chosen again. Dropping
-        // from the front took whatever had been parked longest — usually the reading history.
+        // Over the limit, a stale position or jacket goes first: a queued session, quote or bookmark is history that
+        // cannot be re-derived, while progress is sent again on the next page turn and a cover can be chosen again.
+        // Dropping from the front took whatever had been parked longest — usually the reading history.
         while queue.count > Self.queueMax {
             if let i = queue.firstIndex(where: { $0.kind == "progress" || $0.kind == "cover" }) {
                 queue.remove(at: i)
@@ -799,6 +934,12 @@ final class BookMaster {
     /// Worth trying again later: the server or the path to it is struggling.
     private static func retriable(_ status: Int) -> Bool {
         status >= 500 || status == 408 || status == 429
+    }
+
+    /// A push a person made on purpose, sent even while automatic progress reporting is paused: a quote, a bookmark,
+    /// its edit or its removal.
+    private static func explicit(_ kind: String) -> Bool {
+        kind == "quote" || kind == "bookmark" || kind == "remove"
     }
 
     private static func owner(of body: Data) -> String? {

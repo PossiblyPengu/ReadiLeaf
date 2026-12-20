@@ -1335,18 +1335,50 @@ final class ReaderModel: ObservableObject {
             // offered back for a few seconds, as it was (`undoable`)
             offerUndo(.bookmark(here))
         } else {
+            let id = UUID()
             let title = locator.title
                 ?? chapterTitle(for: locator)
                 ?? "Bookmark \(book.bookmarks.count + 1)"
-            book.bookmarks.append(Bookmark(
-                title: title,
-                locatorJSON: json,
-                progression: locator.locations.totalProgression
-            ))
+            let made = Bookmark(
+                id: id, title: title, locatorJSON: json,
+                progression: locator.locations.totalProgression,
+                remoteBookmarkId: BookMaster.shared.isLinked ? ReadingHistorySync.remoteID(for: id) : nil
+            )
+            book.bookmarks.append(made)
             // a page bookmarked again has nothing to put back: an earlier note would only be in the way
             undoable = nil
+            pushNewBookmark(made)
         }
         isCurrentLocationBookmarked = bookmark(matching: locator) != nil
+        flushSave()
+    }
+
+    /// A bookmark just made here goes to BookMaster under the id it is kept in (`client_id`), when linked. Its
+    /// place here is its own: the answer only says which row it went under, or that the bridge refused it, which
+    /// leaves it as this phone's own (no remote id) so a pull does not take it for one removed there.
+    private func pushNewBookmark(_ bookmark: Bookmark) {
+        guard bookmark.remoteBookmarkId != nil, BookMaster.shared.isLinked else { return }
+        let ref = book.bookMasterRef
+        let id = bookmark.id
+        Task { [weak self] in
+            let result = await BookMaster.shared.syncBookmark(bookmark, ref: ref, isNew: true)
+            guard let self else { return }
+            guard let result else {
+                markBookmarkRemote(id, nil)
+                return
+            }
+            if result.delivery == .failed {
+                markBookmarkRemote(id, nil)
+            } else if let remote = result.remoteId, remote != bookmark.remoteBookmarkId {
+                markBookmarkRemote(id, remote)
+            }
+        }
+    }
+
+    private func markBookmarkRemote(_ id: UUID, _ remote: String?) {
+        guard let i = book.bookmarks.firstIndex(where: { $0.id == id }),
+              book.bookmarks[i].remoteBookmarkId != remote else { return }
+        book.bookmarks[i].remoteBookmarkId = remote
         flushSave()
     }
 
@@ -1369,21 +1401,32 @@ final class ReaderModel: ObservableObject {
     func bookmarkHereForEditing() -> Bookmark? {
         guard let locator = currentLocator, let json = try? locator.jsonString() else { return nil }
         if let existing = bookmark(matching: locator) { return existing }
+        let id = UUID()
         let title = locator.title
             ?? chapterTitle(for: locator)
             ?? "Bookmark \(book.bookmarks.count + 1)"
-        let made = Bookmark(title: title, locatorJSON: json, progression: locator.locations.totalProgression)
+        let made = Bookmark(
+            id: id, title: title, locatorJSON: json,
+            progression: locator.locations.totalProgression,
+            remoteBookmarkId: BookMaster.shared.isLinked ? ReadingHistorySync.remoteID(for: id) : nil
+        )
         book.bookmarks.append(made)
         isCurrentLocationBookmarked = true
         flushSave()
+        pushNewBookmark(made)
         return made
     }
 
-    /// A bookmark's note and colour saved from its sheet: onto the page's own bookmark, and written with the book.
+    /// A bookmark's note and colour saved from its sheet: onto the page's own bookmark, and written with the book
+    /// — and changed on BookMaster when it is already there.
     func setBookmarkNote(_ id: UUID, note: String?, color: HighlightColor) {
         guard let i = book.bookmarks.firstIndex(where: { $0.id == id }) else { return }
-        book.bookmarks[i] = BookmarkNote.saving(note, color: color, on: book.bookmarks[i])
+        let saved = BookmarkNote.saving(note, color: color, on: book.bookmarks[i])
+        book.bookmarks[i] = saved
         flushSave()
+        guard saved.remoteBookmarkId != nil, BookMaster.shared.isLinked else { return }
+        let ref = book.bookMasterRef
+        Task { await BookMaster.shared.syncBookmark(saved, ref: ref) }
     }
 
     func goToBookmark(_ bookmark: Bookmark) {
@@ -1595,7 +1638,7 @@ final class ReaderModel: ObservableObject {
         let progression = picked.locations.totalProgression
         Task {
             let ok = await BookMaster.shared.postQuote(ref: ref, content: text, percent: progression)
-            notice = ok.message
+            notice = ok.delivery.message
         }
     }
 
@@ -1800,22 +1843,45 @@ final class ReaderModel: ObservableObject {
         go(to: link)
     }
 
-    /// With "Send new highlights as quotes" on, a new highlight goes to BookMaster as well — once. A passage
-    /// that could not be sent stays unmarked, so it is not mistaken for sent.
+    /// With "Send new highlights as quotes" on, a new highlight goes to BookMaster as well — once, with its note and
+    /// colour. A passage that could not be sent stays unmarked, so it is not mistaken for sent.
     private func autoQuote(_ highlight: Highlight) {
         let text = highlight.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard AppPrefs.quotesAutoSend, BookMaster.shared.isLinked, !text.isEmpty else { return }
         let ref = book.bookMasterRef
+        let note = highlight.note
+        let color = HighlightColor(saved: highlight.color).rawValue
+        let id = highlight.id
         Task {
-            let result = await BookMaster.shared.postQuote(ref: ref, content: text, percent: highlight.progression)
-            if result != .failed { markQuoted(highlight.id) }
+            let result = await BookMaster.shared.postQuote(
+                ref: ref, content: text, percent: highlight.progression, note: note, color: color,
+                type: highlight.note == nil ? "quote" : "quote")
+            if result.delivery != .failed { markQuoted(id, remote: result.remoteId) }
         }
     }
 
-    private func markQuoted(_ id: UUID) {
+    private func markQuoted(_ id: UUID, remote: String? = nil) {
         guard let i = book.highlights.firstIndex(where: { $0.id == id }) else { return }
         book.highlights[i].quoted = true
+        if let remote { book.highlights[i].remoteQuoteId = remote }
         flushSave()
+    }
+
+    /// Keep an already-sent highlight's quote or note on BookMaster in step with an edit to its note or colour.
+    private func syncQuotedHighlight(_ highlight: Highlight) {
+        guard BookMaster.shared.isLinked, let remote = highlight.remoteQuoteId else { return }
+        let text = highlight.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ref = book.bookMasterRef
+        let note = highlight.note
+        let color = HighlightColor(saved: highlight.color).rawValue
+        let type = text.isEmpty ? "note" : "quote"
+        let content = text.isEmpty ? (highlight.note ?? "") : text
+        guard !content.isEmpty else { return }
+        Task {
+            await BookMaster.shared.postQuote(
+                ref: ref, content: content, percent: highlight.progression, note: note, color: color,
+                type: type, id: remote)
+        }
     }
 
     func removeHighlight(_ highlight: Highlight) {
@@ -1824,6 +1890,9 @@ final class ReaderModel: ObservableObject {
         offerUndo(.highlight(highlight))
         applyHighlights()
         flushSave()
+        if let remote = highlight.remoteQuoteId {
+            Task { try? await BookMaster.shared.removeEntry(kind: "quote", id: remote) }
+        }
     }
 
     // MARK: - Undo
@@ -1881,6 +1950,11 @@ final class ReaderModel: ObservableObject {
             if !book.bookmarks.contains(where: { $0.id == bookmark.id }) { book.bookmarks.append(bookmark) }
             isCurrentLocationBookmarked = currentLocator.map { self.bookmark(matching: $0) != nil } ?? false
             Log.event("reader", "the bookmark is back")
+            // the removal went up before this undo: put the same row back under its id
+            if bookmark.remoteBookmarkId != nil, BookMaster.shared.isLinked {
+                let ref = book.bookMasterRef
+                Task { await BookMaster.shared.syncBookmark(bookmark, ref: ref) }
+            }
         }
         flushSave()
     }
@@ -1919,8 +1993,8 @@ final class ReaderModel: ObservableObject {
         let text = highlight.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         let result = await BookMaster.shared.postQuote(ref: book.bookMasterRef, content: text, percent: highlight.progression)
-        if result != .failed { markQuoted(highlight.id) }
-        return result
+        if result.delivery != .failed { markQuoted(highlight.id) }
+        return result.delivery
     }
 
     /// The book's highlights and notes as Markdown.
@@ -2279,11 +2353,12 @@ final class ReaderModel: ObservableObject {
         let minutes = endedAt.timeIntervalSince(start.at) / 60
         let moved = span * 100 >= 0.5
         // the local log keeps any real sitting — time spent, even where it hardly moved the page
+        var sittingID: UUID?
         if moved || minutes >= 2 {
             // stamped when the reading stopped, not now: a sitting closed by the next morning's page turn
             // (`closeIdleSitting`) belongs to the night it was read
-            ReadingLog.shared.record(book: book, minutes: minutes, from: max(end - span, 0), to: end, audio: false,
-                                     voice: listened, at: endedAt)
+            sittingID = ReadingLog.shared.record(book: book, minutes: minutes, from: max(end - span, 0), to: end,
+                                                 audio: false, voice: listened, at: endedAt)
         }
         let ref = book.bookMasterRef
         let key = book.id.uuidString
@@ -2299,7 +2374,7 @@ final class ReaderModel: ObservableObject {
         Task {
             await BookMaster.shared.syncSession(
                 ref: ref, percentStart: max(reported - span, 0), percentEnd: reported,
-                minutes: minutes, at: endedAt)
+                minutes: minutes, at: endedAt, clientId: sittingID)
         }
     }
 

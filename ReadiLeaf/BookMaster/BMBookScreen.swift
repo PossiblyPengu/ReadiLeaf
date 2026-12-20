@@ -79,6 +79,7 @@ struct BMBookScreen: View {
         }
         sittings(page.sittings)
         kept(page.kept)
+        bookmarks(page.bookmarks)
         thread(page)
     }
 
@@ -144,14 +145,15 @@ struct BMBookScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             // wrapped, not scrolled: a sideways row was cut through a word at the card's edge ("Abando…")
             BMFlow(spacing: 8) {
-                ForEach(BMShelfStatus.allCases) { status in
+                ForEach(BMShelfStatus.allCases, id: \.rawValue) { status in
+                    let on = status == .abandoned ? SetAside.isAbandoned(row.status) : row.status == status.rawValue
                     Button {
                         bookMaster.setStatus(status, pin: row.userBookId, book: book, library: library)
                     } label: {
-                        Text(status.label).font(.footnote.weight(.semibold)).ptChip(row.status == status.rawValue)
+                        Text(status.label).font(.footnote.weight(.semibold)).ptChip(on)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(row.status == status.rawValue ? .isSelected : [])
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             HStack {
@@ -185,7 +187,7 @@ struct BMBookScreen: View {
 
     private func addMenu(_ page: BMBookPage) -> some View {
         Menu {
-            ForEach(BMShelfStatus.allCases.filter { $0 != .abandoned }) { status in
+            ForEach(BMShelfStatus.allCases, id: \.rawValue) { status in
                 Button(status.label) { add(page, as: status) }
             }
         } label: {
@@ -284,7 +286,24 @@ struct BMBookScreen: View {
             switch kind {
             case "session": page?.sittings.removeAll { $0.id == id }
             case "quote": page?.kept.removeAll { $0.id == id }
+            case "bookmark": page?.bookmarks.removeAll { $0.id == id }
             default: page?.comments.removeAll { $0.id == id }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func bookmarks(_ bookmarks: [BMBookmark]) -> some View {
+        if !bookmarks.isEmpty {
+            BMSection(title: "Bookmarks", folio: "\(bookmarks.count)") {
+                ForEach(bookmarks) { bookmark in
+                    BMBookmarkCard(bookmark: bookmark)
+                        .contextMenu { removeButton("Remove Bookmark", kind: "bookmark", id: bookmark.id) }
+                        .modifier(BMEntryDialog(id: "bookmark:\(bookmark.id)", title: "Remove this bookmark?",
+                                                removing: $removingEntry) {
+                            remove(kind: "bookmark", id: bookmark.id)
+                        })
+                }
             }
         }
     }
@@ -359,8 +378,7 @@ struct BMBookScreen: View {
 }
 
 /// A quote or a note, as the book page and the quotes page show it — set on the page, ruled under.
-struct BMKeptCard: View {
-    let entry: BMKept
+struct BMKeptCard: View {    let entry: BMKept
     var showsBook = false
 
     var body: some View {
@@ -380,7 +398,49 @@ struct BMKeptCard: View {
     }
 }
 
-/// Asks before one of the reader's own entries (a sitting, a quote, a note) is taken back. On the entry's own view.
+/// A bookmark, as the book page shows it — its colour down the edge, its place, its note and when it was marked.
+struct BMBookmarkCard: View {
+    let bookmark: BMBookmark
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Capsule()
+                .fill(HighlightColor(saved: bookmark.color).color)
+                .frame(width: 3)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 5) {
+                    if bookmark.isAudio {
+                        Image(systemName: "headphones")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.ptMuted)
+                            .accessibilityLabel("Audiobook")
+                    }
+                    Text(bookmark.title)
+                        .font(.ptSerif(.subheadline))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let note = bookmark.note, !note.isEmpty {
+                    Text(note)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                let detail = [bookmark.momentLabel, BMNumber.day(bookmark.createdAt)]
+                    .compactMap { $0 }.joined(separator: " · ")
+                if !detail.isEmpty {
+                    Text(detail).font(.caption).foregroundStyle(Color.ptMuted)
+                }
+                BMRule()
+            }
+        }
+        .padding(.top, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Asks before one of the reader's own entries (a sitting, a quote, a bookmark, a note) is taken back. On the
+/// entry's own view.
 struct BMEntryDialog: ViewModifier {
     let id: String
     let title: String

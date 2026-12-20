@@ -368,10 +368,16 @@ extension BookMaster {
     }
 
     /// A shelf row moved to another status from a native page: through the library book when this iPhone has it
-    /// (`moveToShelf` keeps the book's own fields with it, and forgets its place for Want to read), else the row alone.
+    /// (`moveToShelf` keeps the book's own fields with it, and forgets its place for Want to read; Abandoned is the
+    /// library's Set Aside, `LibraryStore.setAside`, which also takes it out of the audio queue and moves its
+    /// companion edition), else the row alone.
     func setStatus(_ status: BMShelfStatus, pin: String, book: Book?, library: LibraryStore) {
         if let book {
-            moveToShelf(status, bookID: book.id, library: library)
+            if status == .abandoned, SetAside.canSet(book) {
+                library.setAside(book.id)
+            } else {
+                moveToShelf(status, bookID: book.id, library: library)
+            }
         } else {
             attempt { try await self.shelve(pin: pin, status: status) }
         }

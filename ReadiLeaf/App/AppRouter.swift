@@ -341,6 +341,31 @@ final class AppRouter {
         launch(book, library: library)
     }
 
+    /// Open the other edition of `book` under the same entry (`Companion`): the audiobook of an ebook, or the ebook
+    /// of an audiobook, at the same place — by the book's chapter name when its chapters have been learned
+    /// (`chapterCache`), else by the same share of the whole. The book's page (Book Info, a sheet) goes first; a
+    /// companion still in Google Drive shows its own page, to download. An audiobook plays from there (`AudioStartAt`),
+    /// an ebook opens there (`OpenAt`).
+    func openCompanion(of book: Book, in library: LibraryStore) {
+        guard let other = Companion.match(for: book, in: library.books.filter { !library.hasNoFile($0) }) else {
+            return
+        }
+        if library.inCloud.contains(other.id) {
+            // its own page says how to get it
+            detail = other
+            return
+        }
+        let marks = (book.chapterCache?.marks ?? []).map { Companion.Mark(title: $0.title, start: $0.at) }
+        let place = Companion.place(at: book.progression ?? 0, in: marks, end: 1)
+        if other.isAudio {
+            AudioStartAt.request(place, for: other.id)
+        } else {
+            OpenAt.request(.companion(place), for: other.id)
+        }
+        detail = nil
+        open(other, library: library)
+    }
+
     /// Give back the space of a book's files and keep the book (`LibraryStore.removeFile`): what is playing, read to
     /// or open from them is put away first.
     func removeFile(_ book: Book, library: LibraryStore) { removeFiles([book], library: library) }
@@ -354,11 +379,19 @@ final class AppRouter {
         library.removeFiles(books.map(\.id))
     }
 
-    /// Remove books from the library, with Undo (`LibraryStore.remove`): what is open, playing or read aloud from them
-    /// is put away first.
+    /// Remove books from the library, with Undo (`LibraryStore.remove`): what is open, playing or read aloud from
+    /// them is put away first. An ebook and its audiobook live under one entry, so removing the entry removes both.
     func remove(_ books: [Book], library: LibraryStore) {
-        for book in books { putAway(book.id) }
-        library.remove(books)
+        var all: [Book] = []
+        var seen = Set<UUID>()
+        for book in books {
+            for target in library.editions(of: book.id).compactMap({ id in library.books.first { $0.id == id } })
+            where seen.insert(target.id).inserted {
+                all.append(target)
+            }
+        }
+        for book in all { putAway(book.id) }
+        library.remove(all)
     }
 
     /// A book is about to leave the library (removed, or merged into another copy): what is playing, read aloud

@@ -22,10 +22,12 @@ struct Bookmark: Identifiable, Codable, Hashable {
     var note: String?
     /// The colour the bookmark is marked in (`HighlightColor`'s raw value); nil is the standard yellow.
     var color: String?
+    /// The id of the corresponding bookmark on BookMaster, so removal and pull can keep them in sync.
+    var remoteBookmarkId: String?
 
     init(id: UUID = UUID(), title: String, locatorJSON: String, progression: Double?,
          audioPosition: TimeInterval? = nil, createdAt: Date = Date(),
-         note: String? = nil, color: String? = nil) {
+         note: String? = nil, color: String? = nil, remoteBookmarkId: String? = nil) {
         self.id = id
         self.title = title
         self.locatorJSON = locatorJSON
@@ -34,6 +36,7 @@ struct Bookmark: Identifiable, Codable, Hashable {
         self.createdAt = createdAt
         self.note = note
         self.color = color
+        self.remoteBookmarkId = remoteBookmarkId
     }
 }
 
@@ -131,6 +134,9 @@ struct Book: Identifiable, Codable, Hashable {
     var bmUpNext: Bool?
     /// A blurb for the detail page — from the EPUB's own metadata or an online lookup.
     var bookDescription: String?
+    /// The book's genres — from BookMaster's catalogue (its shelf row, or a lookup) or the reader's own in
+    /// Edit Details. Sent up with the other details (`BMCatalogueEdit`), so both apps keep one list.
+    var genres: [String] = []
     var year: String?
     var isbn: String?
     /// Open Library work id ("OL45804W") — what BookMaster keeps on its catalogue rows.
@@ -166,9 +172,10 @@ struct Book: Identifiable, Codable, Hashable {
     /// highlights, notes, rating — and is read again when its file is given back (`LibraryStore.relink`). Without
     /// it, a book with no file looks like one whose file went missing.
     var fileRemoved: Bool = false
-    /// Set aside: the reader has stopped reading it, without finishing it (`SetAside`). Kept with the book in this
-    /// catalogue and never sent to BookMaster; the place is kept, so picking it up again goes back to where they
-    /// stopped. Finishing the book or starting it over clears it.
+    /// Set aside: the reader has stopped reading it, without finishing it (`SetAside`). Its standing is one in both
+    /// apps — BookMaster calls it Abandoned and its shelf row follows a change here (`BookMaster.pushStanding`), and
+    /// Abandoned set there comes back here on the pull. The place is kept, so picking it up again goes back to where
+    /// they stopped. Finishing the book or starting it over clears it.
     var setAside: Bool = false
     /// The date the reader means to finish the book by, in seconds since 1970 — the plan Book Info's Finish By… makes,
     /// which the Reading tab says under its ribbon. Nil when no date is set; a date that has gone and a book that is
@@ -272,11 +279,13 @@ struct Highlight: Identifiable, Codable, Hashable {
     var progression: Double?
     /// Whether it has been sent to BookMaster as a quote — so "send new highlights" never sends one twice.
     var quoted: Bool?
+    /// The id of the corresponding quote or note on BookMaster, so removal and pull can keep them in sync.
+    var remoteQuoteId: String?
 
     init(
         id: UUID = UUID(), locatorJSON: String, text: String, createdAt: Date = Date(),
         color: String? = nil, note: String? = nil, chapter: String? = nil, progression: Double? = nil,
-        quoted: Bool? = nil
+        quoted: Bool? = nil, remoteQuoteId: String? = nil
     ) {
         self.id = id
         self.locatorJSON = locatorJSON
@@ -287,6 +296,7 @@ struct Highlight: Identifiable, Codable, Hashable {
         self.chapter = chapter
         self.progression = progression
         self.quoted = quoted
+        self.remoteQuoteId = remoteQuoteId
     }
 }
 
@@ -306,6 +316,7 @@ extension Bookmark {
         // a bookmark kept before notes and colours existed has neither
         note = try c.decodeIfPresent(String.self, forKey: .note)
         color = try c.decodeIfPresent(String.self, forKey: .color)
+        remoteBookmarkId = try c.decodeIfPresent(String.self, forKey: .remoteBookmarkId)
     }
 }
 
@@ -321,6 +332,7 @@ extension Highlight {
         chapter = try c.decodeIfPresent(String.self, forKey: .chapter)
         progression = try c.decodeIfPresent(Double.self, forKey: .progression)
         quoted = try c.decodeIfPresent(Bool.self, forKey: .quoted)
+        remoteQuoteId = try c.decodeIfPresent(String.self, forKey: .remoteQuoteId)
     }
 }
 
@@ -433,6 +445,7 @@ extension Book {
         bmRemotePercent = StoredNumber.read(try? c.decodeIfPresent(Double.self, forKey: .bmRemotePercent), in: 0 ... 100)
         bmUpNext = try c.decodeIfPresent(Bool.self, forKey: .bmUpNext)
         bookDescription = try c.decodeIfPresent(String.self, forKey: .bookDescription)
+        genres = (try? c.decodeIfPresent([String].self, forKey: .genres)) ?? []
         year = try c.decodeIfPresent(String.self, forKey: .year)
         isbn = try c.decodeIfPresent(String.self, forKey: .isbn)
         openLibraryId = try c.decodeIfPresent(String.self, forKey: .openLibraryId)
@@ -477,7 +490,7 @@ extension Book {
         BMBookRef(title: title, author: sendableAuthor(author), isbn: isbn,
                   openLibraryId: openLibraryId, userBookId: bookmasterId,
                   bookDescription: bookDescription, publishedYear: year.flatMap(Int.init),
-                  totalPages: pages)
+                  totalPages: pages, genres: genres.isEmpty ? nil : genres)
     }
 }
 
@@ -643,6 +656,7 @@ final class LibraryStore: ObservableObject {
                     cleaned[i].author = AuthorNames.cleaned(cleaned[i].author)
                 }
                 books = cleaned
+                entryStamp &+= 1
                 if cleaned != good { writer.write(cleaned, to: catalogueURL) }
             } else {
                 let backup = support.appendingPathComponent("library.corrupt-\(Int(Date().timeIntervalSince1970)).json")
@@ -677,10 +691,13 @@ final class LibraryStore: ObservableObject {
     }
 
     /// The book most recently opened that is being read — begun, not finished, and not set aside (`SetAside.isReading`):
-    /// the Reading tab's hero, the book the reminder names, and what Continue opens.
+    /// the Reading tab's hero, the book the reminder names, and what Continue opens. A book BookMaster has marked
+    /// Reading there is one of them even before a page is turned here, and when BookMaster names one it is the book
+    /// the tab continues.
     var continueBook: Book? {
-        books
-            .filter { SetAside.isReading($0) }
+        let reading = books.filter { SetAside.isReading($0) }
+        let marked = reading.filter { $0.bmStatus == BMShelfStatus.reading.rawValue }
+        return (marked.isEmpty ? reading : marked)
             .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
     }
 
@@ -1293,6 +1310,77 @@ final class LibraryStore: ObservableObject {
         Set(books.compactMap(\.textVersionOf))
     }
 
+    /// The catalogue's change stamp and its derived shelf lists, shared between the reads in one pass.
+    private var entryStamp = 0
+    private var entryCache: (stamp: Int, away: Set<UUID>, lists: [Int: [Book]], kinds: [UUID: Bool]?)?
+
+    /// The books with no file to open on the phone: still in Google Drive, or their files have gone.
+    var awayIDs: Set<UUID> {
+        Set(books.filter { inCloud.contains($0.id) || hasNoFile($0) }.map(\.id))
+    }
+
+    /// The other edition of `book` in the library (`Companion.match`): the audiobook of an ebook, or the ebook of
+    /// an audiobook. Nil when there is none.
+    func companion(of book: Book) -> Book? {
+        Companion.match(for: book, in: books)
+    }
+
+    /// The library's shelf entries, one per book: an ebook and its audiobook live under one entry
+    /// (`Companion.onShelf`), and a PDF's text version is reached from its PDF (its cover is badged for it), not
+    /// a second card on the shelf. `audioOnly`: true for the Audiobooks shelf, false for Books; nil elsewhere.
+    func shelfBooks(audioOnly: Bool? = nil) -> [Book] {
+        let key = audioOnly.map { $0 ? 1 : 2 } ?? 0
+        var cache = cachedShelf(away: awayIDs)
+        if let hit = cache.lists[key] { return hit }
+        let ids = Set(books.map(\.id))
+        let made = Companion.onShelf(books, away: cache.away, audioOnly: audioOnly)
+            .filter { $0.textVersionOf.map { !ids.contains($0) } ?? true }
+        cache.lists[key] = made
+        entryCache = cache
+        return made
+    }
+
+    /// What the other edition under each book's entry is, by the book's id: true when it is an audiobook, false
+    /// when it is the text edition. A book with no other edition is absent.
+    var companionEditions: [UUID: Bool] {
+        var cache = cachedShelf(away: awayIDs)
+        if let hit = cache.kinds { return hit }
+        var out: [UUID: Bool] = [:]
+        for book in books where out[book.id] == nil {
+            guard let other = Companion.match(for: book, in: books) else { continue }
+            out[book.id] = other.isAudio
+            out[other.id] = book.isAudio
+        }
+        cache.kinds = out
+        entryCache = cache
+        return out
+    }
+
+    /// The derived shelf lists and companion editions for this pass of the library: made again after a change
+    /// (`save` counts one) or a file gone from or back on the phone, and shared between the reads meanwhile.
+    private func cachedShelf(away: Set<UUID>) -> (stamp: Int, away: Set<UUID>, lists: [Int: [Book]], kinds: [UUID: Bool]?) {
+        if let cache = entryCache, cache.stamp == entryStamp, cache.away == away { return cache }
+        let fresh = (stamp: entryStamp, away: away, lists: [Int: [Book]](), kinds: [UUID: Bool]?(nil))
+        entryCache = fresh
+        return fresh
+    }
+
+    /// Whether `book` is filed on the reader's shelf `name`: either edition of a book on that shelf files the
+    /// book under the one entry both live under.
+    func isFiled(_ book: Book, on name: String) -> Bool {
+        if book.collections.contains(name) { return true }
+        guard let other = companion(of: book) else { return false }
+        return other.collections.contains(name)
+    }
+
+    /// The editions that stand together under one entry: the book, and its companion when the library has one
+    /// (`Companion.match`).
+    func editions(of id: UUID) -> [UUID] {
+        guard let book = books.first(where: { $0.id == id }) else { return [id] }
+        guard let other = Companion.match(for: book, in: books) else { return [id] }
+        return [id, other.id]
+    }
+
     /// How far each PDF's text version has got while it is being made, 0…1.
     @Published private(set) var textVersionProgress: [UUID: Double] = [:]
 
@@ -1694,6 +1782,9 @@ final class LibraryStore: ObservableObject {
         incoming.bmRating = books[i].bmRating
         incoming.bmRemotePercent = books[i].bmRemotePercent
         incoming.bmUpNext = books[i].bmUpNext
+        // the set-aside mark follows BookMaster's standing (`BookMaster.pushStanding`, the shelf pull): a sheet's
+        // copy, opened before the mark moved, must not say what it was before
+        incoming.setAside = books[i].setAside
         // the cover's kind goes with the cover file, which only `setCover` and `removeCover` change: a sheet's copy
         // of the book, opened before a cover came down from BookMaster, must not say it is the one before
         incoming.coverSource = books[i].coverSource
@@ -1737,8 +1828,10 @@ final class LibraryStore: ObservableObject {
     /// narration behind a locked screen); writing all of it back undid what was done elsewhere meanwhile: Mark as
     /// Finished, Start Over, a saved word deleted from the list. Bookmarks, highlights and words merge item by item.
     func saveReading(_ book: Book, since base: Book) {
+        var resumed = false
         mutate(book.id) {
             let stood = $0.progression
+            let wasAside = $0.setAside
             if book.lastOpenedAt != base.lastOpenedAt { $0.lastOpenedAt = book.lastOpenedAt }
             if book.locatorJSON != base.locatorJSON { $0.locatorJSON = book.locatorJSON }
             // a non-finite progression (a half-reloaded webview reports 0/0) thrown into the
@@ -1748,12 +1841,30 @@ final class LibraryStore: ObservableObject {
             // read to its end it is finished, not set aside; read on from where it stood, it is being read again
             SetAside.cleared(at: $0.progression ?? 0, &$0)
             SetAside.readOn(from: stood, to: $0.progression, &$0)
+            if wasAside, !$0.setAside, ($0.progression ?? 0) < BulkStatus.finishedMargin {
+                // read on from where it was set aside: it is one you are reading again on BookMaster too
+                if SetAside.isAbandoned($0.bmStatus) { $0.bmStatus = BMShelfStatus.reading.rawValue }
+                resumed = true
+            }
             $0.bookmarks = Self.merge(book.bookmarks, since: base.bookmarks, onto: $0.bookmarks)
             $0.highlights = Self.merge(book.highlights, since: base.highlights, onto: $0.highlights)
+            // a highlight removed here that had a remote quote is also removed on BookMaster
+            for h in base.highlights where !book.highlights.contains(where: { $0.id == h.id }) {
+                if let rid = h.remoteQuoteId {
+                    Task { try? await BookMaster.shared.removeEntry(kind: "quote", id: rid) }
+                }
+            }
+            // a bookmark removed here that is on BookMaster is also removed there
+            for bm in base.bookmarks where !book.bookmarks.contains(where: { $0.id == bm.id }) {
+                if bm.remoteBookmarkId != nil {
+                    Task { await BookMaster.shared.removeBookmark(bm) }
+                }
+            }
             $0.words = Self.merge(book.words, since: base.words, onto: $0.words)
             if book.pages != base.pages { $0.pages = book.pages }
             if book.resumeDismissedAt != base.resumeDismissedAt { $0.resumeDismissedAt = book.resumeDismissedAt }
         }
+        if resumed { pushStanding(.reading, of: [book.id]) }
     }
 
     /// `theirs` with what `mine` changed since `base`: items taken out, added and edited — each by its id.
@@ -1885,6 +1996,7 @@ final class LibraryStore: ObservableObject {
                     if book.bookmasterId == nil { book.bookmasterId = other.bookmasterId }
                     if book.series == nil { book.series = other.series; book.seriesIndex = other.seriesIndex }
                     if book.bookDescription == nil { book.bookDescription = other.bookDescription }
+                    if book.genres.isEmpty { book.genres = other.genres }
                     if book.year == nil { book.year = other.year }
                     if book.isbn == nil { book.isbn = other.isbn }
                 }
@@ -1961,6 +2073,7 @@ final class LibraryStore: ObservableObject {
             if b.title == source.guessedTitle, !fresh.title.isEmpty { b.title = fresh.title }
             if b.author.isEmpty { b.author = fresh.author }
             if b.bookDescription == nil { b.bookDescription = fresh.bookDescription }
+            if b.genres.isEmpty { b.genres = fresh.genres }
             if b.year == nil { b.year = fresh.year }
             if b.isbn == nil { b.isbn = fresh.isbn }
             if b.series == nil { b.series = fresh.series; b.seriesIndex = fresh.seriesIndex }
@@ -2114,9 +2227,11 @@ final class LibraryStore: ObservableObject {
         save()
     }
 
-    /// Put books on a shelf, or take them off it.
+    /// Put books on a shelf, or take them off it. An ebook and its audiobook live under one entry, so a shelf
+    /// files both editions of a book together.
     func setShelf(_ name: String, on ids: [UUID], member: Bool) {
-        let wanted = Set(ids)
+        var wanted = Set(ids)
+        for id in ids { wanted.formUnion(editions(of: id)) }
         for j in books.indices where wanted.contains(books[j].id) {
             let has = books[j].collections.contains(name)
             if member, !has { books[j].collections.append(name) }
@@ -2126,12 +2241,17 @@ final class LibraryStore: ObservableObject {
     }
 
     /// A bookmark's note and colour saved from its sheet or the Bookmarks list: onto the book as it stands now, so a
-    /// note written in either place is the one both read.
+    /// note written in either place is the one both read. One already on BookMaster is changed there to match.
     func setBookmark(_ saved: Bookmark, in bookID: UUID) {
         mutate(bookID) { book in
             guard let i = book.bookmarks.firstIndex(where: { $0.id == saved.id }) else { return }
             book.bookmarks[i] = saved
         }
+        guard let book = books.first(where: { $0.id == bookID }),
+              let bm = book.bookmarks.first(where: { $0.id == saved.id }),
+              bm.remoteBookmarkId != nil, BookMaster.shared.isLinked else { return }
+        let ref = book.bookMasterRef
+        Task { await BookMaster.shared.syncBookmark(bm, ref: ref) }
     }
 
     enum ShelfState { case none, some, all }
@@ -2139,7 +2259,7 @@ final class LibraryStore: ObservableObject {
     func state(of name: String, among ids: [UUID]) -> ShelfState {
         let wanted = Set(ids)
         let mine = books.filter { wanted.contains($0.id) }
-        let on = mine.filter { $0.collections.contains(name) }.count
+        let on = mine.filter { isFiled($0, on: name) }.count
         if on == 0 { return .none }
         return on == mine.count ? .all : .some
     }
@@ -2156,38 +2276,60 @@ final class LibraryStore: ObservableObject {
         objectWillChange.send()
     }
 
-    /// Finished: it leaves the Continue card and BookMaster shelves it as read.
-    /// The position is left alone, so reopening still lands where they stopped.
+    /// Finished: it leaves the Continue card and BookMaster shelves it as read. Its companion edition under the
+    /// same entry is finished with it, and the one Undo puts both back. The position is left alone, so reopening
+    /// still lands where they stopped.
     func markFinished(_ id: UUID) {
-        guard let i = books.firstIndex(where: { $0.id == id }) else { return }
-        let before = books[i]
-        books[i].progression = 1
-        SetAside.clear(&books[i])
-        noteFinished(before)
+        let all = editions(of: id)
+        var before: [Book] = []
+        var finished: [Book] = []
+        for target in all {
+            guard let i = books.firstIndex(where: { $0.id == target }) else { continue }
+            if (books[i].progression ?? 0) < BulkStatus.finishedMargin { before.append(books[i]) }
+            books[i].progression = 1
+            SetAside.clear(&books[i])
+            // finishing clears Set Aside, and on BookMaster the shelf row goes to Read with the push below
+            if SetAside.isAbandoned(books[i].bmStatus) || books[i].bmStatus == BMShelfStatus.reading.rawValue
+                || books[i].bookmasterId != nil {
+                books[i].bmStatus = BMShelfStatus.read.rawValue
+            }
+            finished.append(books[i])
+        }
+        guard !finished.isEmpty else { return }
+        finishedUndo = before.isEmpty ? nil : FinishedRestore(books: before)
         save()
         // a finished book's plan is done with: its morning is taken back (`FinishPlan.isStale`). Posted, not called, so
         // this file needs nothing of UIKit — `Reminders` listens
         NotificationCenter.default.post(name: Self.plansChanged, object: nil)
-        let book = books[i]
-        let key = book.id.uuidString
-        let ref = book.bookMasterRef
-        let audio = book.isAudio
-        Task { [weak self] in
-            await BookMaster.shared.syncProgress(
-                bookKey: key, ref: ref, percent: 1, isAudio: audio, force: true,
-                pinned: { [weak self] pin in self?.updateBookMaster(id) { $0.bookmasterId = pin } })
+        for book in finished {
+            let id = book.id
+            let key = id.uuidString
+            let ref = book.bookMasterRef
+            let audio = book.isAudio
+            Task { [weak self] in
+                await BookMaster.shared.syncProgress(
+                    bookKey: key, ref: ref, percent: 1, isAudio: audio, force: true,
+                    pinned: { [weak self] pin in self?.updateBookMaster(id) { $0.bookmasterId = pin } })
+            }
         }
     }
 
-    /// The select bar's Finished: each ticked book as Mark as Finished makes it, and one Undo for the lot — "5 books
-    /// marked finished · Undo" puts every one back. A book at a time, each finish took the note from the one before,
-    /// and Undo brought back only the last; the rest stayed finished here and on BookMaster.
+    /// The select bar's Finished: each ticked book as Mark as Finished makes it, with its companion edition under
+    /// the same entry, and one Undo for the lot — "5 books marked finished · Undo" puts every one back. A book at a
+    /// time, each finish took the note from the one before, and Undo brought back only the last; the rest stayed
+    /// finished here and on BookMaster.
     func markFinished(_ ids: [UUID]) {
         var before: [Book] = []
+        var seen = Set<UUID>()
         for id in ids {
             guard let book = books.first(where: { $0.id == id }) else { continue }
+            var targets = [book]
+            if let other = Companion.match(for: book, in: books) { targets.append(other) }
+            for target in targets where seen.insert(target.id).inserted
+                && (target.progression ?? 0) < BulkStatus.finishedMargin {
+                before.append(target)
+            }
             markFinished(id)
-            if (book.progression ?? 0) < BulkStatus.finishedMargin { before.append(book) }
         }
         finishedUndo = before.isEmpty ? nil : FinishedRestore(books: before)
     }
@@ -2213,30 +2355,89 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    /// Back to the start — for a re-read, or one abandoned part way.
+    /// Back to the start — for a re-read, or one abandoned part way. Starting it over clears Set Aside, and on
+    /// BookMaster a shelf row it was Abandoned (or Read) on goes back to Reading (`BookMaster.pushStanding`) and its
+    /// place goes to the start too (`syncProgress`, percent 0). A move to Want to Read restarts the phone's place
+    /// after the shelf write and has already told BookMaster — the row is `want_to_read` by then, and is left alone.
     func restart(_ id: UUID) {
         guard let i = books.firstIndex(where: { $0.id == id }) else { return }
+        let wasAbandoned = SetAside.isAbandoned(books[i].bmStatus) || books[i].bmStatus == BMShelfStatus.read.rawValue
+        let wasAside = books[i].setAside
+        let standing = books[i].bmStatus
         books[i].progression = 0
         books[i].locatorJSON = nil
         books[i].audioPosition = nil
         books[i].lastOpenedAt = nil
         SetAside.clear(&books[i])        // started over, it is not one set aside (`SetAside`)
+        if wasAbandoned { books[i].bmStatus = BMShelfStatus.reading.rawValue }
         ResumeOffer.decline(&books[i])   // starting over on purpose is not a question to ask again on the next open
         FinishedAsk.forget(id)           // finished again, it may be asked about again
         save()
+        guard standing != BMShelfStatus.wantToRead.rawValue, BookMaster.shared.isLinked else { return }
+        if wasAbandoned || wasAside { pushStanding(.reading, of: [id]) }
+        guard let book = books.first(where: { $0.id == id }) else { return }
+        let ref = book.bookMasterRef
+        let key = book.id.uuidString
+        let audio = book.isAudio
+        Task { [weak self] in
+            await BookMaster.shared.syncProgress(
+                bookKey: key, ref: ref, percent: 0, isAudio: audio, force: true,
+                pinned: { [weak self] pin in self?.updateBookMaster(id) { $0.bookmasterId = pin } })
+        }
     }
 
-    /// Set a book aside: the reader has stopped reading it, without finishing it (`SetAside`). Its place is kept, so
-    /// picking it up again goes back to where they stopped, and nothing is sent to BookMaster.
+    /// Set a book aside: the reader has stopped reading it, without finishing it (`SetAside`). Its companion edition
+    /// under the same entry is set aside with it. Its standing is one in both apps: a linked book's BookMaster shelf
+    /// row is moved to Abandoned through the shelf write (`BookMaster.pushStanding`, unlinked the mark stays here).
+    /// The place is kept, so picking it up again goes back to where they stopped.
     func setAside(_ id: UUID) {
-        mutate(id) { SetAside.set(&$0) }
-        // an audiobook taken off the shelf has nothing left in the queue line
-        AudioQueue.shared.drop(id)
+        let targets = editions(of: id)
+        var changed = false
+        for target in targets {
+            var did = false
+            mutate(target) {
+                let was = $0.setAside
+                SetAside.set(&$0)
+                did = !was && $0.setAside
+            }
+            guard did else { continue }
+            changed = true
+            // an audiobook taken off the shelf has nothing left in the queue line
+            AudioQueue.shared.drop(target)
+        }
+        guard changed else { return }
+        pushStanding(.abandoned, of: targets)
     }
 
-    /// Pick a book set aside up again: the mark goes and its place stays where the reader stopped (`SetAside`).
+    /// Pick a book set aside up again: the mark goes, with its companion edition's, and the place stays where the
+    /// reader stopped (`SetAside`). On BookMaster its shelf row goes back to Reading (`BookMaster.pushStanding`).
     func pickUp(_ id: UUID) {
-        mutate(id) { SetAside.pickUp(&$0) }
+        let targets = editions(of: id)
+        var changed = false
+        for target in targets {
+            var did = false
+            mutate(target) {
+                let was = $0.setAside || SetAside.isAbandoned($0.bmStatus)
+                SetAside.pickUp(&$0)
+                if SetAside.isAbandoned($0.bmStatus) { $0.bmStatus = BMShelfStatus.reading.rawValue }
+                did = was && !$0.setAside
+            }
+            changed = changed || did
+        }
+        guard changed else { return }
+        pushStanding(.reading, of: targets)
+    }
+
+    /// Tell BookMaster the standing of these books (one entry's editions): Set Aside is its Abandoned, and back on
+    /// Reading its shelf row goes to Reading (`BookMaster.pushStanding`). Unlinked, the phone's mark stays its own.
+    private func pushStanding(_ status: BMShelfStatus, of targets: [UUID]) {
+        guard BookMaster.shared.isLinked else { return }
+        let chosen = targets.compactMap { target in books.first { $0.id == target } }
+        guard !chosen.isEmpty else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            await BookMaster.shared.pushStanding(status, for: chosen, library: self)
+        }
     }
 
     /// A book has just been finished — Mark as Finished, a page read to its end or a voice heard to its end: the
@@ -2274,6 +2475,13 @@ final class LibraryStore: ObservableObject {
                 await BookMaster.shared.syncProgress(
                     bookKey: key, ref: ref, percent: percent, isAudio: audio, force: true,
                     pinned: { [weak self] pin in self?.updateBookMaster(book.id) { $0.bookmasterId = pin } })
+            }
+            // a book put back as set aside is Abandoned on BookMaster too, as it was before the finish
+            if before.setAside || SetAside.isAbandoned(before.bmStatus) {
+                Task { [weak self] in
+                    guard let self else { return }
+                    await BookMaster.shared.pushStanding(.abandoned, for: [book], library: self)
+                }
             }
         }
         guard undone > 0 else { return }
@@ -2471,6 +2679,7 @@ final class LibraryStore: ObservableObject {
                 }
                 if b.bookmasterId == nil { b.bookmasterId = o.bookmasterId }
                 if b.series == nil { b.series = o.series; b.seriesIndex = o.seriesIndex }
+                if b.genres.isEmpty { b.genres = o.genres }
             }
         }
         for o in others { delete(o) }
@@ -2481,6 +2690,8 @@ final class LibraryStore: ObservableObject {
     /// The catalogue is written behind the main thread: the reader saves its place every few seconds, and encoding
     /// every book (highlights and all) there was a stutter on a big library. Saves close together are one write.
     private func save() {
+        // a change: the shelf's derived lists are made again on the next pass
+        entryStamp &+= 1
         writer.write(books, to: catalogueURL)
         SpotlightIndexer.shared.libraryChanged(self)
     }

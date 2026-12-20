@@ -22,6 +22,34 @@ func runCompanionChecks() {
     let twin = edition("Project Hail Mary", "Andy Weir", audio: true)
     check("the very same title wins over one that only agrees", Companion.match(for: ebook, in: books + [twin])?.id == twin.id)
 
+    // one entry on the library's shelf for the ebook and the audiobook of a book
+    var untouchedEbook = edition("Dune", "Frank Herbert", audio: false)
+    var untouchedAudio = edition("Dune", "Frank Herbert", audio: true)
+    let both = [untouchedEbook, untouchedAudio]
+    check("an ebook and its audiobook live under one entry, the ebook standing when neither is opened",
+          Companion.onShelf(both).map(\.id) == [untouchedEbook.id],
+          "\(Companion.onShelf(both).map(\.title))")
+    untouchedEbook.lastOpenedAt = Date(timeIntervalSince1970: 200)
+    untouchedAudio.lastOpenedAt = Date(timeIntervalSince1970: 100)
+    check("the one opened last stands for both, whichever kind it is",
+          Companion.onShelf([untouchedEbook, untouchedAudio]).map(\.id) == [untouchedEbook.id])
+    untouchedAudio.lastOpenedAt = Date(timeIntervalSince1970: 300)
+    check("…the audiobook when it was opened last",
+          Companion.onShelf([untouchedEbook, untouchedAudio]).map(\.id) == [untouchedAudio.id])
+    check("the one on the phone stands when the other has no file",
+          Companion.onShelf([untouchedEbook, untouchedAudio], away: [untouchedEbook.id]).map(\.id) == [untouchedAudio.id]
+              && Companion.onShelf([untouchedEbook, untouchedAudio], away: [untouchedAudio.id]).map(\.id) == [untouchedEbook.id])
+    check("the Audiobooks shelf shows the audiobook under its own entry, and Books the ebook",
+          Companion.onShelf([untouchedEbook, untouchedAudio], audioOnly: true).map(\.id) == [untouchedAudio.id]
+              && Companion.onShelf([untouchedEbook, untouchedAudio], audioOnly: false).map(\.id) == [untouchedEbook.id])
+    check("a book with no other edition always stands", Companion.onShelf([other]).map(\.id) == [other.id])
+    let pdf = edition("Dune", "Frank Herbert", audio: false)
+    var made = edition("Dune", "Frank Herbert", audio: false)
+    made.textVersionOf = pdf.id
+    let audioOfDune = edition("Dune", "Frank Herbert", audio: true)
+    check("the other edition is the book itself, not a PDF's text version",
+          Companion.match(for: audioOfDune, in: [pdf, made, audioOfDune])?.id == pdf.id)
+
     check("chapter names fold together", Companion.chapterKey("Chapter Three") == "3"
           && Companion.chapterKey("03 - Chapter 3") == "3" && Companion.chapterKey("CHAPTER III") == "3"
           && Companion.chapterKey("Chapter Twenty-One") == "21" && Companion.chapterKey("01 Prologue") == "prologue")

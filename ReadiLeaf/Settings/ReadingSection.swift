@@ -65,22 +65,35 @@ struct ReadingSection: View {
     }
 }
 
-/// Settings → Goals & stats' year goal: a number of books finished or of hours read and listened to, off unless the
-/// reader sets one — the same goal the Reading tab's goal card and the Year in Books recap count towards.
+/// Settings → Goals & stats' year goal: a number of books finished, pages read or hours read and listened to —
+/// BookMaster's yearly goal when linked, and this phone's own otherwise. Off unless the reader sets one.
 struct YearGoalSection: View {
     @AppStorage("annual-goal-kind") private var annualKind = ReadingYear.Goal.Kind.books.rawValue
     @AppStorage("annual-goal-amount") private var annualAmount = 0
 
     private var kind: ReadingYear.Goal.Kind { ReadingYear.Goal.Kind(rawValue: annualKind) ?? .books }
 
-    /// Moving the kind puts the amount back to Off: 20 books is no 20 hours.
+    /// Moving the kind puts the amount back to Off: 20 books is no 20 hours. Changing it clears the old yearly goal
+    /// on BookMaster with it when linked.
     private var kindBinding: Binding<String> {
         Binding(
             get: { annualKind },
             set: { next in
                 guard next != annualKind else { return }
+                let nextKind = ReadingYear.Goal.Kind(rawValue: next) ?? .books
+                BookMaster.shared.setYearGoal(kind: nextKind, amount: 0)
                 annualKind = next
                 annualAmount = 0
+            })
+    }
+
+    /// Choosing the amount saves it here and sends it to BookMaster when linked; Off clears it.
+    private var amountBinding: Binding<Int> {
+        Binding(
+            get: { annualAmount },
+            set: { next in
+                BookMaster.shared.setYearGoal(kind: kind, amount: next)
+                annualAmount = next
             })
     }
 
@@ -89,18 +102,49 @@ struct YearGoalSection: View {
             Picker("Count in", selection: kindBinding) {
                 ForEach(ReadingYear.Goal.Kind.allCases) { Text($0.label).tag($0.rawValue) }
             }
-            Picker("Goal", selection: $annualAmount) {
+            Picker("Goal", selection: amountBinding) {
                 Text("Off").tag(0)
                 ForEach(kind.amounts, id: \.self) { amount in
-                    Text(kind == .books ? "\(amount) books" : "\(amount) hours").tag(amount)
+                    Text(kind.amountLabel(amount)).tag(amount)
                 }
             }
         } header: {
             PTRunningHead(title: "This year")
         } footer: {
             Text(annualAmount > 0
-                 ? "The Year in Books recap and Reading Stats count towards it."
-                 : "A number of books finished, or of hours read and listened to, for the year.")
+                 ? "The Year in Books recap and Reading Stats count towards it — BookMaster keeps the same goal."
+                 : "A number of books finished, pages read, or hours read and listened to, for the year.")
+        }
+    }
+}
+
+/// Settings → Goals & stats' month goal: BookMaster's monthly books goal when linked, and this phone's own otherwise.
+struct MonthGoalSection: View {
+    @AppStorage("monthly-goal-books") private var monthly = 0
+
+    private var binding: Binding<Int> {
+        Binding(
+            get: { monthly },
+            set: { next in
+                BookMaster.shared.setMonthGoal(next)
+                monthly = next
+            })
+    }
+
+    var body: some View {
+        Section {
+            Picker("Goal", selection: binding) {
+                Text("Off").tag(0)
+                ForEach(ReadingGoalCard.monthlyChoices, id: \.self) { books in
+                    Text("\(books) books").tag(books)
+                }
+            }
+        } header: {
+            PTRunningHead(title: "This month")
+        } footer: {
+            Text(monthly > 0
+                 ? "The Reading tab's goal card counts the books finished this month towards it."
+                 : "A number of books finished this month, shared with BookMaster.")
         }
     }
 }

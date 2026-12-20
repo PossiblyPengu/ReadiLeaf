@@ -372,7 +372,8 @@ struct ReadingStatsSheet: View {
                             }
                     }
                 } header: {
-                    PTRunningHead(title: day.sessions.isEmpty ? "Nothing read" : "\(ReadingStats.duration(minutes: day.minutes)) read")
+                    PTRunningHead(title: day.sessions.isEmpty ? "Nothing read"
+                                    : (day.minutes > 0 ? "\(ReadingStats.duration(minutes: day.minutes)) read" : "Finished"))
                 }
             }
             .navigationTitle(day.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
@@ -392,20 +393,22 @@ struct ReadingStatsSheet: View {
     }
 
     private func sitting(_ session: ReadingSession) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: session.audio ? "headphones" : "book.closed.fill")
+        let finishOnly = session.finishedBook && session.minutes <= 0
+        return HStack(spacing: 10) {
+            Image(systemName: session.audio ? "headphones" : (finishOnly ? "checkmark.circle" : "book.closed.fill"))
                 .font(.footnote)
                 .foregroundStyle(Color.ptAccent)
                 .frame(width: 22)
             Text(session.title).font(.subheadline).lineLimit(1)
             Spacer(minLength: 8)
-            Text(ReadingStats.duration(minutes: session.minutes))
+            Text(finishOnly ? "Finished" : ReadingStats.duration(minutes: session.minutes))
                 .font(.subheadline)
                 .foregroundStyle(Color.ptMuted)
                 .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(session.title), \(session.audio ? "listened to" : "read"), \(ReadingStats.duration(minutes: session.minutes))")
+        .accessibilityLabel(finishOnly ? "\(session.title), finished"
+            : "\(session.title), \(session.audio ? "listened to" : "read"), \(ReadingStats.duration(minutes: session.minutes))")
     }
 
     /// "March 2026, 3h 20m on 12 days", or "March 2026, nothing read" — the month's one line to VoiceOver.

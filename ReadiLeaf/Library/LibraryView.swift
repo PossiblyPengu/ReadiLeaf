@@ -132,14 +132,20 @@ struct LibraryView: View {
     }
 
     private var shelfKeys: [String] {
-        let upNext = library.books.contains { $0.bmUpNext == true }
-        let series = library.books.contains { $0.series != nil }
+        let upNext = entries.contains { $0.bmUpNext == true }
+        let series = entries.contains { $0.series != nil }
         func useful(_ shelves: [(key: String, label: String, includes: (Book) -> Bool)]) -> [String] {
             shelves.filter { shelf in
-                let n = library.books.filter(shelf.includes).count
+                // the two kinds under one entry: each kind's shelf shows while both kinds are in the library
+                if shelf.key == "~books" || shelf.key == "~audio" {
+                    let audio = library.books.contains { $0.isAudio }, text = library.books.contains { !$0.isAudio }
+                    return audio && text
+                }
+                let list = entries(for: shelf.key)
+                let n = list.filter(shelf.includes).count
                 // a book set aside is its own mark: the shelf shows while any book is on it, even all of them
                 if shelf.key == Self.setAsideKey { return n > 0 }
-                return n > 0 && n < library.books.count
+                return n > 0 && n < list.count
             }.map(\.key)
         }
         return [Self.allKey] + useful(Self.smartShelves) + (series ? [Self.seriesKey] : []) + (upNext ? [Self.upNextKey] : [])
@@ -164,15 +170,15 @@ struct LibraryView: View {
     /// the search/status/type filters the grid then applies.
     private func shelfCount(_ key: String) -> Int {
         switch key {
-        case Self.allKey: return library.books.count
-        case Self.upNextKey: return library.books.filter { $0.bmUpNext == true }.count
+        case Self.allKey: return entries.count
+        case Self.upNextKey: return entries.filter { $0.bmUpNext == true }.count
         // how many series, not books
-        case Self.seriesKey: return Set(library.books.compactMap { $0.series.map(SeriesShelf.key) }).count
+        case Self.seriesKey: return Set(entries.compactMap { $0.series.map(SeriesShelf.key) }).count
         default:
             if let smart = Self.allSmart.first(where: { $0.key == key }) {
-                return library.books.filter(smart.includes).count
+                return entries(for: key).filter(smart.includes).count
             }
-            return library.books.filter { $0.collections.contains(key) }.count
+            return entries.filter { library.isFiled($0, on: key) }.count
         }
     }
 
@@ -184,16 +190,44 @@ struct LibraryView: View {
     /// letter or none draws no passages under the books and no waiting line for them.
     private var searchingText: Bool { LibrarySearch.looksThrough(query) }
 
+    /// The shelf's own kind when it is one kind alone — the Audiobooks shelf shows the audiobooks under their
+    /// entries, the Books shelf and the text shelves their ebooks — so each still shows its own edition; nil elsewhere.
+    private var shelfAudioOnly: Bool? {
+        guard !searching, authorFilter == nil else { return nil }
+        switch activeShelfKey {
+        case "~audio": return true
+        case "~books", "~long", "~short": return false
+        default: return nil
+        }
+    }
+
+    /// The entries a shelf is browsed from: the Audiobooks shelf from the audiobooks, the Books shelf and the text
+    /// shelves from the ebooks, and the rest from the edition that stands for both (`LibraryStore.shelfBooks`).
+    private func entries(for key: String) -> [Book] {
+        switch key {
+        case "~audio": return library.shelfBooks(audioOnly: true)
+        case "~books", "~long", "~short": return library.shelfBooks(audioOnly: false)
+        default: return library.shelfBooks()
+        }
+    }
+
+    /// The books this shelf shows, before its chips and counts: an ebook and its audiobook stay under one entry
+    /// (`LibraryStore.shelfBooks`), and a PDF's text version stays under its PDF.
+    private var entries: [Book] { library.shelfBooks() }
+
+    /// The books searched: `entries` under the shelf's kind when it is one kind alone.
+    private var searchingEntries: [Book] { library.shelfBooks(audioOnly: shelfAudioOnly) }
+
     private var visible: [Book] {
         var list = library.sortedBooks(order: order, query: query)
         // a shelf arranged by hand is read in that order, and in both the grid and the bookcase
         if order == .yours, let arranged = library.shelfOrder(activeShelfKey) {
             list = BookSort.inOrder(list, order: arranged)
         }
+        // an ebook and its audiobook live under one entry, as a PDF's text version does under its PDF: one card, never two
+        let shown = Set(searchingEntries.map(\.id))
+        list = list.filter { shown.contains($0.id) }
         guard !searching else { return list }
-        // a PDF's text version is reached from the PDF (its cover is badged for it), not a second card on the shelf
-        let ids = Set(library.books.map(\.id))
-        list = list.filter { book in book.textVersionOf.map { !ids.contains($0) } ?? true }
         // an author's books are all of theirs, whichever shelf was chosen
         if let authorFilter { return list.filter { BMShelf.sameAuthor(authorFilter, $0.author) } }
         switch activeShelfKey {
@@ -204,7 +238,7 @@ struct LibraryView: View {
             if let smart = Self.allSmart.first(where: { $0.key == activeShelfKey }) {
                 list = list.filter(smart.includes)
             } else {
-                list = list.filter { $0.collections.contains(activeShelfKey) }
+                list = list.filter { library.isFiled($0, on: activeShelfKey) }
             }
         }
         return list
@@ -457,9 +491,7 @@ struct LibraryView: View {
 
     /// The books with no file here to play: still in Google Drive, or their file has gone from the phone. An audiobook
     /// there cannot join the line.
-    private var away: Set<UUID> {
-        Set(library.books.filter { library.inCloud.contains($0.id) || library.hasNoFile($0) }.map(\.id))
-    }
+    private var away: Set<UUID> { library.awayIDs }
 
     /// The wall with its series gathered: every series of more than one volume under its own name, in reading order
     /// — with what comes next — and the books outside such a series after them, in the order chosen. A series of a
@@ -494,7 +526,7 @@ struct LibraryView: View {
             .accessibilityAddTraits(.isHeader)
         let key = section.books.first?.series.map(SeriesShelf.key)
         if let series = key.flatMap({ k in grouped.first { $0.key == k } }),
-           SeriesShelf.audiobooks(series, away: away).count >= 2 {
+           SeriesShelf.audiobooks(everyEdition(of: series), away: away).count >= 2 {
             heading.contextMenu {
                 Button { queue(series) } label: {
                     Label("Queue the Series", systemImage: "text.badge.plus")
@@ -696,6 +728,7 @@ struct LibraryView: View {
     /// One series: its name, how many of its volumes are read, a way straight into the next, and its books in order.
     /// Held, the heading queues the series' audiobooks — when two or more of them are on the phone.
     private func seriesSection(_ series: SeriesShelf.Series, away: Set<UUID>) -> some View {
+        let all = everyEdition(of: series)
         let heading = HStack(alignment: .firstTextBaseline) {
             Text(series.name).font(.ptDisplay(.title3))
             Spacer(minLength: 8)
@@ -706,7 +739,7 @@ struct LibraryView: View {
         .accessibilityElement(children: .combine)
         .padding(.horizontal, 18)
         return VStack(alignment: .leading, spacing: 10) {
-            if SeriesShelf.audiobooks(series, away: away).count >= 2 {
+            if SeriesShelf.audiobooks(all, away: away).count >= 2 {
                 heading.contextMenu {
                     Button { queue(series) } label: {
                         Label("Queue the Series", systemImage: "text.badge.plus")
@@ -736,13 +769,19 @@ struct LibraryView: View {
     /// Queue the Series: the series' audiobooks on the phone, not yet finished, go on the line after what is already
     /// waiting — in reading order — and the note says how many went on it.
     private func queue(_ series: SeriesShelf.Series) {
-        let books = SeriesShelf.queueable(series, away: away)
+        let books = SeriesShelf.queueable(everyEdition(of: series), away: away)
         let count = AudioQueue.shared.addSeries(books.map(\.id))
         let note = count == 0
             ? "Nothing left to queue — every audiobook of \(series.name) is finished"
             : "Queued \(count == 1 ? "1 audiobook" : "\(count) audiobooks") of \(series.name)"
         withAnimation(.smooth) { queueNote = note }
         AccessibilityNotification.Announcement(note).post()
+    }
+
+    /// The series with every edition of its volumes (`SeriesShelf`), including the companion editions that live
+    /// under the shelf's own entries: what its audiobooks are counted and queued from, and its volumes by.
+    private func everyEdition(of series: SeriesShelf.Series) -> SeriesShelf.Series {
+        SeriesShelf.groups(library.books).first { $0.key == series.key } ?? series
     }
 
     /// The books, already in series order, cut into one run per series (the rest under "Other books").
@@ -994,7 +1033,7 @@ struct LibraryView: View {
 
     /// The author being shown, at the head of the strip: the ✕ goes back to all books.
     private func authorStripChip(_ author: String) -> some View {
-        let count = library.books.filter { BMShelf.sameAuthor(author, $0.author) && $0.textVersionOf == nil }.count
+        let count = entries.filter { BMShelf.sameAuthor(author, $0.author) }.count
         return Button { showAll() } label: {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "xmark").font(.caption2.weight(.bold))
@@ -1399,9 +1438,18 @@ struct LibraryView: View {
     private func applyReview(_ candidate: MetadataCandidate, to id: UUID, coverOnly: Bool) {
         guard let book = library.books.first(where: { $0.id == id }) else { return }
         if !coverOnly {
-            library.mutate(id) { MetadataLookup.fillMissing(&$0, from: candidate) }
+            var changes: [String: Any] = [:]
+            library.mutate(id) { current in
+                let before = current
+                MetadataLookup.fillMissing(&current, from: candidate)
+                changes = BMCatalogueEdit.changes(from: before, to: current)
+            }
             if let pin = candidate.bookmasterId, book.bookmasterId == nil {
                 library.updateBookMaster(id) { $0.bookmasterId = pin }
+            }
+            // what the pick filled — its blurb and genres too — goes on to BookMaster's catalogue row for the book
+            if let pin = library.books.first(where: { $0.id == id })?.bookmasterId, !changes.isEmpty {
+                Task { await BookMaster.shared.pushCatalogueEdit(pin: pin, changes: changes) }
             }
         }
         // the jacket is fetched off the pick — the callback itself stays synchronous

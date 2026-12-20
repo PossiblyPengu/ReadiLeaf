@@ -24,16 +24,17 @@ enum LibraryLayout: String, CaseIterable, Identifiable {
 }
 
 /// The marks a spine carries at its head and whether it wears the bloom, worked out once so the spine's view is only
-/// drawing. The same short marks the cover has, drawn small in the spine's ink: headphones for an audiobook, a cloud
-/// for a book in Google Drive, a quiet archive box for one whose file was removed, a quiet closed book for one set aside.
+/// drawing. The same short marks the cover has, drawn small in the spine's ink: headphones for an audiobook (or a
+/// book with an audiobook under its entry), a cloud for a book in Google Drive, a quiet archive box for one whose
+/// file was removed, a quiet closed book for one set aside.
 struct SpineMarks: Equatable {
     /// Symbol names, in the order they sit down the head of the spine: `headphones`, `cloud`, `archivebox`, `book.closed`.
     var symbols: [String] = []
     /// Whether the book is finished or listened through: the small white bloom at the spine's foot.
     var finished = false
 
-    init(book: Book, inCloud: Bool, removed: Bool) {
-        if book.isAudio { symbols.append("headphones") }
+    init(book: Book, inCloud: Bool, removed: Bool, hasAudioVersion: Bool = false) {
+        if book.isAudio || hasAudioVersion { symbols.append("headphones") }
         if inCloud { symbols.append("cloud") }
         if removed { symbols.append("archivebox") }
         if book.setAside { symbols.append("book.closed") }
@@ -54,6 +55,8 @@ struct BookSpine: View {
     var inCloud = false
     /// Its file was removed to free the space: a quiet archive-box mark.
     var removed = false
+    /// An ebook whose audiobook is under the same entry: the headphones mark, as an audiobook's spine wears.
+    var hasAudioVersion = false
     var selected = false
 
     private var byline: String {
@@ -62,7 +65,9 @@ struct BookSpine: View {
 
     private var ink: Color { Self.ink(for: tone) }
 
-    private var marks: SpineMarks { SpineMarks(book: book, inCloud: inCloud, removed: removed) }
+    private var marks: SpineMarks {
+        SpineMarks(book: book, inCloud: inCloud, removed: removed, hasAudioVersion: hasAudioVersion)
+    }
 
     var body: some View {
         let w = width, h = height
@@ -206,6 +211,8 @@ struct BookcasePullout: View {
     let cover: UIImage?
     let action: String
     let symbol: String
+    /// An ebook whose audiobook is under the same entry: its cover wears the headphones ribbon.
+    var hasAudioVersion = false
     /// The book tapped: its page, where its Read button is.
     let info: () -> Void
     /// The Read button: opens the book.
@@ -223,7 +230,7 @@ struct BookcasePullout: View {
         HStack(spacing: 14) {
             Button(action: info) {
                 HStack(spacing: 12) {
-                    BookCoverView(book: book, cover: cover)
+                    BookCoverView(book: book, cover: cover, hasAudioVersion: hasAudioVersion)
                         .frame(width: 58)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(book.title)

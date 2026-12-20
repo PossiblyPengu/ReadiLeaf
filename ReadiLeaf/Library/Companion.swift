@@ -42,6 +42,34 @@ enum Companion {
         }
     }
 
+    /// Whether `book` is the entry the library shows for it and its other edition: the two live under one entry.
+    /// `audioOnly`: the shelf's own kind when it is one kind alone (true for Audiobooks, false for Books), so that
+    /// shelf shows its own edition; otherwise the edition on the phone (`away`: no file on it) stands, and with both
+    /// or neither on the phone the one opened last — the ebook on a tie.
+    static func stands(_ book: Book, in books: [Book], away: Set<UUID> = [], audioOnly: Bool? = nil) -> Bool {
+        guard let other = match(for: book, in: books) else { return true }
+        return preferred(book, other, away: away, audioOnly: audioOnly).id == book.id
+    }
+
+    /// The books that stand on the library's shelf for `books`: one entry for an ebook and its audiobook
+    /// (`stands`). The order is kept.
+    static func onShelf(_ books: [Book], away: Set<UUID> = [], audioOnly: Bool? = nil) -> [Book] {
+        books.filter { stands($0, in: books, away: away, audioOnly: audioOnly) }
+    }
+
+    /// Which of two editions of one book stands for both (`stands`).
+    private static func preferred(_ a: Book, _ b: Book, away: Set<UUID>, audioOnly: Bool?) -> Book {
+        if let audioOnly {
+            let wanted = audioOnly ? b.isAudio : !b.isAudio
+            return wanted ? b : a
+        }
+        let hereA = !away.contains(a.id), hereB = !away.contains(b.id)
+        if hereA != hereB { return hereA ? a : b }
+        let openedA = a.lastOpenedAt ?? .distantPast, openedB = b.lastOpenedAt ?? .distantPast
+        if openedA != openedB { return openedA > openedB ? a : b }
+        return a.isAudio ? b : a
+    }
+
     /// The place at `position` among `marks` (in order) of an edition that runs to `end`.
     static func place(at position: Double, in marks: [Mark], end: Double) -> Place {
         guard end > 0, position.isFinite else { return Place(chapter: nil, fraction: 0, overall: 0) }

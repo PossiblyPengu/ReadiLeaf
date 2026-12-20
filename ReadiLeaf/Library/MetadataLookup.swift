@@ -32,12 +32,14 @@ struct MetadataCandidate: Identifiable, Hashable, Codable {
     /// A print page count, when the source has one — a median (Open Library)
     /// or the listed edition's (Google Books).
     var pages: Int?
+    /// The source's genres, when it names any — kept with the blurb and sent on to BookMaster's catalogue.
+    var genres: [String] = []
 
     /// `id` is only for the list on screen; what is kept on disk is the rest.
     /// `coverURL` is read for lists cached by older builds, which kept one.
     enum CodingKeys: String, CodingKey {
         case title, authors, year, summary, isbn, openLibraryId, coverURL, coverURLs, source, contributors, bookmasterId,
-             series, seriesIndex, pages
+             series, seriesIndex, pages, genres
     }
 }
 
@@ -61,6 +63,7 @@ extension MetadataCandidate {
         series = try c.decodeIfPresent(String.self, forKey: .series)
         seriesIndex = try c.decodeIfPresent(Double.self, forKey: .seriesIndex)
         pages = try c.decodeIfPresent(Int.self, forKey: .pages)
+        genres = try c.decodeIfPresent([String].self, forKey: .genres) ?? []
     }
 
     func encode(to encoder: Encoder) throws {
@@ -78,6 +81,7 @@ extension MetadataCandidate {
         try c.encodeIfPresent(series, forKey: .series)
         try c.encodeIfPresent(seriesIndex, forKey: .seriesIndex)
         try c.encodeIfPresent(pages, forKey: .pages)
+        try c.encodeIfPresent(genres.isEmpty ? nil : genres, forKey: .genres)
     }
 }
 
@@ -103,6 +107,7 @@ extension MetadataLookup {
                 if out[i].year.isEmpty { out[i].year = c.year }
                 if out[i].series == nil { out[i].series = c.series; out[i].seriesIndex = c.seriesIndex }
                 if out[i].pages == nil { out[i].pages = c.pages }
+                if out[i].genres.isEmpty { out[i].genres = c.genres }
                 // the folded-in match's shelf pin is a fact, not a guess — keep it
                 if out[i].bookmasterId == nil { out[i].bookmasterId = c.bookmasterId }
                 // the folded-in match keeps a name in the sources line
@@ -390,7 +395,8 @@ enum MetadataLookup {
                 openLibraryId: hit.openLibraryId.isEmpty ? nil : hit.openLibraryId,
                 coverURLs: hit.coverURLs,
                 source: hit.source,
-                pages: hit.totalPages)
+                pages: hit.totalPages,
+                genres: hit.genres)
         }
         return (list, reply.partial)
     }
@@ -494,7 +500,8 @@ enum MetadataLookup {
                 source: "Hardcover",
                 series: hit.series.isEmpty ? nil : hit.series,
                 seriesIndex: hit.seriesIndex,
-                pages: hit.pages)
+                pages: hit.pages,
+                genres: hit.genres)
         }, failed)
     }
 
@@ -611,6 +618,7 @@ enum MetadataLookup {
         if book.openLibraryId == nil { book.openLibraryId = match.openLibraryId }
         if book.series == nil { book.series = match.series; book.seriesIndex = match.seriesIndex }
         if book.pages == nil { book.pages = match.pages }
+        if book.genres.isEmpty, !match.genres.isEmpty { book.genres = BMCatalogueEdit.cleaned(match.genres) }
     }
 
     /// The first online match that really is this book — what is applied without being looked at (`autoApply`, and
@@ -657,9 +665,11 @@ enum MetadataLookup {
         // the search took a while: change only these fields on the book as it is
         // now, so a position saved meanwhile is not rolled back
         var changed = false
+        var changes: [String: Any] = [:]
         library.mutate(id) { current in
             let before = current
             fillMissing(&current, from: match)
+            changes = BMCatalogueEdit.changes(from: before, to: current)
             changed = current != before
         }
         // read the pin as it is now, not as it was when the lookup started: a shelf pull during the search may
@@ -668,6 +678,10 @@ enum MetadataLookup {
         if let pin = match.bookmasterId, pinned == nil {
             library.updateBookMaster(id) { $0.bookmasterId = pin }
             changed = true
+        }
+        // what the lookup filled — its blurb and genres too — goes on to BookMaster's catalogue row for the book
+        if let pin = library.books.first(where: { $0.id == id })?.bookmasterId, !changes.isEmpty {
+            await BookMaster.shared.pushCatalogueEdit(pin: pin, changes: changes)
         }
         if !FileManager.default.fileExists(atPath: library.coverURL(for: book).path), !match.coverURLs.isEmpty,
            await applyCover(from: match.coverURLs, to: book, library: library, source: .found, onlyIfMissing: true,
