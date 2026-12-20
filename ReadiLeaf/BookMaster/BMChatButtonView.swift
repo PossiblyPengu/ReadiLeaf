@@ -8,7 +8,7 @@ struct BMChatButtonLayer: View {
     @AppStorage("bm-chat-button") private var enabled = true
     @AppStorage("bm-chat-spot") private var storedSpot = ""
     @State private var drag: CGSize = .zero
-    /// Room kept clear below: the tab bar, and the mini player above it when one is up.
+    /// Room kept clear below: the dock — the tab bar, and the mini player above it when one is up.
     let bottomReserve: CGFloat
 
     private let bookMaster = BookMaster.shared
@@ -78,7 +78,7 @@ struct BMChatButtonLayer: View {
             .contentShape(Circle())
     }
 
-    /// The free height: below the title row and above the tab bar.
+    /// The free height: below the title row and above the dock.
     private func band(_ geo: GeometryProxy) -> (top: Double, bottom: Double) {
         (
             Double(geo.safeAreaInsets.top + topReserve),

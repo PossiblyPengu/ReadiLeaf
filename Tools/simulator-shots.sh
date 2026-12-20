@@ -278,6 +278,13 @@ fi
 if [[ $SET != screens ]]; then
 # the voices half starts from a seeded library of its own
 [[ $SET == voices ]] && shot 54-seed 26 -PTDebugSeed 1 -PTDebugScreen library
+# the standing book and the dock, on every push (the screens half that holds them only runs by hand): the Reading tab's
+# hero, a book's page, and the player with its book facing you
+if [[ $SET == voices ]]; then
+shot 54a-reading 8 -PTDebugScreen reading
+shot 54b-detail 6 -PTDebugScreen detail
+shot 54c-player 8 -PTDebugScreen player
+fi
 # neural voices: download one inside the simulator, make a sentence with it on sherpa-onnx (Piper on
 # ONNX Runtime) and check there was speech — then the Neural tab, with that voice saved
 UNTIL="PTNeuralProbe (ok|failed)" shot 55-neural-probe 120 -PTDebugNeuralProbe en_US-lessac-low

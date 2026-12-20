@@ -6,7 +6,7 @@ import UIKit
 ///
 /// Read-aloud is the reader's: the voice follows the navigator that holds the book. Leaving the reader for another
 /// tab or the library used to stop it; now the reader (`ReaderModel`, with the book open in it) is handed here
-/// while narration is under way, and the now-playing strip above the tab bar controls it from there. Tapping the
+/// while narration is under way, and the now-playing strip in the dock controls it from there. Tapping the
 /// strip opens the book again, taking the same reader back (`take`) — the page catches up to where the voice is.
 ///
 /// One book at a time. Only a reader that is *not* on screen is held: while it is up, its own controls are the

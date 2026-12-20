@@ -73,7 +73,7 @@ struct NowPlayingView: View {
     /// The pour's colours, for the few things drawn in them (the play button's symbol, the bar's chosen span).
     private var deep: Color { Color(rgb: pourBottom) }
 
-    /// On the Read tab the player is the room, poured dark: the status bar, the tab bar and the sheets over it take the
+    /// On the Read tab the player is the room, poured dark: the status bar, the dock and the sheets over it take the
     /// dark room's light ink. On another tab (the view is kept while the book plays) it asks for what the app asks for.
     private var scheme: ColorScheme? {
         if router.tab == .reading { return .dark }

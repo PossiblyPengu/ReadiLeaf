@@ -1,6 +1,6 @@
 import Foundation
 
-/// Which strip is docked above the tab bar. There is one slot and two things that can fill it: the audiobook
+/// Which strip is docked in the dock, above the tabs. There is one slot and two things that can fill it: the audiobook
 /// in the player, and a book being read aloud — held after its reader was left, or read aloud in the reader on
 /// screen. Starting either pauses the other (`AudioFocus`), so when both are loaded the strip follows whichever last
 /// took the stage — the one that holds the lock-screen buttons — rather than the one that happens to be playing this

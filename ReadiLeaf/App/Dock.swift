@@ -28,13 +28,16 @@ final class DockState {
     var minimised = false
     /// How tall the dock stands (what the tabs leave room for), as it was last drawn.
     var height: CGFloat = 0
+    /// The keyboard is up: it covers the dock, and a tab's content gives it the room, not the dock's.
+    var keyboardUp = false
     /// Screens that have asked for the dock to step aside, by who asked.
     private var hiders: [UUID: Bool] = [:]
     @ObservationIgnored private var scroll = DockScroll.State()
 
     var hidden: Bool { hiders.values.contains(true) }
-    /// The room the content of a tab leaves at its bottom: the dock, while it is there.
-    var reserved: CGFloat { hidden ? 0 : height }
+    /// The room the content of a tab leaves at its bottom: the dock, while it is there — and not while the keyboard is
+    /// over it, when the room would be a blank band between the content and the keys.
+    var reserved: CGFloat { hidden || keyboardUp ? 0 : height }
 
     func hide(_ asker: UUID, _ hidden: Bool) {
         if hiders[asker] != hidden { hiders[asker] = hidden }
@@ -221,6 +224,13 @@ struct DockView<Mini: View>: View {
         .allowsHitTesting(!dock.hidden)
         .accessibilityHidden(dock.hidden)
         .ptAnimation(.smooth(duration: 0.32), value: dock.hidden)
+        // the keyboard covers it, as it covers the system's bar: the room it held goes while the keys are up
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            if !dock.keyboardUp { dock.keyboardUp = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            if dock.keyboardUp { dock.keyboardUp = false }
+        }
         // a tab chosen is felt; and a tab reached any way (a book opened, the player) starts with the dock open
         .sensoryFeedback(.selection, trigger: router.tab)
         .onChange(of: router.tab) { dock.open() }

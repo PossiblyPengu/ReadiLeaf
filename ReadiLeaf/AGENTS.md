@@ -122,7 +122,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   removed at launch). A version that ends in its build number is shown once ("2.20.495"); an older build's says its
   build beside it ("2.20.0 (490)"). A build the reader skipped (`updater-skip-build`, one number, not a
   watermark) is not offered again; the ones after it are. Screens are pinned from a simulator run (`screens-baseline/README.md`).
-- `.github/workflows/ios-sim.yml` (two halves, `screens` and `voices`, artifacts `simulator-screens-<half>`; a push photographs the voices alone, the screens by hand) is the nearest thing to looking at the app: a **Debug** build in the
+- `.github/workflows/ios-sim.yml` (two halves, `screens` and `voices`, artifacts `simulator-screens-<half>`; a push photographs the voices alone — plus the Reading tab, a book's page and the player, so the standing book and the dock are seen on every push — the screens by hand) is the nearest thing to looking at the app: a **Debug** build in the
   iOS Simulator, launched once per screen (`Tools/simulator-shots.sh`) and photographed; the
   `simulator-screens` artifact holds PNGs, the app's log and any crash report. The launch arguments
   (`-PTDebugScreen`, `-PTDebugSeed`, `-PTDebugReaderSheet` (incl. `readaloud` with `-PTDebugHighlights sentence,line,word` and `-PTDebugVoice neural`), `-PTDebugReaderScroll` (scroll-mode layout for `reader`), `-PTDebugSettingsPush`, `-PTDebugVoiceSource`,
@@ -153,7 +153,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   models, the `Book` model, text→EPUB converter, chapters, audiobook grouping, resume offer, notification plan, jump
   history, highlight export, reading stats, voice lists, neural voice conversion, word timings, the playhead clock, the page-curl geometry, the standing book's, the chapter cache's stamp and the update rule's) on Linux or macOS with a Swift 6 toolchain and runs them: against a
   live local BookMaster (`run.sh`, needs a BookMaster checkout, `wrangler`, `python3`) or alone
-  (`run.sh data`, ~2,200 checks, no servers). Anything that can be written without UIKit/Readium should
+  (`run.sh data`, ~2,500 checks, no servers). Anything that can be written without UIKit/Readium should
   be, so it can be checked there; `assemble.sh` lists the files it copies. `run.sh` stops if the target fails to
   build (it used to run the previous binary and report green).
   The live run (`BOOKMASTER_REPO=<checkout> run.sh`) starts two wrangler servers and can take minutes before the first check: run it in
