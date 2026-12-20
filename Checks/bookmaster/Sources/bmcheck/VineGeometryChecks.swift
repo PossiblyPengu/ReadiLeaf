@@ -111,8 +111,8 @@ func runVineGeometryChecks() {
           && abs(blocks[2].depth.y / 112 - blocks[3].depth.y / 140) < 1e-9)
     check("its faces meet the board along its trailing and bottom edges, and each other at the back corner",
           blocks.allSatisfy { b in
-              b.foreEdge[0] == P(b.width, 0) && b.foreEdge[3] == P(b.width, b.height) && b.foot[0] == P(0, b.height)
-                  && b.foot[1] == P(b.width, b.height) && b.foreEdge[2] == b.foot[2]
+              b.foreEdge[0] == P(b.width, 0) && b.foreEdge[3] == P(b.width, b.height)
+                  && b.foot[0] == P(0, b.height) && b.foot[1] == P(b.width, b.height) && b.foreEdge[2] == b.foot[2]
           })
     check("its outline holds the board and both faces, and nothing past them",
           blocks.allSatisfy { b in
@@ -131,6 +131,34 @@ func runVineGeometryChecks() {
           })
     check("its boards show as edges at any size, never the whole of its thickness",
           blocks.allSatisfy { $0.boardShare * $0.depth.length >= 0.55 - 1e-9 && $0.boardShare <= 0.3 })
+    check("at the spine's foot the case turns round the end of the pages: the spine's roll on the front runs straight on down into it, and it turns along the foot's back edge to where the back board's edge begins",
+          blocks.allSatisfy { b in
+              let outside = b.spineFoot(.outside), inside = b.spineFoot(.inside), pages = b.spineFoot(.pages)
+              let first = outside[1] - outside[0], last = outside[outside.count - 1] - outside[outside.count - 2]
+              let ends = outside.first!.distance(to: P(0, b.height)) < 1e-9
+                  && outside.last!.distance(to: b.onFoot(along: b.spineRoll, back: 1)) < 1e-9
+                  && abs(first.x) < first.y * 0.2 && abs(last.y) < last.x * 0.2
+              // layer within layer: at every turn the case's outside, its inside, then the pages, toward the fore-edge,
+              // along the foot (a point's place on the foot, not where it lands on the screen)
+              func along(_ p: P) -> Double { p.x - (p.y - b.height) / b.depth.y * b.depth.x }
+              let nested = zip(zip(outside, inside), pages).dropFirst().dropLast().allSatisfy { pair, page in
+                  along(pair.0) < along(pair.1) && along(pair.1) < along(page)
+              }
+              return ends && nested && b.caseThickness >= 0.6 && b.hollow >= 0.35
+          })
+    check("and the page block's end is rounded within it: from near the spine at the front board round to the back board",
+          blocks.allSatisfy { b in
+              let bs = b.boardShare, ends = [bs, 0.3, 0.5, 0.7, 1 - bs].map(b.pagesEnd(back:))
+              let pages = b.spineFoot(.pages), mid = pages[pages.count / 2]
+              let chord = pages.last! - pages.first!, toMid = mid - pages.first!
+              return ends[0] < ends[4] && ends[0] < b.spineRoll * 0.6
+                  && abs(ends[4] - (b.spineRoll + bs * b.depth.x)) < 1e-9
+                  // bulging toward the spine's corner, not cut straight across
+                  && chord.x * toMid.y - chord.y * toMid.x > 0
+                  && abs(b.onFoot(along: b.pagesEnd(back: 0.5), back: 0.5).y - (b.height + b.depth.y * 0.5)) < 1e-9
+          })
+    check("the foot, rounded at the spine, is all on the book and the book's outline still holds it",
+          blocks.allSatisfy { b in b.foot.allSatisfy(b.covers) && b.outline.first! == P(0, 0) })
     check("a point on a face is where it says",
           blocks[2].onFoot(along: 0, back: 1) == P(blocks[2].depth.x, 168 + blocks[2].depth.y)
           && blocks[2].onForeEdge(down: 0, back: 1) == blocks[2].foreEdge[1])

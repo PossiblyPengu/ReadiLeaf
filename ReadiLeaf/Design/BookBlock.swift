@@ -35,6 +35,9 @@ struct BookBlock: Equatable {
     /// at the head, the foot and the fore-edge — shares of the width, as the standing book's (`BookSolid.square`).
     static let board = 0.1
     static let square = 0.01
+    /// How much of the book's width the spine's roll takes on the front (`SpineEdge.fraction`): as far along the foot
+    /// as the case turns round the spine.
+    static let spine = 0.06
 
     init(width: Double, height: Double) {
         self.width = width
@@ -56,17 +59,92 @@ struct BookBlock: Equatable {
          onForeEdge(down: height, back: 0)]
     }
 
-    /// The foot's corners: the front board's bottom-leading corner, its bottom-trailing, the back's, the back's leading.
+    /// The foot, as it shows: along the front board's edge from the spine's foot to the fore-edge, back to the back
+    /// board's, and round the spine's foot to the front again (`spineFoot(.outside)`), so the spine's roll on the front
+    /// runs on down into it.
     var foot: [Point] {
-        [onFoot(along: 0, back: 0), onFoot(along: width, back: 0), onFoot(along: width, back: 1),
-         onFoot(along: 0, back: 1)]
+        let round = Array(spineFoot(.outside).reversed().dropLast())
+        return [onFoot(along: 0, back: 0), onFoot(along: width, back: 0), onFoot(along: width, back: 1)] + round
     }
 
-    /// The whole book's outline, clockwise from the front board's top-leading corner: all that it hides of what is
-    /// behind it.
+    /// The layers at the spine's foot, from the outside in.
+    enum SpineLayer {
+        /// The case: the boards' edges and, between them, the spine turned round the end of the pages.
+        case outside
+        /// The case's inside, round the hollow behind the spine.
+        case inside
+        /// The page block's end, rounded where it is sewn into the spine.
+        case pages
+    }
+
+    /// How far the spine's roll reaches along the front (the band `SpineEdge` draws); how thick the case is round the
+    /// spine's foot; and the hollow between it and the pages.
+    var spineRoll: Double { width * Self.spine }
+    var caseThickness: Double { max(0.6, spineRoll * 0.17) }
+    var hollow: Double { max(0.35, spineRoll * 0.07) }
+
+    /// One of the curves at the spine's foot (`SpineLayer`), from the front round to the back, as drawn. The outside
+    /// leaves the front board's bottom-leading corner straight down — the spine's roll on the front, run on — and
+    /// turns along the foot's back edge where the back board's edge begins; the case's inside and the pages' end turn
+    /// the same way within it, a case's thickness and the hollow further in, between the boards' insides.
+    func spineFoot(_ layer: SpineLayer, samples: Int = 14) -> [Point] {
+        let (centre, along, down) = spineCurve(layer)
+        return (0 ... samples).map { i in
+            let phi = Double.pi / 2 * Double(i) / Double(samples)
+            return Point(centre.x - along * cos(phi), centre.y + down * sin(phi))
+        }
+    }
+
+    /// Where along the foot the page block ends, `back` of the way from the front board to the back: on its rounded end.
+    func pagesEnd(back: Double) -> Double {
+        let (centre, along, _) = spineCurve(.pages)
+        let rise = min(max((back - boardShare) / (1 - 2 * boardShare), 0), 1)
+        let x = centre.x - along * (1 - rise * rise).squareRoot()
+        return x - depth.x * back
+    }
+
+    /// A curve at the spine's foot: the corner it turns about (where the back board's edge begins, at the depth of the
+    /// layer's own start) and how far it reaches along the front and down toward the back.
+    private func spineCurve(_ layer: SpineLayer) -> (centre: Point, along: Double, down: Double) {
+        let corner = spineRoll + depth.x, bs = boardShare
+        switch layer {
+        case .outside: return (Point(corner, height), corner, depth.y)
+        case .inside: return (Point(corner, height + depth.y * bs), corner - caseThickness, depth.y * (1 - 2 * bs))
+        case .pages:
+            return (Point(corner, height + depth.y * bs), corner - caseThickness - hollow, depth.y * (1 - 2 * bs))
+        }
+    }
+
+    /// The whole book's outline, clockwise on the screen from its top-leading corner: all that it hides of what is
+    /// behind it (the hull of the board, the fore-edge and the foot, its spine's foot rounded).
     var outline: [Point] {
-        [Point(0, 0), Point(width, 0), onForeEdge(down: 0, back: 1), onFoot(along: width, back: 1),
-         onFoot(along: 0, back: 1), Point(0, height)]
+        Self.hull([Point(0, 0), Point(width, 0), onForeEdge(down: 0, back: 1), Point(0, height)] + foot)
+    }
+
+    /// The convex hull of `points`, clockwise on the screen (y down), from its top-leading point.
+    private static func hull(_ points: [Point]) -> [Point] {
+        let sorted = points.sorted { $0.x != $1.x ? $0.x < $1.x : $0.y < $1.y }
+        guard sorted.count > 2 else { return sorted }
+        func turn(_ o: Point, _ a: Point, _ b: Point) -> Double { (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x) }
+        var lower: [Point] = [], upper: [Point] = []
+        for p in sorted {
+            while lower.count >= 2, turn(lower[lower.count - 2], lower[lower.count - 1], p) <= 1e-12 { lower.removeLast() }
+            lower.append(p)
+        }
+        for p in sorted.reversed() {
+            while upper.count >= 2, turn(upper[upper.count - 2], upper[upper.count - 1], p) <= 1e-12 { upper.removeLast() }
+            upper.append(p)
+        }
+        var ring = Array(lower.dropLast() + upper.dropLast())
+        // clockwise on a y-down screen is a positive signed area there
+        var area = 0.0
+        for i in ring.indices {
+            let a = ring[i], b = ring[(i + 1) % ring.count]
+            area += a.x * b.y - b.x * a.y
+        }
+        if area < 0 { ring.reverse() }
+        let start = ring.indices.min { (ring[$0].y, ring[$0].x) < (ring[$1].y, ring[$1].x) } ?? 0
+        return Array(ring[start...] + ring[..<start])
     }
 
     /// Whether `p` is on the book — inside its outline, which is convex.

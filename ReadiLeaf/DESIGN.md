@@ -106,8 +106,11 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
 - **A library book is a solid, and throws a shadow.** `BookBlock` (`Design/BookBlock.swift`, Linux-checked) is a
   book on a ledge, leant back a little and turned a little: the front board square to the eye — the art is never
   bent — and behind it the fore-edge to the right and the foot below, the two boards' edges in the spine's colour and
-  the page block between them, its leaves running along each face, and the spine's foot at the foot's leading end,
-  in the book's own proportions (its thickness the standing book's), so a thumbnail is the same book as a tile. The
+  the page block between them, its leaves running along each face, in the book's own proportions (its thickness the
+  standing book's), so a thumbnail is the same book as a tile. At the spine the foot is rounded, as a bound book's is
+  (`BookBlock.spineFoot`, checked): the spine's roll on the front runs straight on down into it and turns along the
+  foot's back edge, and within it the case turns round the end of the page block — rounded where it is sewn — with
+  the hollow behind the spine and, on a tile, a striped headband along the pages' end. Never a flat wedge of cloth. The
   faces turned from the light are in its shade (`BookBlock.light`, from the standing book's `BookSolid.lit` — warm,
   never grey or black, deepening toward the back), and the book throws its shadow down and to the right, away from the
   light, soft and no further than it is thick, and tight under its foot where it stands — in place of a flat drop

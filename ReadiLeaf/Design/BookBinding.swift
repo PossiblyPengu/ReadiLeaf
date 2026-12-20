@@ -148,7 +148,7 @@ struct SpineBand: View {
 /// The spine of a flat cover, beside the front board and never over it: a band (`SpineBand`) of the book's width.
 struct SpineEdge: View {
     /// How much of the book's width the spine takes; the board is narrowed by the same, never cropped.
-    nonisolated static let fraction: CGFloat = 0.06
+    nonisolated static let fraction = CGFloat(BookBlock.spine)
 
     /// The spine's colour (0xRRGGBB).
     let tone: Int
@@ -279,19 +279,26 @@ struct BlockFaces: View {
         c.fill(fore, with: .linearGradient(
             Gradient(colors: [shade.opacity(foreShade * 0.7), shade.opacity(foreShade * 0.95)]),
             startPoint: .zero, endPoint: CGPoint(x: 0, y: h + d.y)))
-        // the foot — reaching up under the board's corners — the spine's foot, the boards' edges and the pages
-        let foot = shape([Point(0, h - 1.5), Point(w, h - 1.5), b.foot[2], b.foot[3]])
+        // the foot — reaching up under the board's edge — the case (the boards' edges, and the spine turned round the end
+        // of the pages), the hollow behind the spine, and the page block, its end rounded and a headband along it
+        let foot = shape([Point(0, h - 1.5), Point(w, h - 1.5)] + Array(b.foot.dropFirst(2)))
         c.fill(foot, with: .color(edge))
-        let spine = w * Double(SpineEdge.fraction)
-        c.fill(shape([b.onFoot(along: 0, back: 0), b.onFoot(along: spine, back: 0), b.onFoot(along: spine, back: 1),
-                      b.onFoot(along: 0, back: 1)]), with: .color(Color(rgb: tone)))
-        let first = spine + sq * 0.6, last = w - sq
-        c.fill(shape([b.onFoot(along: first, back: bs), b.onFoot(along: last, back: bs),
-                      b.onFoot(along: last, back: 1 - bs), b.onFoot(along: first, back: 1 - bs)]),
+        let last = w - sq
+        let tail = [b.onFoot(along: last, back: 1 - bs), b.onFoot(along: last, back: bs)]
+        c.fill(shape(b.spineFoot(.inside) + tail), with: .color(shade.opacity(0.8)))
+        let pagesEnd = b.spineFoot(.pages)
+        c.fill(shape(pagesEnd + tail),
                with: .linearGradient(Gradient(colors: [paper, paperBack]), startPoint: CGPoint(x: 0, y: h),
                                      endPoint: CGPoint(x: 0, y: h + d.y)))
         for back in stride(from: bs + 0.16, to: 1 - bs - 0.04, by: 0.24) {
-            stroke(b.onFoot(along: first, back: back), b.onFoot(along: last, back: back), opacity: 0.2)
+            stroke(b.onFoot(along: b.pagesEnd(back: back), back: back), b.onFoot(along: last, back: back), opacity: 0.2)
+        }
+        if w >= 80 {
+            // the headband: a striped bead along the end of the pages, in the hollow, where there is room to see it
+            var band = Path()
+            band.addLines(pagesEnd.dropFirst(2).dropLast(2).map { CGPoint(x: $0.x, y: $0.y) })
+            c.stroke(band, with: .color(Color(rgb: 0x7A2A2A)), style: StrokeStyle(lineWidth: b.hollow * 1.3, lineCap: .round))
+            c.stroke(band, with: .color(Color(rgb: 0xE8D9B5)), style: StrokeStyle(lineWidth: b.hollow * 1.3, dash: [0.45, 0.45]))
         }
         let footShade = 1 - BookBlock.light(.foot)
         c.fill(foot, with: .linearGradient(
