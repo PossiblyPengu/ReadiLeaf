@@ -1128,7 +1128,7 @@ day early in the US), and the update feeds are read too, so a build the source m
 - Every bookmark in the library (`Library/BookmarksView.swift`): the bookmarks each book already keeps, newest first,
   each with its book, chapter (`Bookmark.title`), a line from the locator's own text and the date it was made. A row opens
   the book there through `OpenAt` — the library's sheet or Settings is put away first — and a swipe removes it with
-  `library.mutate`. Reached from the library's ⋯ menu (`BookmarksSheet`) and Settings → Bookmarks.
+  `library.mutate`. Reached from the library's bookmark button (`BookmarksSheet`; the button is there once any book has a bookmark) and Settings → Bookmarks.
 - Scheduled backup (`Library/AutoBackup.swift`, planning in `AutoBackupPlan.swift`, Linux-checked): the same zip as the manual
   export, named by day into a Files folder kept as a bookmark, oldest copies pruned. Made on opening the app when due, and by a
   `BGProcessingTask` (needs `processing` + the identifier in Info.plist; handler registered in `ReadiLeafApp.init`) — iOS picks

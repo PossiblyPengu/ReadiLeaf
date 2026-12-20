@@ -56,7 +56,7 @@ struct LibraryView: View {
     @State private var showLink = false
     /// The books coming down from Google Drive, each one's progress and the way to stop it.
     @State private var showDownloads = false
-    /// Every bookmark in every book, from the toolbar's ⋯ menu.
+    /// Every bookmark in every book, from the toolbar's bookmark button.
     @State private var showBookmarks = false
     /// The shelf being put in the reader's own order (`ShelfArrangeView`).
     @State private var arranging: ShelfArrangeTarget?
@@ -1178,16 +1178,14 @@ struct LibraryView: View {
                 }
                 .accessibilityLabel("Add books")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                // what the shelf itself holds, apart from the books on it
-                Menu {
+            // every bookmark in every book, when there is one to list: a button of its own, not the one entry of a menu
+            if library.books.contains(where: { !$0.bookmarks.isEmpty }) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { showBookmarks = true } label: {
-                        Label("Bookmarks", systemImage: "bookmark")
+                        Image(systemName: "bookmark")
                     }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
+                    .accessibilityLabel("Bookmarks")
                 }
-                .accessibilityLabel("More")
             }
             SettingsToolbarItem(router: router)
         }
