@@ -9,6 +9,8 @@ struct RootView: View {
     @AppStorage("app-appearance") private var appAppearance = "system"
     @AppStorage("bm-badge") private var bmBadge = true
     @State private var router = AppRouter()
+    /// The book whose finished prompt was last put up — kept past its closing, for the queue's hand-off on dismissal.
+    @State private var finishedID: UUID?
     /// The dock's own state: folded or open, who has asked it to step aside, how tall it stands.
     @State private var dock = DockState()
     /// A cover and the book's page opened from it are matched in this, so the page grows out of the cover (iOS 18).
@@ -33,8 +35,8 @@ struct RootView: View {
 
     var body: some View {
         // grouped, so no one expression is a long chain the compiler has to solve at once
-        // a book opening from its cover goes over the chat button and the dock too
-        routing(alerts(bookSheets(shell.overlay { chatButton }.overlay { BookOpeningLayer() }.overlay(alignment: .top) {
+        // a book opening from its page has a window of its own over everything (`BookOpeningHost`), the page included
+        routing(alerts(bookSheets(shell.overlay { chatButton }.overlay(alignment: .top) {
             VStack(spacing: 8) {
                 BMBannerHost()
                 RemovalUndoHost()
@@ -85,12 +87,35 @@ struct RootView: View {
             .onAppear { BMWebPages.shared.onLeaveTab = { [router = self.router] app, url in router.browser = BMWebLaunch(app: app, url: url) } }
             .onChange(of: router.tab, initial: true) { _, _ in sayWhere() }
             .onChange(of: router.bmPage) { _, _ in sayWhere() }
+            // a book opening from its page: its window goes up over everything, and goes once it is over
+            .onChange(of: router.opening?.id, initial: true) { _, _ in
+                BookOpeningHost.sync(router: router, library: library)
+            }
+            // a book gone from the library (removed elsewhere) has nothing left in the queue line
+            .onChange(of: library.books.map(\.id), initial: true) { _, ids in
+                AudioQueue.shared.prune(available: Set(ids))
+            }
             // a reminder or a plan never comes over a book that is open: the reader, or the audiobook's player
             .onChange(of: bookInFront, initial: true) { _, open in Reminders.shared.noteBookOpen(open) }
             #if DEBUG
             // CI simulator run: launch arguments choose a screen (Debug/DebugScenario.swift)
             .task { await DebugScenario.run(library: library, router: router) { router.tab = $0 } }
             #endif
+    }
+
+    /// A book has just been finished and its prompt answered: start the next queued audiobook, if there is one, from the
+    /// beginning. Only when the finished book is still the one on stage — a "next in series" card has already opened
+    /// another.
+    private func startQueuedNext(after finished: UUID?) {
+        guard router.reading == nil, playback.playing == finished else { return }
+        guard let queued = AudioQueue.shared.nextBook(in: library.books, playing: playback.playing) else { return }
+        AudioQueue.shared.drop(queued.id)
+        library.restart(queued.id)
+        // the record as it stands now: started over, so the new player opens at the beginning
+        guard let book = library.books.first(where: { $0.id == queued.id }) else { return }
+        router.tab = .reading
+        router.dismissPresentations()
+        playback.start(book, library: library, playing: true)
     }
 
     /// Where presence says the reader is: the tab, and on BookMaster's which page.
@@ -202,7 +227,11 @@ struct RootView: View {
             .fullScreenCover(item: $r.browser) { BMWebBrowserScreen(launch: $0) }
             .sheet(isPresented: $r.showLink) { linkSheet }
             .sheet(isPresented: $r.showDrive) { DriveBrowserView(purpose: .importBooks) }
-            .sheet(item: $r.finished) { FinishedBookSheet(book: $0) }
+            // answered, the finished prompt hands the stage to the next queued audiobook, which starts from the beginning
+            .sheet(item: $r.finished, onDismiss: { startQueuedNext(after: finishedID) }) { FinishedBookSheet(book: $0) }
+            .onChange(of: r.finished?.id) { _, id in
+                if let id { finishedID = id }
+            }
     }
 
     /// BookMaster's sign-in; the code it ends with is spent here and the shelf pulled.
@@ -233,12 +262,19 @@ struct RootView: View {
             // the cached image, not a fresh decode of the full-size file on every library change and download tick —
             // each a new image, which re-ran the page's colour sampling and cover animation
             book: book, cover: library.coverThumbnail(for: book, maxPixels: 1200),
-            onOpen: {
-                router.detail = nil
+            onOpen: { frame in
                 // "Read again" starts from the beginning, not the last page
                 if (book.progression ?? 0) >= 0.995 { library.restart(book.id) }
-                // the page is going away: the "continue from BookMaster?" question waits for it (`openAfterDismissing`)
-                router.openAfterDismissing(library.books.first { $0.id == book.id } ?? book, library: library)
+                let latest = library.books.first { $0.id == book.id } ?? book
+                if let frame {
+                    // the actual 3D book standing on this page opens, the page staying up under it until it has
+                    // grown to fill the screen (`BookOpeningHost`, open in a window over everything)
+                    router.open(latest, library: library, cover: frame)
+                } else {
+                    // no standing book to open from (not laid out yet): the reader comes up as it always has
+                    router.detail = nil
+                    router.openAfterDismissing(latest, library: library)
+                }
             },
             onFinish: {
                 router.markFinished(book, library: library)

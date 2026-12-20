@@ -19,12 +19,33 @@ struct ReadingSession: Codable, Identifiable, Hashable {
     var voiceMinutesAt1x: Double? = nil
     var voiceSpan: Double? = nil
 
+    /// The id of this sitting on BookMaster (`reading_sessions.id`), so a sitting pushed from here can be removed
+    /// there, and a pull can deduplicate by id instead of counting the same sitting twice.
+    var remoteId: String? = nil
+    /// Pages read in this sitting — BookMaster's count, so a shared pages goal counts the same pages here; nil when
+    /// it is not known (a sitting from before this field, or a book with no page count).
+    var pages: Int? = nil
+
     /// Read aloud more than read: the voice spoke for at least half of it.
     var mostlyListened: Bool { !audio && (voiceMinutes ?? 0) * 2 >= minutes && (voiceMinutes ?? 0) > 0 }
 
     /// Whether this sitting finished its book: it began short of the end (0.995) and reached it. A sitting with a book
     /// already finished — opened again to look a passage up — is not another finish.
     var finishedBook: Bool { progressStart < 0.995 && progressEnd >= 0.995 }
+
+    /// The pages BookMaster counts for a sitting between two percents — the same rule as its `/readileaf/session`
+    /// route: pages of the book when it has a page count, otherwise the percents themselves (0–100). A sitting that
+    /// covered no ground is no pages.
+    static func pages(start: Double, end: Double, totalPages: Int?) -> Int {
+        func percent(_ p: Double) -> Double { (min(max(p, 0), 1) * 1000).rounded() / 10 }
+        func page(_ p: Double) -> Int {
+            if let totalPages, totalPages > 0 {
+                return max(0, min(totalPages, Int((p / 100 * Double(totalPages)).rounded())))
+            }
+            return max(0, min(100, Int(p.rounded())))
+        }
+        return max(0, page(percent(end)) - page(percent(start)))
+    }
 }
 
 /// Totals, streaks and a daily chart worked out from the sittings. Pure logic —
@@ -244,7 +265,7 @@ struct ReadingCalendar: Equatable {
     ) -> [Month] {
         let first = calendar.dateInterval(of: .month, for: ending)?.start ?? calendar.startOfDay(for: ending)
         var perDay: [Date: [ReadingSession]] = [:]
-        for session in sessions where session.minutes > 0 && session.minutes.isFinite {
+        for session in sessions where (session.minutes > 0 && session.minutes.isFinite) || session.finishedBook {
             perDay[calendar.startOfDay(for: session.end), default: []].append(session)
         }
 
@@ -275,10 +296,14 @@ struct ReadingCalendar: Equatable {
     }
 
     /// One day as the log holds it now: its sittings, oldest first, and the minutes they add up to — a sitting
-    /// deleted while its day is open goes from it here, and a sitting with no minutes is not reading.
+    /// deleted while its day is open goes from it here, and a sitting with no minutes is not reading (a finish
+    /// marker from BookMaster is kept, with its no minutes).
     static func day(_ date: Date, in sessions: [ReadingSession], calendar: Calendar = .current) -> Day {
         let taken = sessions
-            .filter { $0.minutes > 0 && $0.minutes.isFinite && calendar.isDate($0.end, inSameDayAs: date) }
+            .filter {
+                ((($0.minutes > 0 && $0.minutes.isFinite) || $0.finishedBook))
+                    && calendar.isDate($0.end, inSameDayAs: date)
+            }
             .sorted { $0.end < $1.end }
         return Day(date: calendar.startOfDay(for: date), minutes: taken.reduce(0) { $0 + $1.minutes }, sessions: taken)
     }
@@ -316,15 +341,20 @@ struct ReadingMonth: Equatable {
         var finished: Set<UUID> = []
         var run = 0
         for day in month.days {
-            guard let day, day.minutes.isFinite, day.minutes > 0 else {
+            guard let day else {
+                run = 0
+                continue
+            }
+            // a finish carried in from BookMaster (a finish marker, no minutes) still finished its book this month
+            for sitting in day.sessions where sitting.finishedBook { finished.insert(sitting.bookID) }
+            guard day.minutes.isFinite, day.minutes > 0 else {
                 run = 0
                 continue
             }
             report.minutes += day.minutes
             report.daysRead += 1
-            for sitting in day.sessions {
+            for sitting in day.sessions where sitting.minutes > 0 && sitting.minutes.isFinite {
                 if sitting.audio { report.listenMinutes += sitting.minutes }
-                if sitting.finishedBook { finished.insert(sitting.bookID) }
             }
             if day.minutes >= ReadingStats.streakMinutes {
                 run += 1
@@ -618,6 +648,8 @@ struct ReadingYear: Equatable {
     var daysRead = 0
     /// The books a sitting in it reached the end of.
     var booksFinished = 0
+    /// The pages its sittings read, where BookMaster's count is known.
+    var pagesRead = 0
     var longestStreak = 0
     /// The month read most, nil for a year nothing was read in.
     var bestMonth: MonthTotal?
@@ -640,30 +672,36 @@ struct ReadingYear: Equatable {
         var byAuthor: [String: Double] = [:]
         var finished: Set<UUID> = []
 
-        for session in sessions where session.minutes > 0 && session.minutes.isFinite {
+        for session in sessions where (session.minutes > 0 && session.minutes.isFinite) || session.finishedBook
+            || (session.pages ?? 0) > 0 {
+            let counted = session.minutes > 0 && session.minutes.isFinite
             let sittingYear = calendar.component(.year, from: session.end)
             if sittingYear == year - 1 {
-                report.previousMinutes += session.minutes
+                if counted { report.previousMinutes += session.minutes }
                 continue
             }
             guard sittingYear == year else { continue }
 
-            report.minutes += session.minutes
-            report.sessionCount += 1
-            if session.audio { report.listenMinutes += session.minutes }
-            perDay[calendar.startOfDay(for: session.end), default: 0] += session.minutes
-            perMonth[calendar.component(.month, from: session.end), default: 0] += session.minutes
+            if let pages = session.pages, pages > 0 { report.pagesRead += pages }
+            if counted {
+                report.minutes += session.minutes
+                report.sessionCount += 1
+                if session.audio { report.listenMinutes += session.minutes }
+                perDay[calendar.startOfDay(for: session.end), default: 0] += session.minutes
+                perMonth[calendar.component(.month, from: session.end), default: 0] += session.minutes
 
-            var total = books[session.bookID]
-                ?? ReadingStats.BookTotal(bookID: session.bookID, title: session.title, minutes: 0, audio: session.audio)
-            total.minutes += session.minutes
-            total.title = session.title   // the most recent name wins
-            books[session.bookID] = total
+                var total = books[session.bookID]
+                    ?? ReadingStats.BookTotal(bookID: session.bookID, title: session.title, minutes: 0, audio: session.audio)
+                total.minutes += session.minutes
+                total.title = session.title   // the most recent name wins
+                books[session.bookID] = total
 
-            if let author = authors[session.bookID]?.trimmingCharacters(in: .whitespacesAndNewlines), !author.isEmpty {
-                byAuthor[author, default: 0] += session.minutes
+                if let author = authors[session.bookID]?.trimmingCharacters(in: .whitespacesAndNewlines), !author.isEmpty {
+                    byAuthor[author, default: 0] += session.minutes
+                }
             }
-            // a sitting that read on to the end of the book finished it
+            // a sitting that read on to the end of the book finished it — and so does a finish marker carried in
+            // from BookMaster (no minutes, all of the book)
             if session.finishedBook { finished.insert(session.bookID) }
         }
 
@@ -693,6 +731,20 @@ struct ReadingYear: Equatable {
         return report
     }
 
+    /// The books finished in a month of `year` — one per book a sitting reached the end of there (`ReadingSession.finishedBook`),
+    /// the same count BookMaster's monthly books goal keeps.
+    static func booksFinished(
+        _ sessions: [ReadingSession], year: Int, month: Int, calendar: Calendar = .current
+    ) -> Int {
+        var finished: Set<UUID> = []
+        for session in sessions where session.finishedBook {
+            guard calendar.component(.year, from: session.end) == year,
+                  calendar.component(.month, from: session.end) == month else { continue }
+            finished.insert(session.bookID)
+        }
+        return finished.count
+    }
+
     /// The years the log reaches back through, oldest first, ending with the year `now` is in — the picker's own list.
     static func years(
         _ sessions: [ReadingSession], now: Date = Date(), calendar: Calendar = .current
@@ -705,24 +757,59 @@ struct ReadingYear: Equatable {
 
 
 extension ReadingYear {
-    /// The year's goal — a number of books finished, or of hours read and listened to. Off unless the reader sets one
-    /// (`AppPrefs.annualGoalAmount` 0), so nothing is drawn for a goal nobody asked for.
+    /// The year's goal — a number of books finished, of pages read or of hours read and listened to. Off unless the
+    /// reader sets one (`AppPrefs.annualGoalAmount` 0), so nothing is drawn for a goal nobody asked for.
     struct Goal: Equatable {
         enum Kind: String, CaseIterable, Identifiable {
-            case books, hours
+            case books, pages, hours
             var id: String { rawValue }
-            var label: String { self == .books ? "Books" : "Hours" }
-            /// What the amount is counted in — "20 books", "100h".
-            var unit: String { self == .books ? "books" : "h" }
+            var label: String {
+                switch self {
+                case .books: return "Books"
+                case .pages: return "Pages"
+                case .hours: return "Hours"
+                }
+            }
+            /// What the amount is counted in — "20 books", "10,000 pages", "100h".
+            var unit: String {
+                switch self {
+                case .books: return "books"
+                case .pages: return "pages"
+                case .hours: return "h"
+                }
+            }
             /// The amounts the picker offers; none is "off".
-            var amounts: [Int] { self == .books ? Goal.bookAmounts : Goal.hourAmounts }
+            var amounts: [Int] {
+                switch self {
+                case .books: return Goal.bookAmounts
+                case .pages: return Goal.pageAmounts
+                case .hours: return Goal.hourAmounts
+                }
+            }
+            /// What BookMaster calls this kind of yearly goal.
+            var bridgeType: String {
+                switch self {
+                case .books: return "yearly_books"
+                case .pages: return "yearly_pages"
+                case .hours: return "yearly_hours"
+                }
+            }
+            /// A choice in the picker: "20 books", "10,000 pages", "100 hours".
+            func amountLabel(_ amount: Int) -> String {
+                switch self {
+                case .books: return "\(amount) books"
+                case .pages: return "\(BMNumber.grouped(amount)) pages"
+                case .hours: return "\(amount) hours"
+                }
+            }
         }
 
         var kind: Kind
-        /// Books, or hours — never less than one, so a goal can't divide by nothing.
+        /// Books, pages or hours — never less than one, so a goal can't divide by nothing.
         var amount: Int
 
         static let bookAmounts = [5, 10, 12, 20, 24, 30, 50, 100]
+        static let pageAmounts = [1_000, 2_500, 5_000, 10_000, 20_000, 50_000]
         static let hourAmounts = [12, 24, 50, 100, 150, 200, 300, 500]
 
         /// The goal the reader set, nil while it is off.
@@ -745,7 +832,12 @@ extension ReadingYear {
         /// How much of it `report` reaches, 0…1.
         func progress(_ report: ReadingYear) -> Double {
             let aim = Double(max(amount, 1))
-            let done = kind == .books ? Double(report.booksFinished) : report.minutes / 60
+            let done: Double
+            switch kind {
+            case .books: done = Double(report.booksFinished)
+            case .pages: done = Double(report.pagesRead)
+            case .hours: done = report.minutes / 60
+            }
             let share = done / aim
             return share.isFinite ? min(max(share, 0), 1) : 0
         }
@@ -753,16 +845,26 @@ extension ReadingYear {
         /// Whether the year has reached it.
         func done(_ report: ReadingYear) -> Bool { progress(report) >= 1 }
 
-        /// "12 of 20 books", or "8h 30m of 100h".
+        /// "12 of 20 books", "4,210 of 10,000 pages", or "8h 30m of 100h".
         func label(_ report: ReadingYear) -> String {
-            let aim = "\(max(amount, 1))\(kind == .books ? " books" : "h")"
-            return kind == .books
-                ? "\(report.booksFinished) of \(aim)"
-                : "\(ReadingStats.duration(minutes: report.minutes)) of \(aim)"
+            switch kind {
+            case .books:
+                return "\(report.booksFinished) of \(max(amount, 1)) books"
+            case .pages:
+                return "\(BMNumber.grouped(report.pagesRead)) of \(BMNumber.grouped(max(amount, 1))) pages"
+            case .hours:
+                return "\(ReadingStats.duration(minutes: report.minutes)) of \(max(amount, 1))h"
+            }
         }
 
-        /// How the goal itself reads: "20 books", "100h".
-        var aim: String { "\(max(amount, 1))\(kind == .books ? " books" : "h")" }
+        /// How the goal itself reads: "20 books", "10,000 pages", "100h".
+        var aim: String {
+            switch kind {
+            case .books: return "\(max(amount, 1)) books"
+            case .pages: return "\(BMNumber.grouped(max(amount, 1))) pages"
+            case .hours: return "\(max(amount, 1))h"
+            }
+        }
     }
 }
 

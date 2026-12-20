@@ -44,6 +44,7 @@ cp "$SRC/Reader/NarrationProgress.swift" "$OUT/NarrationProgress.swift"
 cp "$SRC/Library/BackupFiles.swift" "$OUT/BackupFiles.swift"
 cp "$SRC/Library/ResumeOffer.swift" "$OUT/ResumeOffer.swift"
 cp "$SRC/Audio/AudioChapter.swift" "$OUT/AudioChapter.swift"
+cp "$SRC/Audio/AudioStartAt.swift" "$OUT/AudioStartAt.swift"
 cp "$SRC/Audio/AudioStartup.swift" "$OUT/AudioStartup.swift"
 cp "$SRC/Audio/AudioRecovery.swift" "$OUT/AudioRecovery.swift"
 cp "$SRC/Audio/PlaybackProgress.swift" "$OUT/PlaybackProgress.swift"
@@ -51,6 +52,7 @@ cp "$SRC/Audio/AudioFocus.swift" "$OUT/AudioFocus.swift"
 cp "$SRC/Audio/NowPlayingBar.swift" "$OUT/NowPlayingBar.swift"
 cp "$SRC/Audio/SleepTiming.swift" "$OUT/SleepTiming.swift"
 cp "$SRC/Audio/PlayerPour.swift" "$OUT/PlayerPour.swift"
+cp "$SRC/Audio/AudioQueueOrder.swift" "$OUT/AudioQueueOrder.swift"
 cp "$SRC/Design/CoverFit.swift" "$OUT/CoverFit.swift"
 cp "$SRC/Design/ProminentColour.swift" "$OUT/ProminentColour.swift"
 cp "$SRC/App/DockRules.swift" "$OUT/DockRules.swift"
@@ -114,6 +116,10 @@ cp "$SRC/Library/BookSort.swift" "$OUT/BookSort.swift"
 cp "$SRC/Library/SeriesShelf.swift" "$OUT/SeriesShelf.swift"
 cp "$SRC/Library/WordStudy.swift" "$OUT/WordStudy.swift"
 cp "$SRC/Library/Companion.swift" "$OUT/Companion.swift"
+cp "$SRC/Library/ReadingHistorySync.swift" "$OUT/ReadingHistorySync.swift"
+cp "$SRC/Library/BookmarkSync.swift" "$OUT/BookmarkSync.swift"
+cp "$SRC/Library/ReadingGoals.swift" "$OUT/ReadingGoals.swift"
+cp "$SRC/BookMaster/BookMasterGoals.swift" "$OUT/BookMasterGoals.swift"
 cp "$SRC/Audio/VoiceDSP.swift" "$OUT/VoiceDSP.swift"
 python3 - "$SRC" "$OUT" <<'PY'
 import sys
@@ -168,10 +174,18 @@ import Foundation
 /// The real cover sync (BookMasterCovers.swift) moves images and needs UIKit; the checks weigh its plan
 /// (`BMCoverPlan`) directly, and count the pulls that start it.
 @MainActor var coverSyncsStarted = 0
+/// How many shelf pulls started the history pull (`BookMasterHistory.swift` is app-only: it reads the reading log);
+/// the checks count that a pull starts it and weigh the merge rules (`ReadingHistorySync`) directly.
+@MainActor var historyPullsStarted = 0
+/// How many shelf pulls started the bookmark pull (`BookMasterBookmarks.swift` is app-only: it reads the library);
+/// the checks count that a pull starts it and weigh the merge rules (`BookmarkSync`) directly.
+@MainActor var bookmarkPullsStarted = 0
 /// The real one needs UIKit; the checks use only the match type's extension (`dedupe`).
 enum MetadataLookup {}
 extension BookMaster {
     func syncCoversSoon(_ library: LibraryStore) { coverSyncsStarted += 1 }
+    func pullHistory(into library: LibraryStore) async { historyPullsStarted += 1 }
+    func pullBookmarks(into library: LibraryStore) async { bookmarkPullsStarted += 1 }
 }
 /// The real logger writes Documents/Logs and needs a real home dir; checks
 /// only need its calls to compile.

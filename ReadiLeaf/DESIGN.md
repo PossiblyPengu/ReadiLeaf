@@ -72,7 +72,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   cropped by the spine (it keeps to its own side, narrowed 6%), with no roll or hinge groove drawn over it; art that is not
   near 2:3 (an audiobook's square) is shown whole on its own blurred colour, not filled — `BookCoverView` on the shelf, the
   catalogue's and OPDS's covers alike. A book with no art gets a jacket from BookMaster's twelve cloths. The one big cover
-  on a screen (Book Info, the Reading tab's hero, the reader's opening cover) **stands**: `BookSolidView`, BookMaster's
+  on a screen (Book Info, the Reading tab's hero, the book's own opening) **stands**: `BookSolidView`, BookMaster's
   `solid` cover — turned -30° on its spine and seen from above, so the fore-edge, the head of the pages, the boards' edges
   and its shadow on the table show (`Library/BookSolid.swift` is the geometry, Linux-checked: each face is projected and
   drawn flat through `projectionEffect`) — its front board bound exactly as a flat cover is, spine strip and groove included,
@@ -83,6 +83,18 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   other way so the light moves over it (`BookSheen`, `BookSolid.lit`, `LeafMarks`, `BookMotion`).
   A corner is never the call site's to choose. Book Info pours the cover's colour
   in from the top (`CoverTintBackdrop`), lighter under the top fifth so muted text keeps 4.5:1.
+- **What a book is hangs from its cover as a ribbon, never a glass orb — and where the reader is, a vine grows
+  along its foot.** `BookRibbon` (`Library/BookCoverView.swift`): from the book's head, past the spine
+  strip, a short ribbon each for the audiobook's headphones, a download in Google Drive (its ring the
+  progress), a file missing or a text version, set aside — the poured leaf green (`LinearGradient.ptGem`)
+  with `ptOnAccent` ink, or a quiet muted, amber or brick ribbon for the reader's own mark, one that needs
+  a look or one that failed, rolled at its sides, cut to a point at its foot and casting a shadow on the
+  art. `BookVine` (`BookVineStem`): a fine vine follows two shallow bends along the foot of the cover,
+  growing from the spine as far as the reader is through the book and putting out small alternating leaves
+  as it reaches them — the same leaf green rolled at its sides, each leaf's vein in ink, casting a shadow
+  on the art: never a straight track or a bar of fill. A finished book ends in a small white bloom at the
+  vine's tip, its petals rolled as the leaves are and its heart a warm gold. The art stays whole but for
+  what hangs over it.
 - **The player is a pour of the book's own colour.** Now Playing is the one screen poured edge to edge: `PTPour` (the
   hero's gradient, glow, shade and light, straight down) in the cover's average colour — or its jacket's — deepened by
   `PlayerPour` (`Audio/PlayerPour.swift`, Linux-checked) until white small text keeps 4.5:1 under the glow, hue kept,
@@ -119,10 +131,11 @@ TabView                       (its own bar hidden; the dock over it — the tabs
 │               what is left of it in white, a white Read pill — and the latest of the other kind (the audiobook, or the
 │               book read when the audiobook was opened last) as a second hero the same; today's goal as a card with a big serif figure, the
 │               next in a series as a half-width tile, the other reader, what you kept, and "Also reading" as a wall of covers
-├─ Library      NavigationStack: a shelf strip across the top · the covers below it in a soft grid, named on their own
-│               art (series sections, or the wall) · search finds passages too
-├─ BookMaster   tracking: this phone's reading time always; linked: streak, goals, achievements, shelf, partner,
-│               suggestions — badge = suggestions waiting
+├─ Library      NavigationStack: a shelf strip across the top · the books below it in a soft grid of covers, one per
+│               line, or a bookcase of spines, named on their own art (series sections, or the wall) · search finds passages too
+├─ BookMaster   the reading year, bound as a book: its contents (the year book's cover, `BMYearCover`, and the chapters —
+│               Today, Shelf, Together, Progress, Find a Book, Series, Wrapped, Profile, numbered in Roman) · a chapter is a
+│               page of the almanac (`BMAlmanac.swift`): running head, masthead, sections ruled by hairlines, never cards
 └─ Search       role: .search — library search, books and audiobooks
 Mini player:  (audiobook or read-aloud) a row of the dock — the same glass as the tab bar, one surface that grows up out
   of the tabs when something plays, with a soft bar for its place under the row → Now Playing. Scrolling down folds the dock to
@@ -143,10 +156,11 @@ Settings:  gear in the Library toolbar → sheet: the account card (BookMaster),
 | Screen | Liquid Glass treatment |
 |---|---|
 | Reading | The hero: the cover on the poured leaf green, its title in the display serif, a white progress bar and a white pill (a second, the same, for the audiobook being listened to); the goal card, the next-in-series tile, the partner and notes cards, "Also reading" |
-| Library | A wall of covers, named on their own art, under a strip of shelf chips and a glass nav bar with a serif title |
+| Library | A wall of covers, named on their own art, under a strip of shelf chips and a glass nav bar with a serif title; or the same books as a **bookcase** — spines bound in each cover's most prominent colour with the title and author running down them, standing on paper shelves, a tapped spine pulled out under its shelf as a card with its cover and Read. Tapping a book opens Book Info, where Read opens its standing 3D book, turning to face you and growing to fill the screen as its cover swings open; an ebook and its audiobook live under one entry, its page and hold menu opening the other edition from the same place |
 | Book detail | Large cover, the cover's colour poured from the top, an eyebrow (format · year · shelf) over a serif title, a gem Read / Listen button |
 | Reader | Content full bleed. Top: back button, title capsule, grouped actions (contents, search, bookmark) as glass. Bottom: floating glass bar — text settings, read aloud, position scrubber. Tap toggles both. The glass takes a breath of the cover's colour (`ptGlassTint`, from `BookCoverView.tint`), so the chrome belongs to the book and not to the app. |
 | Now Playing | The cover's colour poured edge to edge (`PTPour`, `PlayerPour`); the book (`BookSolidView`, the Read tab's solid) standing centred, facing you, tilting under a finger; the title in the display serif; a drawn bar spanning the chapter (ticks per chapter across the whole book); plain white skips round a white play disc; one glass dock whose tools say their setting under the symbol |
+| BookMaster | The reading year, bound as a book: its root is the year book's cover (`BMYearCover`: the poured leaf green, a ruled frame, the year in the display serif) and its **contents** — a chapter for each page, numbered in Roman; each chapter is a page of the almanac (`BMAlmanac.swift`): a running head (the chapter and its numeral, the year), a masthead (the title in the display serif, a line that says what the page is), and sections, figures and entries **ruled by hairlines, never stacked as cards** — a book's cover is the only picture, a ribbon the only bar |
 | Dock | The tab bar and the mini player as one glass surface (`App/Dock.swift`): the strip (art, title, play/pause, skip, a soft bar for its place under them) rises out of the tabs when something plays; the surface takes a breath of the playing book's colour; it folds to one row as the page scrolls down and opens as it scrolls up |
 | Sheets | System detents; toolbar buttons use system glass; `PTForm` for settings |
 

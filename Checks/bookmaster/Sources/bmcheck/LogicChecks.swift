@@ -322,6 +322,112 @@ func runLogic() {
         return kept.color == "pink" && kept.note == "remember this"
     }())
 
+    section("A bookmark's note and colour")
+    func bm(_ title: String, _ progression: Double?, note: String? = nil, color: String? = nil) -> Bookmark {
+        Bookmark(title: title, locatorJSON: "{}", progression: progression, note: note, color: color)
+    }
+    let named = bm("Chapter 3", 0.42, note: "  the bit about the whale  ")
+    check("a bookmark with a note offers Edit Note, one without Add Note",
+          BookmarkNote.label(named.note) == "Edit Note" && BookmarkNote.label(nil) == "Add Note"
+              && BookmarkNote.label("  \n ") == "Add Note", BookmarkNote.label(named.note))
+    check("a bookmark's note is kept without the spaces round it",
+          BookmarkNote.kept("  two lines\nkept  ") == "two lines\nkept", BookmarkNote.kept("  two lines\nkept  ") ?? "nil")
+    check("a bookmark's note emptied keeps nothing",
+          BookmarkNote.kept("") == nil && BookmarkNote.kept("  \n ") == nil && BookmarkNote.kept(nil) == nil)
+    check("a bookmark never coloured is the standard yellow",
+          BookmarkNote.colour(bm("Chapter 1", 0.1)) == .yellow
+              && BookmarkNote.colour(bm("Chapter 1", 0.1, color: "mauve")) == .yellow)
+    check("a bookmark's colour comes back as it was kept",
+          BookmarkNote.colour(bm("Chapter 1", 0.1, color: "purple")) == .purple)
+    check("saving keeps the note and colour on the bookmark, and nothing else about it changes", {
+        let saved = BookmarkNote.saving("  remember this  ", color: .pink, on: named)
+        return saved.note == "remember this" && saved.color == "pink" && saved.id == named.id
+            && saved.title == named.title && saved.locatorJSON == named.locatorJSON
+            && saved.progression == named.progression && saved.createdAt == named.createdAt
+    }(), BookmarkNote.saving("  remember this  ", color: .pink, on: named).note ?? "nil")
+    check("a bookmark's note emptied removes it, and keeps the colour chosen",
+          BookmarkNote.saving("   ", color: .blue, on: named).note == nil
+              && BookmarkNote.saving("   ", color: .blue, on: named).color == "blue")
+    check("the standard yellow is kept as no colour at all",
+          BookmarkNote.saving("note", color: .yellow, on: named).color == nil)
+    check("no colour given leaves the bookmark's colour as it was", {
+        let pink = BookmarkNote.saving("note", color: .pink, on: named)
+        return BookmarkNote.saving("note", on: pink).color == "pink"
+    }())
+    check("a bookmark written before notes and colours decodes with neither", {
+        let json = """
+        {"id":"\(UUID().uuidString)","title":"Chapter 2","locatorJSON":"{}","progression":0.3,"createdAt":1700000000}
+        """
+        guard let old = try? JSONDecoder().decode(Bookmark.self, from: Data(json.utf8)) else { return false }
+        return old.note == nil && old.color == nil && old.title == "Chapter 2"
+    }())
+    check("a bookmark's note and colour survive the catalogue's own encoding", {
+        let saved = BookmarkNote.saving("  kept  ", color: .green, on: named)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        guard let data = try? encoder.encode(saved),
+              let back = try? JSONDecoder().decode(Bookmark.self, from: data) else { return false }
+        return back.note == "kept" && back.color == "green" && back.id == saved.id
+    }())
+
+    section("A bookmark in an audiobook")
+    check("a bookmark is named for its chapter and the time into it",
+          AudioBookmark.title(chapter: "Chapter 3", into: 62) == "Chapter 3 · 1:02"
+              && AudioBookmark.title(chapter: "  Chapter 3  ", into: 62) == "Chapter 3 · 1:02",
+          AudioBookmark.title(chapter: "Chapter 3", into: 62))
+    check("…or just the time into the book when it has no chapter there",
+          AudioBookmark.title(chapter: nil, into: 62) == "1:02"
+              && AudioBookmark.title(chapter: "   ", into: 3_725) == "1:02:05"
+              && AudioBookmark.title(chapter: "Chapter 1", into: 0) == "Chapter 1 · 0:00")
+    check("a moment's share of the book is its place over its length, held to 0…1",
+          AudioBookmark.progression(at: 30, duration: 120) == 0.25
+              && AudioBookmark.progression(at: 500, duration: 120) == 1
+              && AudioBookmark.progression(at: -5, duration: 120) == 0)
+    check("a length not known yet has no share, and no wild number makes one",
+          AudioBookmark.progression(at: 30, duration: 0) == nil
+              && AudioBookmark.progression(at: 30, duration: .nan) == nil
+              && AudioBookmark.progression(at: .nan, duration: 120) == nil)
+    let heard = Bookmark(title: AudioBookmark.title(chapter: "Chapter 3", into: 62), locatorJSON: "",
+                         progression: AudioBookmark.progression(at: 90, duration: 360), audioPosition: 90)
+    check("an audiobook's bookmark keeps its moment, and saving its note and colour leaves it",
+          heard.audioPosition == 90 && heard.progression == 0.25
+              && BookmarkNote.saving("  here  ", color: .pink, on: heard).audioPosition == 90
+              && BookmarkNote.saving("  here  ", color: .pink, on: heard).note == "here")
+    check("a bookmark's moment survives the catalogue's own encoding, and a page's has none", {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        guard let data = try? encoder.encode(heard),
+              let back = try? JSONDecoder().decode(Bookmark.self, from: data),
+              let page = try? JSONEncoder().encode(bm("Chapter 3", 0.4)),
+              let pageBack = try? JSONDecoder().decode(Bookmark.self, from: page) else { return false }
+        return back.audioPosition == 90 && back.title == "Chapter 3 · 1:02"
+            && back.progression == 0.25 && pageBack.audioPosition == nil
+    }())
+    check("a bookmark written before audiobooks' moments decodes without one", {
+        let json = """
+        {"id":"\(UUID().uuidString)","title":"Chapter 2","locatorJSON":"{}","progression":0.3,"createdAt":1700000000}
+        """
+        guard let old = try? JSONDecoder().decode(Bookmark.self, from: Data(json.utf8)) else { return false }
+        return old.audioPosition == nil && old.title == "Chapter 2"
+    }())
+
+    section("Starting an audiobook at a place")
+    let startID = UUID()
+    AudioStartAt.request(moment: 90, for: startID)
+    check("a bookmark's moment waits for its audiobook and is taken once",
+          AudioStartAt.isPending(for: startID) && AudioStartAt.takeMoment(for: startID) == 90
+              && AudioStartAt.takeMoment(for: startID) == nil && !AudioStartAt.isPending(for: startID))
+    AudioStartAt.request(moment: 90, for: startID)
+    AudioStartAt.request(Companion.Place(chapter: "Chapter 2", fraction: 0.5, overall: 0.3), for: startID)
+    check("one start replaces another: a place lets go of a moment",
+          AudioStartAt.isPending(for: startID) && AudioStartAt.takeMoment(for: startID) == nil
+              && AudioStartAt.take(for: startID)?.chapter == "Chapter 2" && !AudioStartAt.isPending(for: startID))
+    AudioStartAt.request(Companion.Place(chapter: "Chapter 2", fraction: 0.5, overall: 0.3), for: startID)
+    AudioStartAt.request(moment: 90, for: startID)
+    check("…and a moment lets go of the place it was asked for",
+          AudioStartAt.take(for: startID) == nil && AudioStartAt.takeMoment(for: startID) == 90
+              && !AudioStartAt.isPending(for: startID))
+
     section("Copying a highlight")
     check("the passage goes on the pasteboard, its note under it when it has one",
           HighlightCopy.words(hl("  War is peace  ", 0.4, note: "  the party's slogan  ")) == "War is peace\n\nthe party's slogan",
@@ -401,6 +507,12 @@ func runLogic() {
     check("a book kept without its file stays so, and an older book has its file",
           keptRound?.fileRemoved == true && withWords.fileRemoved == false
           && (try? JSONDecoder().decode([Book].self, from: Data(old.utf8)))?.first?.fileRemoved == false)
+    var shelved = withWords
+    shelved.genres = ["Science Fiction", "Classics"]
+    let genresRound = try? JSONDecoder().decode(Book.self, from: JSONEncoder().encode(shelved))
+    check("genres survive the library file, and an older book has none",
+          genresRound?.genres == ["Science Fiction", "Classics"]
+          && (try? JSONDecoder().decode([Book].self, from: Data(old.utf8)))?.first?.genres == [])
 }
 
 

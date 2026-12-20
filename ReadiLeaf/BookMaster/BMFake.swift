@@ -127,6 +127,12 @@ enum BMFake {
                {"id":"q2","userBookId":"u4","content":"The Shrike again — who built it?","type":"note","created_at":"2026-11-20 21:30:00","title":"Hyperion","author":"Dan Simmons"}]}
     """
 
+    /// Bookmarks: a page's place with its note and colour, and an audiobook's moment.
+    static let bookmarksJSON = """
+    {"bookmarks":[{"id":"bm1","user_book_id":"u1","title":"Chapter 3","locator":"{}","progression":0.12,"note":"Where the whale appears","color":"blue","created_at":"2026-12-02 09:30:00"},
+                  {"id":"bm2","user_book_id":"u4","title":"Chapter 7 · 0:42","progression":0.41,"audio_position":2220,"created_at":"2026-11-21 21:00:00"}]}
+    """
+
     /// What a made-up link answers for a route the native pages read; nil for one it has no answer for.
     static func answer(_ path: String, query: [String: String], shelf: [BMShelfRow], together: BMTogether?) -> String? {
         switch path {
@@ -139,6 +145,7 @@ enum BMFake {
         case "series": return seriesJSON
         case "series-detail": return query["id"] == "s1" ? seriesDetailJSON : nil
         case "quotes": return keptJSON
+        case "bookmarks": return bookmarksJSON
         case "export": return query["format"] == "csv" ? "Title,Author\nMoby-Dick,Herman Melville\n" : #"{"library":[]}"#
         case "book": return book(query: query, shelf: shelf)
         default: return nil
@@ -149,7 +156,7 @@ enum BMFake {
     /// and the notes thread.
     static func book(query: [String: String], shelf: [BMShelfRow]) -> String? {
         let none: [Any] = []
-        var page: [String: Any] = ["you": "debug", "sessions": none, "quotes": none, "comments": none]
+        var page: [String: Any] = ["you": "debug", "sessions": none, "quotes": none, "bookmarks": none, "comments": none]
         let row: BMShelfRow?
         if let pin = query["ub"] {
             guard let hit = shelf.first(where: { $0.userBookId == pin }) else { return nil }
@@ -192,11 +199,16 @@ enum BMFake {
                     ["id": "q1", "content": "Call me Ishmael.", "type": "quote", "page_number": 1,
                      "created_at": "2026-12-01 20:00:00"],
                 ]
+                let marks: [[String: Any]] = [
+                    ["id": "bm1", "title": "Chapter 3", "locator": "{}", "progression": 0.12,
+                     "note": "Where the whale appears", "color": "blue", "created_at": "2026-12-02 09:30:00"],
+                ]
                 let theirs: [String: Any] = [
                     "name": "Sam", "status": "read", "rating": 5, "percent": 100, "finish_date": "2026-10-01",
                 ]
                 page["sessions"] = sittings
                 page["quotes"] = kept
+                page["bookmarks"] = marks
                 page["theirs"] = theirs
                 if let thread = (try? JSONSerialization.jsonObject(with: Data(threadJSON.utf8)) as? [String: Any])?["comments"] {
                     page["comments"] = thread

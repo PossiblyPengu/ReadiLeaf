@@ -4,20 +4,26 @@ import SwiftUI
 /// jacket in a colour chosen from the title so the shelf isn't a wall of one
 /// gradient — bound as a book (`ptBound`: nearly square corners, the spine and
 /// hinge, the page block past the fore-edge), as BookMaster draws its covers.
-/// Small badges mark audiobooks and how far you are. The one big cover on a
-/// screen is `BookSolidView`, the same book standing turned in the light.
+/// What the book is (an audiobook, a download, a file missing) hangs over
+/// the art as a short ribbon from the head (`BookRibbon`), and where the
+/// reader is a vine growing along its foot (`BookVine`) — never glass or a bar of fill. The one big cover on a screen is
+/// `BookSolidView`, the same book standing turned in the light.
 struct BookCoverView: View {
     let book: Book
     let cover: UIImage?
-    var showsBadges = true
     /// nil outside select mode; true/false draws the tick.
     var selected: Bool?
-    /// The book's file has gone from the device.
-    var missing = false
     /// A book from Google Drive that has not come down (or is on its way): nil for any other.
     var cloud: DriveDownloads.Badge?
-    /// A PDF that has a text version.
+    /// The book's file has gone from the device.
+    var missing = false
+    /// A PDF that has a text version, or an audiobook whose book is under the same entry.
     var hasTextVersion = false
+    /// An ebook whose audiobook is under the same entry.
+    var hasAudioVersion = false
+    /// Whether the cover carries its marks (its ribbons and the vine at its place): off where the facts are
+    /// said beside it (a list row, a sheet, a finished book).
+    var showsRibbons = true
 
     var body: some View {
         // The 2:3 box is a clear base and the art an overlay on it: an overlay never changes its
@@ -35,11 +41,11 @@ struct BookCoverView: View {
             // a book, not a picture: its corners, spine and hinge, and its pages past the fore-edge — the boards' edges
             // in the jacket's cloth, or the dark default under art
             .ptBound(cloth: cover == nil ? BookJacket.colour(title: book.title, author: book.author) : BookJacket.defaultCloth)
-            .overlay(alignment: .bottom) {
-                if showsBadges { badges }
-            }
-            // a cover is artwork with a fixed shape: its lettering and badges don't grow with the text size
+            // a cover is artwork with a fixed shape: its lettering doesn't grow with the text size
             .dynamicTypeSize(...DynamicTypeSize.large)
+            .overlay {
+                if showsRibbons { ribbons }
+            }
             .overlay(alignment: .topTrailing) {
                 if let selected {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
@@ -61,53 +67,68 @@ struct BookCoverView: View {
     /// A cloth-bound jacket for a book with no art — `JacketView`.
     private var jacket: some View { JacketView(title: book.title, author: book.author) }
 
-    private var badges: some View {
-        HStack(alignment: .bottom) {
-            if let cloud {
-                CloudBadge(badge: cloud)
-            }
-            if missing {
-                // a file removed to free the space is not a fault: a quiet mark, not the warning
-                Image(systemName: book.fileRemoved ? "archivebox" : "exclamationmark.triangle.fill")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(book.fileRemoved ? Color.ptMuted : Color.ptWarning)
-                    .padding(6)
-                    .ptGlass(in: Circle())
-                    .accessibilityLabel(book.fileRemoved ? "File removed" : "File missing")
-            }
-            if hasTextVersion {
-                Image(systemName: "doc.plaintext")
-                    .font(.caption2.weight(.bold))
-                    .padding(6)
-                    .ptGlass(in: Circle())
-                    .accessibilityLabel("Has a text version")
-            }
-            if book.isAudio {
-                Image(systemName: "headphones")
-                    .font(.caption2.weight(.bold))
-                    .padding(6)
-                    .ptGlass(in: Circle())
-            }
-            if book.setAside {
-                // set aside is the reader's own mark, not a fault: a quiet closed book (`SetAside`)
-                Image(systemName: "book.closed")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
-                    .padding(6)
-                    .ptGlass(in: Circle())
-                    .accessibilityLabel("Set aside")
-            }
-            Spacer(minLength: 0)
-            if let p = book.progression, p > 0 {
-                Text("\(Int((p * 100).rounded()))%")
-                    .font(.caption2.weight(.semibold))
-                    .monospacedDigit()
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .ptGlassCapsule()
+    /// How far through the book the reader is, 0…1; nil for one not started.
+    private var progress: Double? {
+        guard let p = book.progression, p.isFinite, p > 0 else { return nil }
+        return min(max(p, 0), 1)
+    }
+
+    /// Read or heard through — the vine is fully grown and ends in a white bloom.
+    private var finished: Bool { (book.progression ?? 0) >= BulkStatus.finishedMargin }
+
+    /// The marks on the cover. From the book's head, past the spine strip, a short ribbon for each thing the
+    /// book is — a download in Google Drive (its ring the progress), a file missing, a text version, an
+    /// audiobook and set aside — in the poured leaf green, or a quiet, amber or brick ribbon for the reader's
+    /// own mark, one that needs a look or one that failed. Along the foot, a vine grows from the spine as far as
+    /// the reader is through the book (`BookVine`), putting out small alternating leaves and, finished, a white
+    /// bloom at its tip. A ribbon is never a bar of fill, the vine never a straight track and no mark is glass:
+    /// the art stays whole but for what one hangs over.
+    private var ribbons: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width, h = proxy.size.height
+            let tab = max(12, min(16, w * 0.095))
+            let tabHeight = tab * 1.65
+            let gap = max(3, tab * 0.3)
+            ZStack(alignment: .topLeading) {
+                HStack(alignment: .top, spacing: gap) {
+                    if let cloud {
+                        CloudRibbon(badge: cloud, width: tab, height: tabHeight)
+                    }
+                    if missing {
+                        // a file removed to free the space is not a fault: a quiet ribbon, not the warning
+                        BookRibbon(width: tab, height: tabHeight, tint: book.fileRemoved ? .quiet : .warning,
+                                   label: book.fileRemoved ? "File removed" : "File missing") {
+                            Image(systemName: book.fileRemoved ? "archivebox" : "exclamationmark.triangle.fill")
+                        }
+                    }
+                    if hasTextVersion {
+                        BookRibbon(width: tab, height: tabHeight, tint: .leaf, label: "Has a text version") {
+                            Image(systemName: "doc.plaintext")
+                        }
+                    }
+                    if hasAudioVersion {
+                        BookRibbon(width: tab, height: tabHeight, tint: .leaf, label: "Has an audiobook") {
+                            Image(systemName: "headphones")
+                        }
+                    }
+                    if book.isAudio {
+                        BookRibbon(width: tab, height: tabHeight, tint: .leaf, label: "Audiobook") {
+                            Image(systemName: "headphones")
+                        }
+                    }
+                    if book.setAside {
+                        // set aside is the reader's own mark, not a fault: a quiet ribbon (`SetAside`)
+                        BookRibbon(width: tab, height: tabHeight, tint: .quiet, label: "Set aside") {
+                            Image(systemName: "book.closed")
+                        }
+                    }
+                }
+                .frame(width: w, height: h, alignment: .topLeading)
+                .padding(.leading, w * 0.06 + gap)
+                if let progress { BookVine(progress: progress, width: w, height: h, finished: finished) }
             }
         }
-        .padding(6)
+        .allowsHitTesting(false)
     }
 
     /// Book cloth: oxblood, forest, navy, ochre… chosen from the book's title and author, so the same
@@ -166,63 +187,358 @@ struct JacketView: View {
     }
 }
 
-/// What a cover says about a Drive book that is not on the phone: waiting to be downloaded, coming down, or stuck.
-struct CloudBadge: View {
-    let badge: DriveDownloads.Badge
+/// A ribbon's shape: from the book's head straight down, its sides parallel, and its foot cut to a point — the
+/// ribbon a book's marks hang from, wound at the head and cut to a point at its foot.
+struct BookmarkRibbon: Shape {
+    /// How deep the point at its foot is.
+    var notch: CGFloat = 4
 
-    var body: some View {
-        content
-            .font(.caption2.weight(.bold))
-            .frame(width: 14, height: 14)
-            .padding(6)
-            .ptGlass(in: Circle())
-            .accessibilityLabel(label)
+    func path(in rect: CGRect) -> Path {
+        let n = min(max(notch, 0), rect.height / 2)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - n))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - n))
+        path.closeSubpath()
+        return path
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
-        switch badge {
-        case .available:
-            Image(systemName: "icloud.and.arrow.down")
-        case .waiting:
-            Image(systemName: "hourglass").foregroundStyle(.secondary)
-        case let .downloading(fraction):
-            ZStack {
-                if let fraction {
-                    Circle().stroke(Color.primary.opacity(0.18), lineWidth: 2.5)
-                    Circle()
-                        .trim(from: 0, to: max(0.04, fraction))
-                        .stroke(Color.ptAccent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                } else {
-                    ProgressView().controlSize(.mini)
-                }
-                Image(systemName: "arrow.down").font(.system(size: 7, weight: .heavy))
-            }
-        case .failed:
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.ptDanger)
-        }
-    }
+/// What colour a cover's ribbon is: the app's poured leaf green (`ptGem`) for what the book is (an audiobook, a text
+/// version, a download in Drive), quiet muted for the reader's own mark or one waiting, amber for a file that needs a
+/// look, and brick for one that failed. The ink on it is `ptOnAccent` — white on the gem in the lit room, dark on the
+/// lighter gem and on the other colours in the dark one.
+enum RibbonTint {
+    case leaf, quiet, warning, danger
 
-    private var label: String {
-        switch badge {
-        case .available: return "In Google Drive, not downloaded"
-        case .waiting: return "Waiting to download"
-        case let .downloading(fraction): return fraction.map { "Downloading, \(Int(($0 * 100).rounded())) percent" } ?? "Downloading"
-        case .failed: return "Download failed"
+    var fill: AnyShapeStyle {
+        switch self {
+        case .leaf: return AnyShapeStyle(LinearGradient.ptGem)
+        case .quiet: return AnyShapeStyle(Color.ptMuted)
+        case .warning: return AnyShapeStyle(Color.ptWarning)
+        case .danger: return AnyShapeStyle(Color.ptDanger)
         }
     }
 }
 
-/// The cover grid shared by the library and search — or, with `listStyle`, the
-/// same books one per line. The tap, the menu and the confirms are the same
-/// either way; only the cell changes shape.
+/// A ribbon hanging from the book's head (`BookCoverView`'s ribbons): a strip of the gem pour (or of its tint's
+/// quieter colour), rolled with a dark seam at either side and a light down it, cut to a point at its foot, and casting
+/// a shadow on the cover so it stands off the art — and, for a mark, its glyph in ink on it.
+struct BookRibbon<Content: View>: View {
+    let width: CGFloat
+    let height: CGFloat
+    var tint: RibbonTint = .leaf
+    /// What VoiceOver calls the mark; nil for a ribbon that says nothing of its own.
+    var label: String?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let notch = width * 0.42
+        let shape = BookmarkRibbon(notch: notch)
+        ZStack {
+            shape.fill(tint.fill)
+            // the ribbon's roll, as the spine's: darker where it turns away at either side, a light down it
+            shape.fill(LinearGradient(stops: [
+                .init(color: .black.opacity(0.3), location: 0),
+                .init(color: .white.opacity(0.16), location: 0.3),
+                .init(color: .clear, location: 0.55),
+                .init(color: .black.opacity(0.26), location: 1),
+            ], startPoint: .leading, endPoint: .trailing))
+            content()
+                .font(.system(size: width * 0.62, weight: .bold))
+                .foregroundStyle(Color.ptOnAccent)
+                .frame(width: width, height: height - notch, alignment: .center)
+        }
+        .frame(width: width, height: height)
+        .shadow(color: .black.opacity(0.34), radius: 2, x: 0.5, y: 2)
+        .accessibilityLabel(label ?? "")
+        .accessibilityHidden(label == nil)
+    }
+}
+
+/// What a ribbon on the cover says about a Drive book that is not on the phone: waiting to be downloaded, coming
+/// down, or stuck — a short ribbon hanging from the head, the ring of its progress in its ink.
+struct CloudRibbon: View {
+    let badge: DriveDownloads.Badge
+    var width: CGFloat = 13
+    var height: CGFloat = 22
+
+    var body: some View {
+        switch badge {
+        case .available:
+            BookRibbon(width: width, height: height, tint: .leaf, label: "In Google Drive, not downloaded") {
+                Image(systemName: "icloud.and.arrow.down")
+            }
+        case .waiting:
+            BookRibbon(width: width, height: height, tint: .quiet, label: "Waiting to download") {
+                Image(systemName: "hourglass")
+            }
+        case let .downloading(fraction):
+            BookRibbon(width: width, height: height, tint: .leaf,
+                       label: fraction.map { "Downloading, \(Int(($0 * 100).rounded())) percent" } ?? "Downloading") {
+                ring(fraction)
+            }
+        case .failed:
+            BookRibbon(width: width, height: height, tint: .danger, label: "Download failed") {
+                Image(systemName: "exclamationmark.triangle.fill")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func ring(_ fraction: Double?) -> some View {
+        if let fraction {
+            let size = width * 0.68
+            ZStack {
+                Circle().stroke(Color.ptOnAccent.opacity(0.3), lineWidth: 1.6)
+                Circle()
+                    .trim(from: 0, to: max(0.05, fraction))
+                    .stroke(Color.ptOnAccent, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: "arrow.down").font(.system(size: width * 0.42, weight: .heavy))
+            }
+            .frame(width: size, height: size)
+        } else {
+            ProgressView().controlSize(.mini).tint(Color.ptOnAccent)
+        }
+    }
+}
+
+private struct VineCurve {
+    let start: CGPoint
+    let control1: CGPoint
+    let control2: CGPoint
+    let end: CGPoint
+}
+
+/// The vine's stem: two shallow bends across the foot of the cover, never a straight progress track.
+struct BookVineStem: Shape {
+    func path(in rect: CGRect) -> Path {
+        let curves = Self.curves(in: rect)
+        var path = Path()
+        path.move(to: curves[0].start)
+        for curve in curves {
+            path.addCurve(to: curve.end, control1: curve.control1, control2: curve.control2)
+        }
+        return path
+    }
+
+    /// A point on the stem and its direction, for attaching a leaf by the foot of its stalk.
+    static func frame(at progress: Double, in rect: CGRect) -> (point: CGPoint, tangent: CGPoint) {
+        let curves = Self.curves(in: rect)
+        let first = progress <= 0.5
+        let curve = curves[first ? 0 : 1]
+        let t = CGFloat(first ? progress * 2 : (progress - 0.5) * 2)
+        let u = 1 - t
+        func value(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
+            u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+        }
+        func slope(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
+            3 * u * u * (b - a) + 6 * u * t * (c - b) + 3 * t * t * (d - c)
+        }
+        return (
+            CGPoint(x: value(curve.start.x, curve.control1.x, curve.control2.x, curve.end.x),
+                    y: value(curve.start.y, curve.control1.y, curve.control2.y, curve.end.y)),
+            CGPoint(x: slope(curve.start.x, curve.control1.x, curve.control2.x, curve.end.x),
+                    y: slope(curve.start.y, curve.control1.y, curve.control2.y, curve.end.y))
+        )
+    }
+
+    private static func curves(in rect: CGRect) -> [VineCurve] {
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+        }
+        return [
+            VineCurve(start: point(0, 0.64), control1: point(0.18, 0.12),
+                      control2: point(0.34, 0.98), end: point(0.52, 0.53)),
+            VineCurve(start: point(0.52, 0.53), control1: point(0.69, 0.08),
+                      control2: point(0.82, 0.82), end: point(1, 0.30)),
+        ]
+    }
+}
+
+private struct VineShoot: Identifiable {
+    let at: Double
+    let side: Double
+    var id: Double { at }
+}
+
+/// How far a book has been read, grown as a vine along the foot of its cover: the stem follows two shallow bends
+/// from the spine and small alternating leaves open as it reaches them; a finished book ends in a white bloom.
+/// Organic rather than a filled bar, and low enough to leave the cover's title and art alone.
+struct BookVine: View {
+    let progress: Double
+    let width: CGFloat
+    let height: CGFloat
+    /// Read or heard through: the stem is at its end and wears the bloom.
+    var finished = false
+
+    var body: some View {
+        let progress = min(max(self.progress, 0), 1)
+        let bandHeight = max(14, width * 0.13)
+        let rect = CGRect(x: width * 0.10, y: height - max(5, width * 0.05) - bandHeight,
+                          width: width * 0.82, height: bandHeight)
+        let stem = BookVineStem().path(in: rect)
+        let stemWidth = max(1.2, width * 0.012)
+        let shoots = [
+            VineShoot(at: 0.17, side: -1), VineShoot(at: 0.38, side: 1),
+            VineShoot(at: 0.61, side: -1), VineShoot(at: 0.83, side: 1),
+        ]
+        ZStack {
+            // A dark edge keeps the fine stem legible over pale and busy jackets alike.
+            stem.trim(from: 0, to: progress)
+                .stroke(Color.black.opacity(0.3),
+                        style: StrokeStyle(lineWidth: stemWidth + 1.4, lineCap: .round, lineJoin: .round))
+            stem.trim(from: 0, to: progress)
+                .stroke(LinearGradient.ptGem,
+                        style: StrokeStyle(lineWidth: stemWidth, lineCap: .round, lineJoin: .round))
+            ForEach(shoots) { shoot in
+                if progress > shoot.at - 0.05 {
+                    leaf(shoot, in: rect, progress: progress)
+                }
+            }
+            if finished { bloom(in: rect) }
+        }
+        .frame(width: width, height: height)
+        .shadow(color: .black.opacity(0.34), radius: 1.5, x: 0.5, y: 1)
+        .accessibilityLabel(finished ? "Finished" : "\(Int((progress * 100).rounded())) percent read")
+    }
+
+    private func leaf(_ shoot: VineShoot, in rect: CGRect, progress: Double) -> some View {
+        let growth = min(max((progress - shoot.at) / 0.05 + 1, 0), 1)
+        let leafWidth = max(5, width * 0.045) * CGFloat(growth)
+        let leafHeight = leafWidth * 1.45
+        let attachment = BookVineStem.frame(at: shoot.at, in: rect)
+        let lean = atan2(attachment.tangent.y, attachment.tangent.x) * 0.25
+        let angle = CGFloat(shoot.side * 0.82) + lean
+        // BookmarkLeaf's stalk is at the bottom centre; put that point on the vine after turning the leaf.
+        let centre = CGPoint(x: attachment.point.x + sin(angle) * leafHeight / 2,
+                             y: attachment.point.y - cos(angle) * leafHeight / 2)
+        return VineLeaf(width: leafWidth, height: leafHeight)
+            .rotationEffect(.radians(Double(angle)))
+            .opacity(growth)
+            .position(centre)
+    }
+
+    /// A white bloom on the stem's end when the book is finished, kept inside the cover's foot.
+    private func bloom(in rect: CGRect) -> some View {
+        let size = max(10, width * 0.095)
+        let tip = BookVineStem.frame(at: 1, in: rect)
+        let centre = CGPoint(x: min(tip.point.x - size * 0.35, width - size * 0.55),
+                             y: max(size * 0.55, tip.point.y - size * 0.1))
+        return VineBloom(size: size).position(centre)
+    }
+}
+
+/// A petal of the vine's bloom: narrow at the flower's middle and swelling to a soft point at its head.
+struct BloomPetal: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.addCurve(to: CGPoint(x: rect.midX, y: rect.minY),
+                      control1: CGPoint(x: rect.minX - w * 0.08, y: rect.maxY - h * 0.62),
+                      control2: CGPoint(x: rect.minX + w * 0.12, y: rect.minY + h * 0.06))
+        path.addCurve(to: CGPoint(x: rect.midX, y: rect.maxY),
+                      control1: CGPoint(x: rect.maxX - w * 0.12, y: rect.minY + h * 0.06),
+                      control2: CGPoint(x: rect.maxX + w * 0.08, y: rect.maxY - h * 0.62))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The small white flower a finished book's vine ends in — and the one a finished book's bookcase spine wears at its
+/// foot: five white petals rolled as the leaves are, a warm gold heart, and the same shadow that lifts the vine off the
+/// cover.
+struct VineBloom: View {
+    let size: CGFloat
+
+    var body: some View {
+        let petals = 5
+        let petalWidth = size * 0.42
+        let petalHeight = size * 0.5
+        ZStack {
+            ForEach(0..<petals, id: \.self) { i in
+                BloomPetal()
+                    .fill(LinearGradient(stops: [
+                        .init(color: .white, location: 0),
+                        .init(color: Color(rgb: 0xF3F6EE), location: 0.55),
+                        .init(color: Color(rgb: 0xCBD8C4), location: 1),
+                    ], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: petalWidth, height: petalHeight)
+                    .frame(width: size, height: size / 2, alignment: .bottom)
+                    .frame(width: size, height: size, alignment: .top)
+                    .rotationEffect(.degrees(Double(i) * 360 / Double(petals)))
+            }
+            Circle()
+                .fill(LinearGradient(colors: [Color(rgb: 0xF0D27D), Color(rgb: 0xB98F2F)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: size * 0.28, height: size * 0.28)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.34), radius: 1.6, x: 0.5, y: 1)
+    }
+}
+
+/// A leaf's shape: its stalk at the foot and its blade swelling out either side to a point at the head.
+struct BookmarkLeaf: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        let stem = h * 0.14
+        let stalk = w * 0.12
+        let base = rect.maxY - stem
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX - stalk / 2, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.midX - stalk / 2, y: base))
+        path.addCurve(to: CGPoint(x: rect.midX, y: rect.minY),
+                      control1: CGPoint(x: rect.midX - w * 0.66, y: rect.maxY - h * 0.34),
+                      control2: CGPoint(x: rect.midX - w * 0.5, y: rect.minY + h * 0.2))
+        path.addCurve(to: CGPoint(x: rect.midX + stalk / 2, y: base),
+                      control1: CGPoint(x: rect.midX + w * 0.5, y: rect.minY + h * 0.2),
+                      control2: CGPoint(x: rect.midX + w * 0.66, y: rect.maxY - h * 0.34))
+        path.addLine(to: CGPoint(x: rect.midX + stalk / 2, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// One small leaf on the vine, with the same poured green and rolled light as the cover's ribbons.
+private struct VineLeaf: View {
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        let shape = BookmarkLeaf()
+        ZStack {
+            shape.fill(LinearGradient.ptGem)
+            shape.fill(LinearGradient(stops: [
+                .init(color: .black.opacity(0.26), location: 0),
+                .init(color: .white.opacity(0.18), location: 0.3),
+                .init(color: .clear, location: 0.58),
+                .init(color: .black.opacity(0.22), location: 1),
+            ], startPoint: .leading, endPoint: .trailing))
+            Path { path in
+                path.move(to: CGPoint(x: width / 2, y: height * 0.92))
+                path.addQuadCurve(to: CGPoint(x: width / 2, y: height * 0.14),
+                                  control: CGPoint(x: width * 0.56, y: height * 0.5))
+            }
+            .stroke(Color.ptOnAccent.opacity(0.5),
+                    style: StrokeStyle(lineWidth: max(0.55, width * 0.07), lineCap: .round))
+        }
+        .frame(width: width, height: height)
+    }
+}
+
+/// The cover grid shared by the library and search — a wall of covers, one book per line, or a bookcase of spines.
+/// The tap, the menu and the confirms are the same whichever shape the layout takes.
 struct BookGrid: View {
     let books: [Book]
     /// Set in select mode: taps tick books instead of opening them.
     var selection: Binding<Set<UUID>>?
-    /// True for one book per row instead of a wall of covers.
-    var listStyle = false
+    /// Covers, list rows or bookcase spines.
+    var layout: LibraryLayout = .covers
     /// True on the library's wall, where a cover can be lifted off and dropped on a shelf chip to file it.
     var dragsToShelves = false
     @EnvironmentObject private var library: LibraryStore
@@ -235,8 +551,13 @@ struct BookGrid: View {
     @State private var wantToRead: Book?
     /// The book whose removal is being asked about — over its own cover (`BookCellDialogs`).
     @State private var removing: Book?
-    /// Where each cover on screen sits, so a book opens from its own cover (`AppRouter.open(_:library:cover:)`).
+    /// Where each cover on screen sits, in screen points, kept as the shelf scrolls. A plain class held in `@State`: it is
+    /// written as covers move and read only when one is tapped, so nothing is drawn again for it.
     @State private var covers = CoverFrames()
+    /// The book pulled out of the bookcase, lying face up under its shelf.
+    @State private var pulledOut: UUID?
+    /// How wide the bookcase is, so it can cut the books into shelves that fit.
+    @State private var shelfWidth: CGFloat = 0
 
     /// Wider cells at accessibility sizes, so titles under the covers have room. Every cell is aligned to the top of
     /// its row: the covers on a row sit on one line, however long each book's name is — centred, a one-line title
@@ -249,14 +570,24 @@ struct BookGrid: View {
 
     var body: some View {
         let textVersions = library.pdfsWithTextVersions
+        let companions = library.companionEditions
         return Group {
-            if listStyle {
+            switch layout {
+            case .list:
                 LazyVStack(spacing: 0) {
-                    ForEach(books) { bookCell($0, hasTextVersion: textVersions.contains($0.id)) }
+                    ForEach(books) { book in
+                        bookCell(book, hasTextVersion: textVersions.contains(book.id) || companions[book.id] == false,
+                                 hasAudioVersion: companions[book.id] == true)
+                    }
                 }
-            } else {
+            case .bookcase:
+                bookcase(books, companions: companions)
+            case .covers:
                 LazyVGrid(columns: columns, spacing: 18) {
-                    ForEach(books) { bookCell($0, hasTextVersion: textVersions.contains($0.id)) }
+                    ForEach(books) { book in
+                        bookCell(book, hasTextVersion: textVersions.contains(book.id) || companions[book.id] == false,
+                                 hasAudioVersion: companions[book.id] == true)
+                    }
                 }
             }
         }
@@ -264,31 +595,35 @@ struct BookGrid: View {
         .ptAnimation(.smooth(duration: 0.35), value: books.map(\.id))
         .ptAnimation(.snappy(duration: 0.2), value: selection?.wrappedValue)
         .sensoryFeedback(.selection, trigger: selection?.wrappedValue)
+        .onChange(of: selection != nil) { _, selecting in
+            if selecting { pulledOut = nil }
+        }
     }
 
     /// One book, whichever shape the list takes — the tap, the menu and what it
     /// says to VoiceOver are the same either way.
-    private func bookCell(_ book: Book, hasTextVersion: Bool) -> some View {
+    private func bookCell(_ book: Book, hasTextVersion: Bool, hasAudioVersion: Bool) -> some View {
         let cloud = downloads.badge(for: book.id, inCloud: library.inCloud.contains(book.id))
         return Button {
             if let selection {
-                if selection.wrappedValue.contains(book.id) { selection.wrappedValue.remove(book.id) }
-                else { selection.wrappedValue.insert(book.id) }
+                toggle(book.id, in: selection)
             } else {
-                router.open(book, library: library, cover: covers[book.id])
+                // tapping a book opens its page, where Read… opens it
+                router.detail = book
             }
         } label: {
-            if listStyle {
-                listRow(book, cloud: cloud, hasTextVersion: hasTextVersion)
+            if layout == .list {
+                listRow(book, cloud: cloud, hasTextVersion: hasTextVersion, hasAudioVersion: hasAudioVersion)
             } else {
-                gridCell(book, cloud: cloud, hasTextVersion: hasTextVersion)
+                gridCell(book, cloud: cloud, hasTextVersion: hasTextVersion, hasAudioVersion: hasAudioVersion)
             }
         }
         .buttonStyle(CoverPressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel(for: book))
+        .accessibilityLabel(accessibilityLabel(for: book, hasTextVersion: hasTextVersion,
+                                               hasAudioVersion: hasAudioVersion))
         .accessibilityAddTraits(selection?.wrappedValue.contains(book.id) == true ? .isSelected : [])
-        .accessibilityHint(selection == nil ? (library.inCloud.contains(book.id) ? "Opens the book’s page, where it can be downloaded" : "Opens the book")
+        .accessibilityHint(selection == nil ? (library.inCloud.contains(book.id) ? "Shows the book’s page, where it can be downloaded" : "Shows the book’s page, where it can be opened")
             : (selection?.wrappedValue.contains(book.id) == true ? "Double tap to deselect" : "Double tap to select"))
         .contextMenu { bookMenu(book) }
         // lifted off the wall and dropped on a shelf chip: the book's id is what travels (LibraryView files it)
@@ -297,18 +632,153 @@ struct BookGrid: View {
         .modifier(BookCellDialogs(book: book, restarting: $restarting, wantToRead: $wantToRead, removing: $removing))
     }
 
+    // MARK: Bookcase
+
+    /// The books standing as spines on paper shelves. A tap pulls a spine out under its shelf with its cover, title
+    /// and Read; a tap on the pulled book, or on its spine again, opens it. Taps tick while selecting.
+    private func bookcase(_ books: [Book], companions: [UUID: Bool]) -> some View {
+        let rows = shelfWidth > 0 ? bookcaseRows(books, width: shelfWidth) : []
+        return VStack(alignment: .leading, spacing: 26) {
+            if rows.isEmpty {
+                Color.clear.frame(height: 120)
+            } else {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .bottom, spacing: 3) {
+                            ForEach(row) { book in
+                                bookcaseSpine(book, hasAudioVersion: companions[book.id] == true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
+                        BookcaseShelf()
+                        if selection == nil, let pulled = row.first(where: { $0.id == pulledOut }) {
+                            bookcasePullout(pulled, hasAudioVersion: companions[pulled.id] == true)
+                                .padding(.top, 12)
+                                .transition(.asymmetric(
+                                    insertion: .move(edge: .top).combined(with: .opacity),
+                                    removal: .opacity))
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            if width > 0, abs(width - shelfWidth) > 0.5 { shelfWidth = width }
+        }
+        .ptAnimation(.spring(duration: 0.4, bounce: 0.12), value: pulledOut)
+    }
+
+    /// One spine on a bookcase shelf: a tap pulls it out, a second tap opens it, and select mode ticks it.
+    private func bookcaseSpine(_ book: Book, hasAudioVersion: Bool) -> some View {
+        let open = pulledOut == book.id && selection == nil
+        return Button {
+            if let selection {
+                toggle(book.id, in: selection)
+            } else if open {
+                // tapping a book opens its page, where its Read button opens it
+                router.detail = book
+            } else {
+                pulledOut = book.id
+            }
+        } label: {
+            BookSpine(book: book, tone: bookSpineTone(book), width: spineWidth(book), height: 148,
+                      inCloud: library.inCloud.contains(book.id),
+                      removed: library.hasNoFile(book) && book.fileRemoved,
+                      hasAudioVersion: hasAudioVersion,
+                      selected: selection?.wrappedValue.contains(book.id) == true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel(for: book, hasAudioVersion: hasAudioVersion))
+        .accessibilityAddTraits(selection?.wrappedValue.contains(book.id) == true ? .isSelected : [])
+        .accessibilityHint(selection == nil ? (open ? "Shows the book’s page" : "Shows the book’s cover")
+            : (selection?.wrappedValue.contains(book.id) == true ? "Double tap to deselect" : "Double tap to select"))
+        .contextMenu { bookMenu(book) }
+        .modifier(BookDrag(book: book, enabled: dragsToShelves && selection == nil))
+        .modifier(BookCellDialogs(book: book, restarting: $restarting, wantToRead: $wantToRead, removing: $removing))
+    }
+
+    /// The pulled-out book under its shelf.
+    private func bookcasePullout(_ book: Book, hasAudioVersion: Bool) -> some View {
+        let act = pulloutAction(book)
+        return BookcasePullout(book: book, cover: library.coverThumbnail(for: book, maxPixels: 320),
+                               action: act.label, symbol: act.symbol, hasAudioVersion: hasAudioVersion,
+                               info: { router.detail = book },
+                               open: { router.open(book, library: library) })
+        .contextMenu { bookMenu(book) }
+    }
+
+    /// The colour a book's spine is bound in: its cover's most prominent colour, or its jacket's cloth.
+    private func bookSpineTone(_ book: Book) -> Int {
+        if let cover = library.coverThumbnail(for: book, maxPixels: 160),
+           let tone = SpineTone.prominent(of: cover) { return tone }
+        return BookJacket.colour(title: book.title, author: book.author)
+    }
+
+    /// How thick a spine is: more pages make a thicker book; a book without print pages gets a steady small girth
+    /// from its title so a shelf of audiobooks is not a row of identical strips.
+    private func spineWidth(_ book: Book) -> CGFloat {
+        let pages = book.pages ?? 0
+        let girth = pages > 0 ? min(10, CGFloat(pages) / 60) : CGFloat(Self.stableHash(book.title) % 5)
+        return 26 + girth
+    }
+
+    /// The books, in order, cut into the shelves that fit the width: each spine and a small gap between them.
+    private func bookcaseRows(_ books: [Book], width: CGFloat) -> [[Book]] {
+        let gap: CGFloat = 3
+        let room = max(0, width - 8)
+        var rows: [[Book]] = []
+        var row: [Book] = []
+        var used: CGFloat = 0
+        for book in books {
+            let w = spineWidth(book)
+            if !row.isEmpty, used + gap + w > room {
+                rows.append(row)
+                row = [book]
+                used = w
+            } else {
+                if !row.isEmpty { used += gap }
+                row.append(book)
+                used += w
+            }
+        }
+        if !row.isEmpty { rows.append(row) }
+        return rows
+    }
+
+    private static func stableHash(_ text: String) -> Int {
+        text.utf16.reduce(0) { ($0 &* 31 &+ Int($1)) & 0x7FFF_FFFF }
+    }
+
+    /// What the pullout's one button says and shows: Read, Listen for an audiobook, or Download for a book still
+    /// in Google Drive.
+    private func pulloutAction(_ book: Book) -> (label: String, symbol: String) {
+        if library.inCloud.contains(book.id) { return ("Download", "icloud.and.arrow.down") }
+        if book.isAudio { return ("Listen", "headphones") }
+        return ("Read", "book")
+    }
+
+    private func toggle(_ id: UUID, in selection: Binding<Set<UUID>>) {
+        if selection.wrappedValue.contains(id) { selection.wrappedValue.remove(id) }
+        else { selection.wrappedValue.insert(id) }
+    }
+
     private var ticked: Bool { selection != nil }
 
-    private func gridCell(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool) -> some View {
+    private func gridCell(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool,
+                          hasAudioVersion: Bool) -> some View {
         // the art on disk, if this book has any: a generated jacket is not art
         let cover = library.coverThumbnail(for: book, maxPixels: 640)
         return VStack(alignment: .leading, spacing: 6) {
             BookCoverView(
                 book: book, cover: cover,
                 selected: selection.map { $0.wrappedValue.contains(book.id) },
-                missing: library.hasNoFile(book),
                 cloud: cloud,
-                hasTextVersion: hasTextVersion)
+                missing: library.hasNoFile(book),
+                hasTextVersion: hasTextVersion,
+                hasAudioVersion: hasAudioVersion)
                 // the book's page grows out of this cover, and goes back into it (iOS 18)
                 .ptZoomSource(book.id)
                 // and the book itself opens from it — off the shelf while it does (`BookOpeningLayer` draws it)
@@ -317,7 +787,7 @@ struct BookGrid: View {
             // a real jacket has no name printed on it, so the name goes under the cover where it always reads; a
             // generated jacket already names its book, and is not made to say it twice
             if cover != nil { coverName(book) }
-            // the ring on the cover says it is coming; this says how far
+            // the ribbon on the cover says it is coming; this says how far
             switch cloud {
             case let .downloading(fraction)?:
                 Text(fraction.map { "Downloading \(Int(($0 * 100).rounded()))%" } ?? "Downloading…")
@@ -349,7 +819,7 @@ struct BookGrid: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(book.title)
                 .font(.ptSerif(.footnote))
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .foregroundStyle(.primary)
             Text(book.author.isEmpty ? (book.series ?? "") : book.author)
@@ -360,14 +830,14 @@ struct BookGrid: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The row for list style: a small cover, the title, and the facts the grid
-    /// keeps in badges — progress, audio, cloud — as marks beside it.
-    private func listRow(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool) -> some View {
+    /// The row for list style: a small cover, the title, and the facts the grid keeps
+    /// as cover marks — progress, audio, cloud — as marks beside it.
+    private func listRow(_ book: Book, cloud: DriveDownloads.Badge?, hasTextVersion: Bool,
+                         hasAudioVersion: Bool) -> some View {
         HStack(spacing: 12) {
             ZStack(alignment: .topTrailing) {
                 BookCoverView(
-                    book: book, cover: library.coverThumbnail(for: book, maxPixels: 128),
-                    showsBadges: false)
+                    book: book, cover: library.coverThumbnail(for: book, maxPixels: 128), showsRibbons: false)
                     .ptZoomSource(book.id)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { covers[book.id] = $0 }
                     .opacity(router.opening?.book.id == book.id ? 0 : 1)
@@ -417,6 +887,9 @@ struct BookGrid: View {
                     if hasTextVersion {
                         Image(systemName: "doc.plaintext").foregroundStyle(Color.ptMuted)
                     }
+                    if hasAudioVersion {
+                        Image(systemName: "headphones").foregroundStyle(Color.ptMuted)
+                    }
                 }
                 .font(.caption2)
             }
@@ -453,6 +926,21 @@ struct BookGrid: View {
             } else {
                 Button { router.open(book, library: library) } label: {
                     Label(book.isAudio ? "Play" : "Read", systemImage: book.isAudio ? "play.fill" : "book.fill")
+                }
+            }
+            // the other edition under the same entry: its audiobook, or its ebook
+            if let other = library.companion(of: book), !library.hasNoFile(other) {
+                Button { router.openCompanion(of: book, in: library) } label: {
+                    Label(companionLabel(other), systemImage: other.isAudio ? "headphones" : "book.fill")
+                }
+            }
+            if book.isAudio, !library.inCloud.contains(book.id) {
+                // line it up: played next, or at the end of the queue
+                Button { AudioQueue.shared.add(book.id, next: true) } label: {
+                    Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
+                Button { AudioQueue.shared.add(book.id, next: false) } label: {
+                    Label("Add to Queue", systemImage: "text.badge.plus")
                 }
             }
             Menu {
@@ -510,20 +998,30 @@ struct BookGrid: View {
                     Label("Want to Read", systemImage: "bookmark")
                 }
             }
-            if book.bmStatus != BMShelfStatus.abandoned.rawValue {
-                Button { BookMaster.shared.moveToShelf(.abandoned, bookID: book.id, library: library) } label: {
-                    Label("Abandoned", systemImage: "pause.circle")
-                }
-            }
         }
     }
 
-    private func accessibilityLabel(for book: Book) -> String {
+    /// "Listen"/"Read" for the other edition under this book's entry, or "Download Audiobook"/"Download Ebook" when
+    /// it is still in Google Drive (its page then says how to get it).
+    private func companionLabel(_ other: Book) -> String {
+        if library.inCloud.contains(other.id) { return other.isAudio ? "Download Audiobook" : "Download Ebook" }
+        let p = other.progression ?? 0
+        if p >= BulkStatus.finishedMargin { return other.isAudio ? "Listen Again" : "Read Again" }
+        if p > 0.001 { return other.isAudio ? "Continue Listening" : "Continue Reading" }
+        return other.isAudio ? "Listen" : "Read"
+    }
+
+    private func accessibilityLabel(for book: Book, hasTextVersion: Bool = false,
+                                    hasAudioVersion: Bool = false) -> String {
         var parts = [book.title]
         if !book.author.isEmpty { parts.append("by \(book.author)") }
         if book.isAudio { parts.append("audiobook") }
+        if hasAudioVersion { parts.append("has an audiobook") }
+        if hasTextVersion { parts.append("has a text version") }
         if book.setAside { parts.append("set aside") }
-        if let p = book.progression, p > 0 { parts.append("\(Int((p * 100).rounded())) percent") }
+        if let p = book.progression, p > 0 {
+            parts.append(p >= BulkStatus.finishedMargin ? "finished" : "\(Int((p * 100).rounded())) percent")
+        }
         if library.hasNoFile(book) { parts.append(book.fileRemoved ? "file removed" : "file missing") }
         if library.inCloud.contains(book.id) { parts.append("in Google Drive, not downloaded") }
         return parts.joined(separator: ", ")

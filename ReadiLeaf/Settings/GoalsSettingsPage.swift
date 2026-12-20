@@ -24,6 +24,7 @@ struct GoalsSettingsPage: View {
                 Text("The Read tab’s goal card fills towards the day’s goal, and celebrates once a day when it’s reached.")
             }
             YearGoalSection()
+            MonthGoalSection()
             Section {
                 Toggle("Track reading time on this iPhone", isOn: $statsTracking)
             } header: {

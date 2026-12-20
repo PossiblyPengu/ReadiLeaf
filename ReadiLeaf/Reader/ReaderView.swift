@@ -19,6 +19,11 @@ struct ReaderView: View {
     @State private var showPage = false
     @State private var showLight = false
     @State private var showStory = false
+    /// The bookmark whose note and colour are being named (held from the bookmark button, or a row in Contents).
+    @State private var namingBookmark: Bookmark?
+    /// A bookmark from the Contents list to name once Contents has gone: the sheet is a sheet too, and two at once are
+    /// refused.
+    @State private var bookmarkAfterContents: Bookmark?
     /// The scrubber's value while the finger is on it (or until the page catches up).
     @State private var scrubbing: Double?
     @AppStorage("readerShowsTimeLeft") private var showsTimeLeft = false
@@ -159,6 +164,7 @@ struct ReaderView: View {
     private var sheetUp: Bool {
         if showContents || showSettings || showVoices || showStory { return true }
         if showLight || showGoTo || showPage { return true }
+        if namingBookmark != nil { return true }
         if exportFile != nil || model.footnote != nil || model.editingHighlight != nil { return true }
         return model.pronouncing != nil || model.askingWho != nil || model.picked != nil
     }
@@ -197,7 +203,11 @@ struct ReaderView: View {
             .task {
                 await model.open()
                 // coming back to the tab starts a new sitting; beginSession is a no-op while one runs
-                if model.phase == .ready { model.beginSession() }
+                if model.phase == .ready {
+                    model.beginSession()
+                    // Night Light's schedule, looked at as the page opens: lit inside its window, given back outside it
+                    model.refreshNightLight()
+                }
             }
             .onChange(of: model.settings) { _, _ in model.applySettings() }
             .onChange(of: model.settings.keepAwake) { _, _ in keepAwake(true) }
@@ -213,6 +223,15 @@ struct ReaderView: View {
                     try? await Task.sleep(for: .seconds(300))
                     guard !Task.isCancelled else { break }
                     model.refreshNight()
+                }
+            }
+            // Night Light's schedule, looked at every half minute while the reader is open: the page lights inside its
+            // window and gives the light back outside it
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(30))
+                    guard !Task.isCancelled else { break }
+                    model.refreshNightLight()
                 }
             }
             .onAppear {
@@ -349,6 +368,9 @@ struct ReaderView: View {
                 if let highlight = editAfterContents {
                     editAfterContents = nil
                     model.editingHighlight = highlight
+                } else if let bookmark = bookmarkAfterContents {
+                    bookmarkAfterContents = nil
+                    namingBookmark = bookmark
                 }
             }) {
                 contentsSheet.preferredColorScheme(scheme)
@@ -415,6 +437,12 @@ struct ReaderView: View {
                     bookAuthor: model.book.author,
                     cardTheme: model.activeSettings.theme
                 )
+                .preferredColorScheme(scheme)
+            }
+            .sheet(item: $namingBookmark, onDismiss: model.revealChrome) { bookmark in
+                BookmarkNoteSheet(bookmark: bookmark, place: namingPlace(bookmark)) { color, note in
+                    model.setBookmarkNote(bookmark.id, note: note, color: color)
+                }
                 .preferredColorScheme(scheme)
             }
             .alert("ReadiLeaf", isPresented: Binding(
@@ -547,6 +575,16 @@ struct ReaderView: View {
                         model.isCurrentLocationBookmarked ? "bookmark.fill" : "bookmark",
                         label: model.isCurrentLocationBookmarked ? "Remove bookmark" : "Add bookmark"
                     ) { model.toggleBookmark(); model.revealChrome() }
+                    // held, it names the page's bookmark: its note and its colour
+                    .contextMenu {
+                        Button {
+                            model.holdChrome()
+                            namingBookmark = model.bookmarkHereForEditing()
+                        } label: {
+                            Label(model.bookmarkHere?.note == nil ? "Add a Note…" : "Edit Note…", systemImage: "text.bubble")
+                        }
+                    }
+                    .accessibilityAction(named: "Note and Colour") { namingBookmark = model.bookmarkHereForEditing() }
                     toolButton("list.bullet", label: "Contents, bookmarks and highlights") { model.holdChrome(); showContents = true }
                     moreMenu
                 }
@@ -888,6 +926,13 @@ struct ReaderView: View {
         router.open(audio, library: library)
     }
 
+    /// Where a bookmark is, said in the sheet that names it: the bookmark's chapter, or its passage, and how far it
+    /// is through the book.
+    private func namingPlace(_ bookmark: Bookmark) -> String {
+        guard let p = bookmark.progression, p > 0 else { return bookmark.title }
+        return "\(bookmark.title) · \(Int((min(max(p, 0), 1) * 100).rounded()))%"
+    }
+
     private func toolButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
@@ -977,6 +1022,12 @@ struct ReaderView: View {
                                         Label {
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(bm.title).lineLimit(1)
+                                                if let note = bm.note, !note.isEmpty {
+                                                    Text(note)
+                                                        .font(.caption)
+                                                        .foregroundStyle(Color.ptMuted)
+                                                        .lineLimit(2)
+                                                }
                                                 if let p = bm.progression {
                                                     Text("\(Int((p * 100).rounded()))% through")
                                                         .font(.caption)
@@ -985,10 +1036,25 @@ struct ReaderView: View {
                                             }
                                         } icon: {
                                             Image(systemName: "bookmark.fill")
+                                                .foregroundStyle(BookmarkNote.colour(bm).color)
                                         }
                                         .foregroundStyle(.primary)
                                     }
+                                    // a bookmark's note and colour, without leaving the list: the sheet opens when
+                                    // this one has gone (`editAfterContents`'s way — two at once are refused)
+                                    .contextMenu {
+                                        Button {
+                                            nameBookmark(bm)
+                                        } label: {
+                                            Label(BookmarkNote.label(bm.note), systemImage: "text.bubble")
+                                        }
+                                        colourMenu(bm)
+                                    }
                                     .swipeActions {
+                                        Button { nameBookmark(bm) } label: {
+                                            Label(BookmarkNote.label(bm.note), systemImage: "text.bubble")
+                                        }
+                                        .tint(.ptDenim)
                                         Button(role: .destructive) { model.removeBookmark(bm) } label: {
                                             Label("Delete", systemImage: "trash")
                                         }
@@ -1036,6 +1102,28 @@ struct ReaderView: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    /// Name a bookmark from the Contents list: the sheet opens once the list has gone.
+    private func nameBookmark(_ bm: Bookmark) {
+        bookmarkAfterContents = bm
+        showContents = false
+    }
+
+    /// Recolour a bookmark from its row, without the sheet: the standard yellow is kept as no colour (`BookmarkNote`).
+    private func colourMenu(_ bm: Bookmark) -> some View {
+        Menu {
+            let current = BookmarkNote.colour(bm)
+            ForEach(HighlightColor.allCases) { choice in
+                Button {
+                    model.setBookmarkNote(bm.id, note: bm.note, color: choice)
+                } label: {
+                    Label(choice.label, systemImage: current == choice ? "checkmark.circle.fill" : "circle.fill")
+                }
+            }
+        } label: {
+            Label("Change Colour", systemImage: "paintpalette")
+        }
     }
 
     private func highlightRow(_ hl: Highlight) -> some View {

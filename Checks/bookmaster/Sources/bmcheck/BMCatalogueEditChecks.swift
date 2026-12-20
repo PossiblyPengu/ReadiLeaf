@@ -51,10 +51,41 @@ func runCatalogueEditChecks() {
     fuzzy.year = "c. 1965"
     check("a year that is not a number cannot be sent", BMCatalogueEdit.changes(from: before, to: fuzzy)["published_year"] == nil)
 
+    // the blurb and the genres go over too — trimmed, capped and tidied — and are cleared only by clearing them
+    var described = before
+    described.bookDescription = "  A desert planet.  "
+    let blurb = BMCatalogueEdit.changes(from: before, to: described)
+    check("a blurb is sent trimmed, and only it", blurb.count == 1 && blurb["description"] as? String == "A desert planet.", "\(blurb)")
+    var rewritten = described
+    rewritten.bookDescription = "A desert planet, and a worm."
+    check("a rewritten blurb goes over as it was written",
+          BMCatalogueEdit.changes(from: described, to: rewritten)["description"] as? String == "A desert planet, and a worm.")
+    var unblurbed = described
+    unblurbed.bookDescription = nil
+    check("a cleared blurb is cleared there too", BMCatalogueEdit.changes(from: described, to: unblurbed)["description"] is NSNull)
+    var long = before
+    long.bookDescription = String(repeating: "x", count: 6_000)
+    let capped = BMCatalogueEdit.changes(from: before, to: long)["description"] as? String
+    check("a blurb longer than BookMaster takes is capped, not refused", capped?.count == BMCatalogueEdit.maxBlurb, "\(capped?.count ?? -1)")
+
+    var tagged = before
+    tagged.genres = [" Science Fiction ", "Classics", "science fiction", ""]
+    let genreChange = BMCatalogueEdit.changes(from: before, to: tagged)
+    check("genres go as a trimmed list without repeats",
+          genreChange.count == 1 && genreChange["genres"] as? [String] == ["Science Fiction", "Classics"], "\(genreChange)")
+    var untagged = tagged
+    untagged.genres = []
+    let clearedGenres = BMCatalogueEdit.changes(from: tagged, to: untagged)
+    check("clearing the genres clears them there too", clearedGenres["genres"] as? [String] == [], "\(clearedGenres)")
+    check("the field typed in Edit Details reads commas and semicolons",
+          BMCatalogueEdit.typed("Fantasy, Science Fiction; fantasy, ") == ["Fantasy", "Science Fiction"]
+          && BMCatalogueEdit.typed("  ") == [])
+
     // the write: the change laid over the row as BookMaster has it
     let row: [String: Any] = [
         "id": "b1", "title": "Dune (BookMaster's own)", "author": "Frank Herbert", "total_pages": 412, "published_year": 1965,
         "isbn": "9780441172719", "genres": "[\"Science Fiction\",\"Classics\"]",
+        "description": "BookMaster's own blurb.",
         "cover_url": "https://covers.openlibrary.org/b/id/1-L.jpg",
     ]
     let w = BMCatalogueEdit.merged(["total_pages": 500], onto: row)
@@ -62,9 +93,17 @@ func runCatalogueEditChecks() {
           && w?["author"] as? String == "Frank Herbert" && w?["published_year"] as? Int == 1965 && w?["isbn"] as? String == "9780441172719", "\(String(describing: w))")
     check("the change is laid over it", w?["total_pages"] as? Int == 500 && w?["book_id"] as? String == "b1")
     check("its genres are sent back, or the write would clear them", w?["genres"] as? [String] == ["Science Fiction", "Classics"], "\(String(describing: w?["genres"]))")
+    check("…and its blurb", w?["description"] as? String == "BookMaster's own blurb.", "\(String(describing: w?["description"]))")
     check("…and its cover link", w?["cover_url"] as? String == "https://covers.openlibrary.org/b/id/1-L.jpg")
-    let cleared2 = BMCatalogueEdit.merged(["isbn": NSNull(), "published_year": NSNull()], onto: row)
-    check("a cleared fact is cleared in the write", cleared2?["isbn"] is NSNull && cleared2?["published_year"] is NSNull)
+    let blurbed = BMCatalogueEdit.merged(["description": "A new blurb.", "genres": ["Fantasy"]], onto: row)
+    check("a blurb and genres the reader changed go over",
+          blurbed?["description"] as? String == "A new blurb." && blurbed?["genres"] as? [String] == ["Fantasy"],
+          "\(String(describing: blurbed))")
+    let unblurbed2 = BMCatalogueEdit.merged(["description": NSNull()], onto: row)
+    check("a cleared blurb is cleared in the write", unblurbed2?["description"] is NSNull
+          && unblurbed2?["genres"] as? [String] == ["Science Fiction", "Classics"], "\(String(describing: unblurbed2))")
+    let cleaned2 = BMCatalogueEdit.merged(["isbn": NSNull(), "published_year": NSNull()], onto: row)
+    check("a cleared fact is cleared in the write", cleaned2?["isbn"] is NSNull && cleaned2?["published_year"] is NSNull)
     check("genres read as a list too", BMCatalogueEdit.genres(["A", " B ", 3, ""]) == ["A", "B"])
     check("a link of plain http is upgraded; one that is neither is not sent",
           BMCatalogueEdit.coverLink("http://books.google.com/x.jpg") as? String == "https://books.google.com/x.jpg"

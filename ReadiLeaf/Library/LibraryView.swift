@@ -7,8 +7,23 @@ struct LibraryView: View {
     @Environment(AppRouter.self) private var router
     @AppStorage("librarySort") private var sortOrder = LibraryStore.SortOrder.recent.rawValue
     @AppStorage("libraryShelf") private var shelfKey = LibraryView.allKey
-    /// One book per line instead of a wall of covers — kept between launches.
-    @AppStorage("libraryListView") private var listView = false
+    /// How the shelf is laid out — covers, one per line, or a bookcase of spines — kept between launches.
+    @AppStorage("libraryLayout") private var layoutRaw = ""
+    /// The old list switch, read only until a layout is chosen, so an install already showing the list stays on it.
+    @AppStorage("libraryListView") private var legacyListView = false
+
+    /// The layout in use: the chosen one, else what the old list switch said.
+    private var layout: LibraryLayout {
+        LibraryLayout(rawValue: layoutRaw) ?? (legacyListView ? .list : .covers)
+    }
+
+    private var layoutChoice: Binding<LibraryLayout> {
+        Binding(get: { layout }, set: { layoutRaw = $0.rawValue })
+    }
+
+    /// Whether the wall gathers its series by themselves — each series of more than one volume under its own name.
+    /// On until turned off: a library of series reads as series, and a book outside one stays in the wall.
+    @AppStorage("libraryGroupSeries") private var groupSeries = true
 
     // select mode
     @State private var selecting = false
@@ -34,6 +49,8 @@ struct LibraryView: View {
     @State private var authorFilter: String?
     /// The books just added, said at the bottom for a few seconds (`AppRouter.justAdded`).
     @State private var addedNote: [UUID] = []
+    /// What Queue the Series did, said at the bottom for a few seconds: how many audiobooks went on the line.
+    @State private var queueNote: String?
     @State private var showCatalogs = false
     /// The field for a book's link (`LinkBookSheet`).
     @State private var showLink = false
@@ -41,6 +58,8 @@ struct LibraryView: View {
     @State private var showDownloads = false
     /// Every bookmark in every book, from the toolbar's ⋯ menu.
     @State private var showBookmarks = false
+    /// The shelf being put in the reader's own order (`ShelfArrangeView`).
+    @State private var arranging: ShelfArrangeTarget?
     private let downloads = DriveDownloads.shared
     private let links = LinkDownload.shared
     /// Removing the ticked books is being asked — over the select bar's Remove, not the middle of the screen.
@@ -94,18 +113,39 @@ struct LibraryView: View {
     private static var allSmart: [(key: String, label: String, includes: (Book) -> Bool)] { smartShelves + laterShelves }
 
     private var order: LibraryStore.SortOrder {
-        LibraryStore.SortOrder(rawValue: sortOrder) ?? .recent
+        // the reader's own order is only a shelf's: anywhere else, the last real sort stands
+        let chosen = LibraryStore.SortOrder(rawValue: sortOrder) ?? .recent
+        if chosen == .yours, library.shelfOrder(activeShelfKey) == nil { return .recent }
+        return chosen
+    }
+
+    /// Whether the shelf being shown is one the reader made, and so can be arranged.
+    private var arrangesShelf: Bool { library.shelves.contains(activeShelfKey) && authorFilter == nil }
+
+    /// The orders the sort menu offers: the reader's own for a shelf they arranged, and never for the whole library.
+    private var offeredOrders: [LibraryStore.SortOrder] {
+        var orders = LibraryStore.SortOrder.allCases.filter { $0 != .yours }
+        if library.shelfOrder(activeShelfKey) != nil {
+            orders.insert(.yours, at: 0)
+        }
+        return orders
     }
 
     private var shelfKeys: [String] {
-        let upNext = library.books.contains { $0.bmUpNext == true }
-        let series = library.books.contains { $0.series != nil }
+        let upNext = entries.contains { $0.bmUpNext == true }
+        let series = entries.contains { $0.series != nil }
         func useful(_ shelves: [(key: String, label: String, includes: (Book) -> Bool)]) -> [String] {
             shelves.filter { shelf in
-                let n = library.books.filter(shelf.includes).count
+                // the two kinds under one entry: each kind's shelf shows while both kinds are in the library
+                if shelf.key == "~books" || shelf.key == "~audio" {
+                    let audio = library.books.contains { $0.isAudio }, text = library.books.contains { !$0.isAudio }
+                    return audio && text
+                }
+                let list = entries(for: shelf.key)
+                let n = list.filter(shelf.includes).count
                 // a book set aside is its own mark: the shelf shows while any book is on it, even all of them
                 if shelf.key == Self.setAsideKey { return n > 0 }
-                return n > 0 && n < library.books.count
+                return n > 0 && n < list.count
             }.map(\.key)
         }
         return [Self.allKey] + useful(Self.smartShelves) + (series ? [Self.seriesKey] : []) + (upNext ? [Self.upNextKey] : [])
@@ -130,15 +170,15 @@ struct LibraryView: View {
     /// the search/status/type filters the grid then applies.
     private func shelfCount(_ key: String) -> Int {
         switch key {
-        case Self.allKey: return library.books.count
-        case Self.upNextKey: return library.books.filter { $0.bmUpNext == true }.count
+        case Self.allKey: return entries.count
+        case Self.upNextKey: return entries.filter { $0.bmUpNext == true }.count
         // how many series, not books
-        case Self.seriesKey: return Set(library.books.compactMap { $0.series.map(SeriesShelf.key) }).count
+        case Self.seriesKey: return Set(entries.compactMap { $0.series.map(SeriesShelf.key) }).count
         default:
             if let smart = Self.allSmart.first(where: { $0.key == key }) {
-                return library.books.filter(smart.includes).count
+                return entries(for: key).filter(smart.includes).count
             }
-            return library.books.filter { $0.collections.contains(key) }.count
+            return entries.filter { library.isFiled($0, on: key) }.count
         }
     }
 
@@ -150,12 +190,44 @@ struct LibraryView: View {
     /// letter or none draws no passages under the books and no waiting line for them.
     private var searchingText: Bool { LibrarySearch.looksThrough(query) }
 
+    /// The shelf's own kind when it is one kind alone — the Audiobooks shelf shows the audiobooks under their
+    /// entries, the Books shelf and the text shelves their ebooks — so each still shows its own edition; nil elsewhere.
+    private var shelfAudioOnly: Bool? {
+        guard !searching, authorFilter == nil else { return nil }
+        switch activeShelfKey {
+        case "~audio": return true
+        case "~books", "~long", "~short": return false
+        default: return nil
+        }
+    }
+
+    /// The entries a shelf is browsed from: the Audiobooks shelf from the audiobooks, the Books shelf and the text
+    /// shelves from the ebooks, and the rest from the edition that stands for both (`LibraryStore.shelfBooks`).
+    private func entries(for key: String) -> [Book] {
+        switch key {
+        case "~audio": return library.shelfBooks(audioOnly: true)
+        case "~books", "~long", "~short": return library.shelfBooks(audioOnly: false)
+        default: return library.shelfBooks()
+        }
+    }
+
+    /// The books this shelf shows, before its chips and counts: an ebook and its audiobook stay under one entry
+    /// (`LibraryStore.shelfBooks`), and a PDF's text version stays under its PDF.
+    private var entries: [Book] { library.shelfBooks() }
+
+    /// The books searched: `entries` under the shelf's kind when it is one kind alone.
+    private var searchingEntries: [Book] { library.shelfBooks(audioOnly: shelfAudioOnly) }
+
     private var visible: [Book] {
         var list = library.sortedBooks(order: order, query: query)
+        // a shelf arranged by hand is read in that order, and in both the grid and the bookcase
+        if order == .yours, let arranged = library.shelfOrder(activeShelfKey) {
+            list = BookSort.inOrder(list, order: arranged)
+        }
+        // an ebook and its audiobook live under one entry, as a PDF's text version does under its PDF: one card, never two
+        let shown = Set(searchingEntries.map(\.id))
+        list = list.filter { shown.contains($0.id) }
         guard !searching else { return list }
-        // a PDF's text version is reached from the PDF (its cover is badged for it), not a second card on the shelf
-        let ids = Set(library.books.map(\.id))
-        list = list.filter { book in book.textVersionOf.map { !ids.contains($0) } ?? true }
         // an author's books are all of theirs, whichever shelf was chosen
         if let authorFilter { return list.filter { BMShelf.sameAuthor(authorFilter, $0.author) } }
         switch activeShelfKey {
@@ -166,7 +238,7 @@ struct LibraryView: View {
             if let smart = Self.allSmart.first(where: { $0.key == activeShelfKey }) {
                 list = list.filter(smart.includes)
             } else {
-                list = list.filter { $0.collections.contains(activeShelfKey) }
+                list = list.filter { library.isFiled($0, on: activeShelfKey) }
             }
         }
         return list
@@ -200,7 +272,13 @@ struct LibraryView: View {
                 // selecting takes over the bottom edge — the dock steps aside for the select bar
                 .ptDockHidden(selecting)
                 .safeAreaInset(edge: .bottom) {
-                    if selecting { selectionBar } else if !addedNote.isEmpty { addedBanner }
+                    if selecting {
+                        selectionBar
+                    } else if !addedNote.isEmpty {
+                        addedBanner
+                    } else if let queueNote {
+                        queuedBanner(queueNote)
+                    }
                 }
                 .overlay { if let finding { findingCard(finding) } }
             ))
@@ -236,6 +314,7 @@ struct LibraryView: View {
             .sheet(isPresented: $showLink) { LinkBookSheet(address: Self.debugLinkAddress) { showCatalogs = true } }
             .sheet(isPresented: $showDownloads) { DownloadsSheet() }
             .sheet(isPresented: $showBookmarks) { BookmarksSheet() }
+            .sheet(item: $arranging) { ShelfArrangeView(shelf: $0.shelf) }
             // the misses "Find Details" couldn't match, one lookup sheet at a time
             #if DEBUG
             // the simulator run's photograph of this sheet: a fixed answer set, no network
@@ -284,6 +363,12 @@ struct LibraryView: View {
                 selected = selected.intersection(Set(ids))
                 if ids.isEmpty { selecting = false }
             }
+            // a shelf's own order gone with it (deleted or renamed elsewhere): the sort falls back, not on a dead choice
+            .onChange(of: library.shelfOrders) { _, _ in
+                if sortOrder == LibraryStore.SortOrder.yours.rawValue, library.shelfOrder(activeShelfKey) == nil {
+                    sortOrder = LibraryStore.SortOrder.recent.rawValue
+                }
+            }
             .onChange(of: router.librarySearch, initial: true) { _, search in
                 guard let search else { return }
                 router.librarySearch = nil
@@ -306,6 +391,10 @@ struct LibraryView: View {
             .task(id: addedNote) {
                 guard !addedNote.isEmpty, (try? await Task.sleep(nanoseconds: 6_000_000_000)) != nil else { return }
                 withAnimation(.smooth) { addedNote = [] }
+            }
+            .task(id: queueNote) {
+                guard queueNote != nil, (try? await Task.sleep(nanoseconds: 4_000_000_000)) != nil else { return }
+                withAnimation(.smooth) { queueNote = nil }
             }
             // the words in the books, looked for a moment after the typing settles — a newer query stops the older
             .task(id: query) {
@@ -367,29 +456,84 @@ struct LibraryView: View {
         }
     }
 
-    /// The books themselves: one series at a time on the series shelf, one run per series in series order, else
-    /// the wall of covers — or the way out of an empty one.
+    /// The books themselves: one series at a time on the series shelf, one run per series in series order, else —
+    /// with the series gathered — each series of more than one volume under its own name and the books outside one
+    /// after it, else the wall of covers — or the way out of an empty one.
     @ViewBuilder
     private func booksColumn(_ books: [Book]) -> some View {
+        // the books with no file here, worked out once for the page: no series heading offers to queue them
+        let away = away
         if !books.isEmpty {
             if activeShelfKey == Self.seriesKey, authorFilter == nil, !searching {
-                ForEach(SeriesShelf.groups(books)) { series in seriesSection(series) }
+                ForEach(SeriesShelf.groups(books)) { series in seriesSection(series, away: away) }
             } else if order == .series, !searching {
                 // a series together, under its name
+                let grouped = SeriesShelf.groups(books)
                 ForEach(seriesSections(books), id: \.title) { section in
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(section.title).font(.ptDisplay(.title3)).padding(.horizontal, 18)
-                        BookGrid(books: section.books, selection: selecting ? $selected : nil, listStyle: listView,
+                        runHeading(section, grouped: grouped, away: away)
+                        BookGrid(books: section.books, selection: selecting ? $selected : nil, layout: layout,
                                  dragsToShelves: true)
+                            .padding(.horizontal, 18)
                     }
                 }
+            } else if groupSeries, order != .yours, !searching, authorFilter == nil {
+                gathered(books, away: away)
             } else {
                 // the wall keeps a margin from the edges of the screen — a cover cut by the bezel is no cover
-                BookGrid(books: books, selection: selecting ? $selected : nil, listStyle: listView, dragsToShelves: true)
+                BookGrid(books: books, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
                     .padding(.horizontal, 18)
             }
         } else if !searching {
             emptyShelf
+        }
+    }
+
+    /// The books with no file here to play: still in Google Drive, or their file has gone from the phone. An audiobook
+    /// there cannot join the line.
+    private var away: Set<UUID> { library.awayIDs }
+
+    /// The wall with its series gathered: every series of more than one volume under its own name, in reading order
+    /// — with what comes next — and the books outside such a series after them, in the order chosen. A series of a
+    /// single volume is no group to make: its book stays in the wall. A shelf put in the reader's own order is never
+    /// gathered: the order arranged is the one shown.
+    private func gathered(_ books: [Book], away: Set<UUID>) -> some View {
+        let split = SeriesShelf.gathered(books)
+        return VStack(alignment: .leading, spacing: 24) {
+            ForEach(split.series) { series in seriesSection(series, away: away) }
+            if !split.rest.isEmpty {
+                if !split.series.isEmpty {
+                    Text("Other books")
+                        .font(.ptDisplay(.title3))
+                        .foregroundStyle(Color.ptMuted)
+                        .padding(.horizontal, 18)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                BookGrid(books: split.rest, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
+                    .padding(.horizontal, 18)
+            }
+        }
+    }
+
+    /// A run's heading in series order: a series' own, with its hold menu when two or more of its audiobooks are on
+    /// the phone — or the plain "Other books".
+    @ViewBuilder
+    private func runHeading(_ section: (title: String, books: [Book]), grouped: [SeriesShelf.Series],
+                            away: Set<UUID>) -> some View {
+        let heading = Text(section.title)
+            .font(.ptDisplay(.title3))
+            .padding(.horizontal, 18)
+            .accessibilityAddTraits(.isHeader)
+        let key = section.books.first?.series.map(SeriesShelf.key)
+        if let series = key.flatMap({ k in grouped.first { $0.key == k } }),
+           SeriesShelf.audiobooks(everyEdition(of: series), away: away).count >= 2 {
+            heading.contextMenu {
+                Button { queue(series) } label: {
+                    Label("Queue the Series", systemImage: "text.badge.plus")
+                }
+            }
+        } else {
+            heading
         }
     }
 
@@ -582,17 +726,28 @@ struct LibraryView: View {
     private static func countNoun(_ key: String) -> String { key == seriesKey ? "series" : "books" }
 
     /// One series: its name, how many of its volumes are read, a way straight into the next, and its books in order.
-    private func seriesSection(_ series: SeriesShelf.Series) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(series.name).font(.ptDisplay(.title3))
-                Spacer(minLength: 8)
-                Text(series.finished == series.volumes ? "All \(series.volumes) read" : "\(series.finished) of \(series.volumes) read")
-                    .font(.ptFolio(.caption))
-                    .foregroundStyle(Color.ptMuted)
+    /// Held, the heading queues the series' audiobooks — when two or more of them are on the phone.
+    private func seriesSection(_ series: SeriesShelf.Series, away: Set<UUID>) -> some View {
+        let all = everyEdition(of: series)
+        let heading = HStack(alignment: .firstTextBaseline) {
+            Text(series.name).font(.ptDisplay(.title3))
+            Spacer(minLength: 8)
+            Text(series.finished == series.volumes ? "All \(series.volumes) read" : "\(series.finished) of \(series.volumes) read")
+                .font(.ptFolio(.caption))
+                .foregroundStyle(Color.ptMuted)
+        }
+        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 18)
+        return VStack(alignment: .leading, spacing: 10) {
+            if SeriesShelf.audiobooks(all, away: away).count >= 2 {
+                heading.contextMenu {
+                    Button { queue(series) } label: {
+                        Label("Queue the Series", systemImage: "text.badge.plus")
+                    }
+                }
+            } else {
+                heading
             }
-            .accessibilityElement(children: .combine)
-            .padding(.horizontal, 18)
             if let next = series.next, !selecting {
                 Button { router.open(next, library: library) } label: {
                     Label {
@@ -606,8 +761,27 @@ struct LibraryView: View {
                 .tint(.ptAccent)
                 .accessibilityHint(SeriesShelf.place(of: next) ?? "")
             }
-            BookGrid(books: series.books, selection: selecting ? $selected : nil, listStyle: listView, dragsToShelves: true)
+            BookGrid(books: series.books, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
+                .padding(.horizontal, 18)
         }
+    }
+
+    /// Queue the Series: the series' audiobooks on the phone, not yet finished, go on the line after what is already
+    /// waiting — in reading order — and the note says how many went on it.
+    private func queue(_ series: SeriesShelf.Series) {
+        let books = SeriesShelf.queueable(everyEdition(of: series), away: away)
+        let count = AudioQueue.shared.addSeries(books.map(\.id))
+        let note = count == 0
+            ? "Nothing left to queue — every audiobook of \(series.name) is finished"
+            : "Queued \(count == 1 ? "1 audiobook" : "\(count) audiobooks") of \(series.name)"
+        withAnimation(.smooth) { queueNote = note }
+        AccessibilityNotification.Announcement(note).post()
+    }
+
+    /// The series with every edition of its volumes (`SeriesShelf`), including the companion editions that live
+    /// under the shelf's own entries: what its audiobooks are counted and queued from, and its volumes by.
+    private func everyEdition(of series: SeriesShelf.Series) -> SeriesShelf.Series {
+        SeriesShelf.groups(library.books).first { $0.key == series.key } ?? series
     }
 
     /// The books, already in series order, cut into one run per series (the rest under "Other books").
@@ -676,6 +850,19 @@ struct LibraryView: View {
                     }
                     .accessibilityLabel("\(shelfLabel(key)), \(shelfCount(key)) \(Self.countNoun(key))")
                     .accessibilityAddTraits(active ? .isSelected : [])
+                    // a shelf of the reader's own: held, it offers to be arranged
+                    .contextMenu {
+                        if library.shelves.contains(key) {
+                            Button {
+                                shelfKey = key
+                                authorFilter = nil
+                                sortOrder = LibraryStore.SortOrder.yours.rawValue
+                                arranging = ShelfArrangeTarget(shelf: key)
+                            } label: {
+                                Label("Arrange Shelf…", systemImage: "hand.draw")
+                            }
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 18)
@@ -827,9 +1014,26 @@ struct LibraryView: View {
         }
     }
 
+    /// What Queue the Series did, said at the bottom for a few seconds: how many audiobooks went on the line.
+    private func queuedBanner(_ message: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "text.badge.plus").foregroundStyle(Color.ptAccent)
+            Text(message)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .ptGlass(in: Capsule())
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
     /// The author being shown, at the head of the strip: the ✕ goes back to all books.
     private func authorStripChip(_ author: String) -> some View {
-        let count = library.books.filter { BMShelf.sameAuthor(author, $0.author) && $0.textVersionOf == nil }.count
+        let count = entries.filter { BMShelf.sameAuthor(author, $0.author) }.count
         return Button { showAll() } label: {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "xmark").font(.caption2.weight(.bold))
@@ -911,14 +1115,44 @@ struct LibraryView: View {
                 // sorting and how the shelf is laid out — nothing else (filters are the chips)
                 Menu {
                     Picker("Sort", selection: $sortOrder) {
-                        ForEach(LibraryStore.SortOrder.allCases) { o in
+                        ForEach(offeredOrders) { o in
                             Text(o.label).tag(o.rawValue)
                         }
                     }
                     Divider()
-                    Button { listView.toggle() } label: {
-                        Label(listView ? "Show as Covers" : "Show as List",
-                              systemImage: listView ? "square.grid.2x2" : "list.bullet")
+                    // the layout in a menu of its own, named as it stands — the bookcase can be turned on from here
+                    Menu {
+                        ForEach(LibraryLayout.allCases) { choice in
+                            Button { layoutRaw = choice.rawValue } label: {
+                                if choice == layout {
+                                    Label(choice.label, systemImage: "checkmark")
+                                } else {
+                                    Label(choice.label, systemImage: choice.symbol)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("Layout: \(layout.label)", systemImage: layout.symbol)
+                    }
+                    Button {
+                        groupSeries.toggle()
+                    } label: {
+                        if groupSeries {
+                            Label("Group by Series", systemImage: "checkmark")
+                        } else {
+                            Text("Group by Series")
+                        }
+                    }
+                    // a shelf of the reader's own can be put in the order they want it in
+                    if arrangesShelf {
+                        Divider()
+                        Button {
+                            // the shelf reads in that order from here: the arrangement just made is what is shown
+                            sortOrder = LibraryStore.SortOrder.yours.rawValue
+                            arranging = ShelfArrangeTarget(shelf: activeShelfKey)
+                        } label: {
+                            Label("Arrange Shelf…", systemImage: "hand.draw")
+                        }
                     }
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
@@ -1204,9 +1438,18 @@ struct LibraryView: View {
     private func applyReview(_ candidate: MetadataCandidate, to id: UUID, coverOnly: Bool) {
         guard let book = library.books.first(where: { $0.id == id }) else { return }
         if !coverOnly {
-            library.mutate(id) { MetadataLookup.fillMissing(&$0, from: candidate) }
+            var changes: [String: Any] = [:]
+            library.mutate(id) { current in
+                let before = current
+                MetadataLookup.fillMissing(&current, from: candidate)
+                changes = BMCatalogueEdit.changes(from: before, to: current)
+            }
             if let pin = candidate.bookmasterId, book.bookmasterId == nil {
                 library.updateBookMaster(id) { $0.bookmasterId = pin }
+            }
+            // what the pick filled — its blurb and genres too — goes on to BookMaster's catalogue row for the book
+            if let pin = library.books.first(where: { $0.id == id })?.bookmasterId, !changes.isEmpty {
+                Task { await BookMaster.shared.pushCatalogueEdit(pin: pin, changes: changes) }
             }
         }
         // the jacket is fetched off the pick — the callback itself stays synchronous

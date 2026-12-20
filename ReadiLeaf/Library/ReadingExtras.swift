@@ -8,12 +8,16 @@ struct ReadingGoalCard: View {
     static let dailyChoices = [10, 15, 20, 30, 45, 60]
     /// The week's, in minutes (offered as hours); none is off.
     static let weeklyChoices = [60, 120, 180, 300, 420, 600]
+    /// The month's books goal on offer, in books; none is off.
+    static let monthlyChoices = [1, 2, 3, 4, 6, 8, 12]
     @AppStorage("daily-goal-min") private var goal = 20
     /// A week's goal is optional: 0 for none.
     @AppStorage("weekly-goal-min") private var weeklyGoal = 0
     /// The year's goal: what it is counted in, and how many — 0 for none, which is how it starts.
     @AppStorage("annual-goal-kind") private var annualKind = ReadingYear.Goal.Kind.books.rawValue
     @AppStorage("annual-goal-amount") private var annualAmount = 0
+    /// The month's books goal — BookMaster's monthly books goal, mirrored here; 0 for none.
+    @AppStorage("monthly-goal-books") private var monthlyGoal = 0
     /// The day (its start, in seconds since 1970) the goal was last celebrated: paper is thrown once a day, not on every
     /// visit after it is reached.
     @AppStorage("goal-celebrated-day") private var celebratedDay = 0.0
@@ -33,14 +37,37 @@ struct ReadingGoalCard: View {
         ReadingYear.Goal.Kind(rawValue: annualKind) ?? .books
     }
 
-    /// The kind picker, which also puts the amount back to Off when it moves — 20 books is no 20 hours.
+    /// The kind picker, which also puts the amount back to Off when it moves — 20 books is no 20 pages. Changing it
+    /// clears the old yearly goal on BookMaster with it (`BookMaster.setYearGoal`).
     private var annualKindBinding: Binding<String> {
         Binding(
             get: { annualKind },
             set: { next in
                 guard next != annualKind else { return }
+                let kind = ReadingYear.Goal.Kind(rawValue: next) ?? .books
+                BookMaster.shared.setYearGoal(kind: kind, amount: 0)
                 annualKind = next
                 annualAmount = 0
+            })
+    }
+
+    /// Choosing the year's amount saves it here and sends it to BookMaster when linked (`setYearGoal`); Off clears it.
+    private var annualAmountBinding: Binding<Int> {
+        Binding(
+            get: { annualAmount },
+            set: { next in
+                BookMaster.shared.setYearGoal(kind: goalKind, amount: next)
+                annualAmount = next
+            })
+    }
+
+    /// Choosing the month's books goal saves it here and sends it to BookMaster when linked (`setMonthGoal`).
+    private var monthlyBinding: Binding<Int> {
+        Binding(
+            get: { monthlyGoal },
+            set: { next in
+                BookMaster.shared.setMonthGoal(next)
+                monthlyGoal = next
             })
     }
 
@@ -96,15 +123,24 @@ struct ReadingGoalCard: View {
                             ForEach(Self.weeklyChoices, id: \.self) { Text("\($0 / 60) hours").tag($0) }
                         }
                     }
-                    // …and so is the year's — a number of books finished, or of hours read and listened to
+                    // …and so is the year's — a number of books or pages, or of hours read and listened to
                     Section("Year goal") {
                         Picker("Year goal", selection: annualKindBinding) {
                             ForEach(ReadingYear.Goal.Kind.allCases) { Text($0.label).tag($0.rawValue) }
                         }
-                        Picker("Year goal", selection: $annualAmount) {
+                        Picker("Year goal", selection: annualAmountBinding) {
                             Text("Off").tag(0)
                             ForEach(goalKind.amounts, id: \.self) { amount in
-                                Text(goalKind == .books ? "\(amount) books" : "\(amount) hours").tag(amount)
+                                Text(goalKind.amountLabel(amount)).tag(amount)
+                            }
+                        }
+                    }
+                    // BookMaster's monthly books goal is the card's own too
+                    Section("Month goal") {
+                        Picker("Month goal", selection: monthlyBinding) {
+                            Text("Off").tag(0)
+                            ForEach(Self.monthlyChoices, id: \.self) { books in
+                                Text("\(books) books").tag(books)
                             }
                         }
                     }
@@ -164,6 +200,20 @@ struct ReadingGoalCard: View {
                             PTRibbon(fraction: yearly.progress(thisYear))
                                 .ptAnimation(.smooth(duration: 0.6), value: thisYear.minutes)
                             Text("\(yearly.label(thisYear)) this year")
+                                .font(.caption2)
+                                .foregroundStyle(Color.ptMuted)
+                        }
+                    }
+                    // and the month's books goal BookMaster keeps, beside the year's
+                    if monthlyGoal > 0 {
+                        let calendar = Calendar.current
+                        let thisMonth = ReadingYear.booksFinished(
+                            log.sessions, year: calendar.component(.year, from: Date()),
+                            month: calendar.component(.month, from: Date()), calendar: calendar)
+                        let fraction = min(max(Double(thisMonth) / Double(max(monthlyGoal, 1)), 0), 1)
+                        VStack(alignment: .leading, spacing: 6) {
+                            PTRibbon(fraction: fraction)
+                            Text("\(thisMonth) of \(monthlyGoal) books this month")
                                 .font(.caption2)
                                 .foregroundStyle(Color.ptMuted)
                         }
@@ -248,7 +298,7 @@ struct ReadingTile: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                BookCoverView(book: book, cover: cover, showsBadges: false)
+                BookCoverView(book: book, cover: cover, showsRibbons: false)
                     .frame(maxWidth: .infinity)
                 PTEyebrow(eyebrow)
                     .lineLimit(1)

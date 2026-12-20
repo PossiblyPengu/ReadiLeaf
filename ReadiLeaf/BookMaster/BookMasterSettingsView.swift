@@ -77,7 +77,7 @@ struct BookMasterAccountPage: View {
             ))
             Text(bookMaster.syncEnabled
                 ? "Your reading progress and finished sessions go to BookMaster as you read and listen."
-                : "Paused. Nothing is sent while you read; comments, suggestions and quotes still work.")
+                : "Paused. Nothing is sent while you read; comments, suggestions, quotes and bookmarks still work.")
                 .font(.footnote)
                 .foregroundStyle(Color.ptMuted)
             Toggle("Tell the other reader where I am", isOn: $sharePlace)

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Book Info's **Your history**: every sitting this book has had on this phone, newest first — the day, how long it
-/// lasted, whether it was read or listened to, and where in the book it stopped — with the first and last time it was
-/// read. Nothing here leaves the phone (`ReadingHistory`); a book never opened here says so.
+/// Book Info's **Your history**: every sitting this book has had — on this phone and on BookMaster, one log — newest
+/// first: the day, how long it lasted, whether it was read or listened to, and where in the book it stopped, with the
+/// first and last time it was read. A book never opened here says so (`ReadingHistory`).
 struct ReadingHistorySheet: View {
     let book: Book
     @ObservedObject private var log = ReadingLog.shared
@@ -34,7 +34,7 @@ struct ReadingHistorySheet: View {
                     PTEmpty {
                         Label("Not Read Here Yet", systemImage: "clock")
                     } description: {
-                        Text("This book has not been opened on this iPhone, so there is no history to show. What you read here stays on the phone.")
+                        Text("No sittings with this book yet. Sittings read here and sittings logged on BookMaster both appear here.")
                     }
                 } else {
                     PTList {
@@ -50,7 +50,7 @@ struct ReadingHistorySheet: View {
                             }
                         }
                         Section {
-                            Text("These sittings are kept on this iPhone and are not sent anywhere.")
+                            Text("Sittings from this iPhone and BookMaster are one history. Removing one takes it out of both.")
                                 .font(.caption)
                                 .foregroundStyle(Color.ptMuted)
                         }
@@ -98,7 +98,8 @@ struct ReadingHistorySheet: View {
 
     /// One sitting: when, how long, read or listened to, and where it stopped.
     private func row(_ sitting: ReadingHistory.Sitting) -> some View {
-        HStack(spacing: 10) {
+        let finishOnly = sitting.finished && sitting.minutes <= 0
+        return HStack(spacing: 10) {
             Image(systemName: sitting.audio ? "headphones" : "book.closed.fill")
                 .font(.footnote)
                 .foregroundStyle(Color.ptAccent)
@@ -106,13 +107,13 @@ struct ReadingHistorySheet: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(sitting.date.formatted(date: .omitted, time: .shortened))
                     .font(.subheadline.weight(.medium))
-                Text(sitting.audio ? "Listened" : "Read")
+                Text(finishOnly ? "Finished" : (sitting.audio ? "Listened" : "Read"))
                     .font(.caption)
                     .foregroundStyle(Color.ptMuted)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(ReadingStats.duration(minutes: sitting.minutes))
+                Text(finishOnly ? "Finished" : ReadingStats.duration(minutes: sitting.minutes))
                     .font(.subheadline)
                     .monospacedDigit()
                 if !sitting.stoppedText.isEmpty {
@@ -124,7 +125,7 @@ struct ReadingHistorySheet: View {
             .foregroundStyle(Color.ptMuted)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(sitting.date.formatted(date: .abbreviated, time: .shortened)), \(sitting.audio ? "listened to" : "read"), \(ReadingStats.duration(minutes: sitting.minutes))\(sitting.stoppedText.isEmpty ? "" : ", stopped at \(sitting.stoppedText)")")
+        .accessibilityLabel("\(sitting.date.formatted(date: .abbreviated, time: .shortened)), \(finishOnly ? "finished" : "\(sitting.audio ? "listened to" : "read"), \(ReadingStats.duration(minutes: sitting.minutes))")\(sitting.stoppedText.isEmpty ? "" : ", stopped at \(sitting.stoppedText)")")
     }
 
     /// "Today", "Yesterday", or the day's own name.

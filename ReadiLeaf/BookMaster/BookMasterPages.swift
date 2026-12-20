@@ -6,8 +6,17 @@ import Foundation
 extension BookMaster {
     // MARK: Reads
 
-    /// Streaks, goals and the latest badges.
-    func fetchOverview() async throws -> BMOverview { try await read("overview") }
+    /// Streaks, goals and the latest badges. The goals it answers are mirrored into the phone's goal prefs, so
+    /// ReadiLeaf's year and month goals and Year in Books show BookMaster's.
+    func fetchOverview() async throws -> BMOverview {
+        let overview = try await read("overview", as: BMOverview.self)
+        #if DEBUG
+        if !isFake { applyGoals(overview.goals) }
+        #else
+        applyGoals(overview.goals)
+        #endif
+        return overview
+    }
 
     /// The Progress page's stat block: counts, level and the last month.
     func fetchStats() async throws -> BMStats { try await read("stats") }
@@ -81,7 +90,8 @@ extension BookMaster {
         try await write("nudge-answer", ["id": id, "action": accept ? "accept" : "dismiss"])
     }
 
-    /// A goal made: a yearly one for `year` (this year when nil), a monthly one for `month` of it.
+    /// A goal made: a yearly one for `year` (this year when nil), a monthly one for `month` of it. The same kind
+    /// and period already there is changed by the bridge, so there is one goal for each.
     @discardableResult
     func addGoal(type: String, target: Int, year: Int? = nil, month: Int? = nil, label: String? = nil) async throws -> String? {
         var fields: [String: Any] = ["type": type, "target": target]
@@ -131,6 +141,17 @@ extension BookMaster {
         if remove { fields["remove"] = true }
         if let position { fields["position"] = position }
         try await write("series-book", fields)
+    }
+
+    /// A BookMaster catalogue book filed into a series by name (the library's own series): the bridge finds the
+    /// series by name, making it when there is none, and files the book at `position`. Returns the series' id.
+    @discardableResult
+    func fileBySeriesName(bookId: String, series: String, author: String?, position: Int?) async throws -> String? {
+        var fields: [String: Any] = ["series_name": series, "book_id": bookId]
+        if let author, !author.isEmpty { fields["series_author"] = author }
+        if let position { fields["position"] = position }
+        let data = try await write("series-book", fields)
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["series_id"] as? String
     }
 
     /// One of the reader's own entries taken back: a sitting, a quote or a note on a book.

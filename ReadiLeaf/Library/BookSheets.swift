@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 struct BookDetailSheet: View {
     let book: Book
     let cover: UIImage?
-    let onOpen: () -> Void
+    /// Opens the book: the standing book's frame on the page, so the opening can start from it.
+    let onOpen: (_ cover: CGRect?) -> Void
     let onFinish: () -> Void
     let onRestart: () -> Void
     /// Rating, when the book can be rated on BookMaster (it is linked).
@@ -56,6 +57,24 @@ struct BookDetailSheet: View {
 
     private var fileMissing: Bool { cloud == nil && library.hasNoFile(book) }
     @State private var detent: PresentationDetent = .large
+    /// Where the standing book sits on the page, in screen points: the opening starts from it.
+    @State private var coverFrame: CGRect?
+    /// Read was tapped: the standing book has been handed to the opening above this page (`BookOpeningLayer`) and is
+    /// not drawn here again while it opens.
+    @State private var opening = false
+
+    /// The other edition of this book in the library (`Companion`): the audiobook of an ebook, or the ebook of an
+    /// audiobook — one book under one entry, its other version opened from here. Nil when there is none to open.
+    private var companion: Book? {
+        Companion.match(for: book, in: library.books.filter { !library.hasNoFile($0) })
+    }
+
+    /// Open the book from the standing book on this page: the opening draws the actual 3D book from where it stands,
+    /// so this page's own book is not drawn under it too.
+    private func open() {
+        if coverFrame != nil { opening = true }
+        onOpen(coverFrame)
+    }
 
     private var isFinished: Bool { (book.progression ?? 0) >= 0.995 }
 
@@ -332,7 +351,9 @@ struct BookDetailSheet: View {
                 } else if fileMissing {
                     missingControl
                 } else {
-                    Button(action: onOpen) {
+                    Button {
+                        open()
+                    } label: {
                         // not a Label: inside a List it tints its icon with the accent colour,
                         // which vanishes on the accent-filled button
                         HStack(spacing: 8) {
@@ -344,11 +365,40 @@ struct BookDetailSheet: View {
                     .ptButtonStyle(prominent: true)
                     .controlSize(.large)
                 }
+                // the other edition under the same entry: the audiobook of this ebook, or the ebook of this audiobook
+                if let companion {
+                    Button { router.openCompanion(of: book, in: library) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: companionSymbol(companion))
+                            Text(companionLabel(companion))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .ptButtonStyle(prominent: false)
+                    .controlSize(.large)
+                    .accessibilityHint(companion.isAudio
+                        ? "Listens to the audiobook from the same place" : "Reads the ebook from the same place")
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
             .listRowBackground(Color.clear)
         }
+    }
+
+    /// "Listen"/"Read" for the other edition under this book's entry, or "Download Audiobook"/"Download Ebook" when
+    /// it is still in Google Drive (its page then says how to get it).
+    private func companionLabel(_ other: Book) -> String {
+        if library.inCloud.contains(other.id) { return other.isAudio ? "Download Audiobook" : "Download Ebook" }
+        let p = other.progression ?? 0
+        if p >= 0.995 { return other.isAudio ? "Listen Again" : "Read Again" }
+        if p > 0.001 { return other.isAudio ? "Continue Listening" : "Continue Reading" }
+        return other.isAudio ? "Listen" : "Read"
+    }
+
+    private func companionSymbol(_ other: Book) -> String {
+        if library.inCloud.contains(other.id) { return "icloud.and.arrow.down" }
+        return other.isAudio ? "headphones" : "book.fill"
     }
 
     /// The big jacket in the middle of the page, tappable for a new one; a "Find a Cover" button stands under it when
@@ -359,6 +409,8 @@ struct BookDetailSheet: View {
                 // the book standing in the light, turning in on its spine as its page opens, and never quite still after
                 BookSolidView(book: book, cover: cover, delay: 0.2)
                     .frame(width: 200)
+                    // where it sits on the page: the opening starts from the standing book there
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverFrame = $0 }
                     .ptAnimation(.smooth(duration: 0.25), value: cover.map(ObjectIdentifier.init))
                     .overlay {
                         if coverFetching {
@@ -393,6 +445,8 @@ struct BookDetailSheet: View {
                 earlierCovers
             }
         }
+        // the standing book is being opened above this page (`BookOpeningLayer`): it is not drawn here too
+        .opacity(opening ? 0 : 1)
     }
 
     /// The jackets the book wore before this one, newest first — tap one to put it back. This device's own history
@@ -433,7 +487,7 @@ struct BookDetailSheet: View {
     }
 
     /// Where the book stands, in one row — finished, back to the start, set aside (or picked up again) and, with
-    /// BookMaster, want to read or abandoned behind it.
+    /// BookMaster, want to read behind it. Set Aside is BookMaster's Abandoned too, so it is not offered apart.
     private var statusMenu: some View {
         Menu {
             if !isFinished {
@@ -443,10 +497,17 @@ struct BookDetailSheet: View {
                 Button(book.isAudio ? "Listen from the Beginning" : "Start from the Beginning") { confirmRestart = true }
             }
             if SetAside.canSet(book) {
-                Button("Set Aside") { library.setAside(book.id) }
+                Button("Set Aside") {
+                    library.setAside(book.id)
+                    // the BookMaster tab's shelf follows the shelf write the same way the pull brings it back
+                    Task { await BookMaster.shared.pullShelf(into: library) }
+                }
             }
             if book.setAside {
-                Button("Pick It Up Again") { library.pickUp(book.id) }
+                Button("Pick It Up Again") {
+                    library.pickUp(book.id)
+                    Task { await BookMaster.shared.pullShelf(into: library) }
+                }
             }
             if let onShelfMove, BookMaster.shared.isLinked {
                 if book.bmStatus != BMShelfStatus.wantToRead.rawValue {
@@ -454,9 +515,6 @@ struct BookDetailSheet: View {
                         // back to not started: a place worth keeping asks first
                         if (book.progression ?? 0) > 0.001 { confirmWantToRead = true } else { onShelfMove(.wantToRead) }
                     }
-                }
-                if book.bmStatus != BMShelfStatus.abandoned.rawValue {
-                    Button("Abandoned") { onShelfMove(.abandoned) }
                 }
             }
         } label: {
@@ -483,8 +541,7 @@ struct BookDetailSheet: View {
 
     private var statusText: String {
         if book.setAside { return "Set Aside" }
-        if let status = book.bmStatus,
-           status == BMShelfStatus.wantToRead.rawValue || status == BMShelfStatus.abandoned.rawValue {
+        if let status = book.bmStatus, status == BMShelfStatus.wantToRead.rawValue {
             return BMShelf.label(forStatus: status)
         }
         let p = book.progression ?? 0
@@ -542,6 +599,11 @@ struct BookDetailSheet: View {
                 if let blurb = book.bookDescription, !blurb.isEmpty {
                     Section {
                         ExpandableText(text: blurb)
+                    }
+                }
+                if !book.genres.isEmpty {
+                    Section {
+                        BMChips(words: Array(book.genres.prefix(8)))
                     }
                 }
                 if lookingUp {
@@ -660,7 +722,7 @@ struct BookDetailSheet: View {
                 onGo: { number in
                     // the reader is opened at that page: the place is found in the book once it is open (`OpenAt`)
                     OpenAt.request(.page(number), for: book.id)
-                    onOpen()
+                    open()
                 })
         }
         .task {
@@ -895,6 +957,7 @@ struct BookEditSheet: View {
     @State private var isbn: String
     @State private var pages: String
     @State private var summary: String
+    @State private var genres: String
     @State private var pin: String?
     @State private var openLibraryId: String?
     /// The series the picked match named — not a field of its own, so it is
@@ -924,6 +987,7 @@ struct BookEditSheet: View {
         _isbn = State(initialValue: book.isbn ?? "")
         _pages = State(initialValue: book.pages.map(String.init) ?? "")
         _summary = State(initialValue: book.bookDescription ?? "")
+        _genres = State(initialValue: book.genres.joined(separator: ", "))
         _pin = State(initialValue: book.bookmasterId)
         _openLibraryId = State(initialValue: book.openLibraryId)
         _series = State(initialValue: book.series)
@@ -962,6 +1026,14 @@ struct BookEditSheet: View {
                 Section(head: "Description") {
                     TextField("A few lines about the book", text: $summary, axis: .vertical)
                         .lineLimit(3...10)
+                }
+                Section {
+                    TextField("Science Fiction, Classics", text: $genres)
+                        .autocorrectionDisabled()
+                } header: {
+                    PTRunningHead(title: "Genres")
+                } footer: {
+                    Text("Comma separated, up to ten. Sent to BookMaster with the book's details.")
                 }
             }
             .navigationTitle("Edit Details")
@@ -1024,7 +1096,7 @@ struct BookEditSheet: View {
                     BookCoverView(
                         book: original,
                         cover: removeCover ? nil : (pickedImage ?? library.coverThumbnail(for: original, maxPixels: 300)),
-                        showsBadges: false)
+                        showsRibbons: false)
                         .frame(width: 70)
                 }
                 if removeCover || pickedImage != nil || !pickedCovers.isEmpty {
@@ -1088,6 +1160,7 @@ struct BookEditSheet: View {
         if !candidate.authors.isEmpty { author = candidate.authors }
         if !candidate.year.isEmpty { year = candidate.year }
         if !candidate.summary.isEmpty { summary = candidate.summary }
+        if !candidate.genres.isEmpty { genres = candidate.genres.joined(separator: ", ") }
         if let isbn = candidate.isbn { self.isbn = isbn }
         if let count = candidate.pages { pages = String(count) }
         if let olid = candidate.openLibraryId { openLibraryId = olid }
@@ -1123,6 +1196,7 @@ struct BookEditSheet: View {
         book.year = trimmedYear.isEmpty ? nil : trimmedYear
         let trimmedSummary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         book.bookDescription = trimmedSummary.isEmpty ? nil : trimmedSummary
+        book.genres = BMCatalogueEdit.typed(genres)
         // an ISBN that doesn't check out is kept out of BookMaster matching
         book.isbn = ISBN.normalize(isbn)
         // only a whole number counts as a page count; anything else leaves it unset
@@ -1135,6 +1209,11 @@ struct BookEditSheet: View {
         let typed = seriesNumber.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
         book.seriesIndex = named.isEmpty ? nil : Double(typed).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         library.saveEdit(book, openedWith: original)
+        // a series changed here goes to BookMaster's shelf row for the book, so both show the same series
+        if book.series != original.series || book.seriesIndex != original.seriesIndex {
+            let id = book.id
+            Task { await BookMaster.shared.syncSeries(of: id, library: library) }
+        }
         if removeCover {
             library.removeCover(book.id)
         } else if let pickedImage, let jpeg = pickedImage.jpegData(compressionQuality: 0.85) {
@@ -1536,6 +1615,7 @@ struct BookLookupSheet: View {
         if c.openLibraryId == nil { c.openLibraryId = later.openLibraryId }
         if c.isbn == nil { c.isbn = later.isbn }
         if c.summary.isEmpty { c.summary = later.summary }
+        if c.genres.isEmpty { c.genres = later.genres }
         if c.year.isEmpty { c.year = later.year }
         if c.pages == nil { c.pages = later.pages }
         if c.series == nil { c.series = later.series; c.seriesIndex = later.seriesIndex }

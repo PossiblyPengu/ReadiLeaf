@@ -44,7 +44,8 @@ enum AppPrefs {
         set { defaults.set(newValue, forKey: "weekly-goal-min") }
     }
 
-    /// The year's goal: what it is counted in ("books" or "hours"), and how many — 0 for none, which is how it starts.
+    /// The year's goal: what it is counted in ("books", "pages" or "hours"), and how many — 0 for none. Linked,
+    /// it mirrors BookMaster's yearly goal; unlinked, it is this phone's own.
     static var annualGoalKind: String {
         get { defaults.string(forKey: "annual-goal-kind") ?? "books" }
         set { defaults.set(newValue, forKey: "annual-goal-kind") }
@@ -53,6 +54,26 @@ enum AppPrefs {
     static var annualGoalAmount: Int {
         get { defaults.object(forKey: "annual-goal-amount") as? Int ?? 0 }
         set { defaults.set(newValue, forKey: "annual-goal-amount") }
+    }
+
+    /// Whether the year goal here is one BookMaster has seen: true once its goal or its lack of one has been read from
+    /// or written to BookMaster. A local goal from before linking (false) is sent up on the next pull when BookMaster
+    /// has none; a goal cleared on BookMaster (true) clears here too.
+    static var annualGoalShared: Bool {
+        get { defaults.bool(forKey: "annual-goal-shared") }
+        set { defaults.set(newValue, forKey: "annual-goal-shared") }
+    }
+
+    /// The month's books goal — BookMaster's monthly books goal, mirrored here; 0 for none. Linked, it is BookMaster's.
+    static var monthlyGoalBooks: Int {
+        get { defaults.object(forKey: "monthly-goal-books") as? Int ?? 0 }
+        set { defaults.set(newValue, forKey: "monthly-goal-books") }
+    }
+
+    /// Whether the month's books goal here is one BookMaster has seen, as `annualGoalShared` is for the year.
+    static var monthlyGoalShared: Bool {
+        get { defaults.bool(forKey: "monthly-goal-shared") }
+        set { defaults.set(newValue, forKey: "monthly-goal-shared") }
     }
 
     /// Whether a notification that arrives while ReadiLeaf is open is told as a banner (default on).

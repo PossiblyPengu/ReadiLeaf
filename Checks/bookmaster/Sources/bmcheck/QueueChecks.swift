@@ -115,14 +115,51 @@ func runQueueChecks() async {
     bm.syncEnabled = false
     BridgeProtocol.state.reset(status: 200)
     let quote = await bm.postQuote(ref: ref, content: "Kept passage", percent: nil)
-    check("explicit quote sends while automatic progress is paused", quote == .sent && BridgeProtocol.state.requests.count == 1)
+    check("explicit quote sends while automatic progress is paused", quote.delivery == .sent && BridgeProtocol.state.requests.count == 1)
     check("paused automatic entries remain queued", entries().count == 2)
     BridgeProtocol.state.reset()
     let parked = await bm.postQuote(ref: ref, content: "Offline passage", percent: nil)
-    check("offline quote reports queued, not delivered", parked == .queued)
+    check("offline quote reports queued, not delivered", parked.delivery == .queued)
     BridgeProtocol.state.setStatus(200)
     await bm.flush()
     check("offline quote replays while sync is paused", entries().count == 2 && entries().allSatisfy { $0["kind"] as? String == "progress" })
+
+    // A bookmark goes up under this phone's id for its row; made or removed offline it waits, and a removal is
+    // not held behind paused automatic progress.
+    BridgeProtocol.state.reset(status: 200)
+    let markID = UUID()
+    let mark = Bookmark(id: markID, title: "Chapter 1", locatorJSON: "{}", progression: 0.2)
+    let sentMark = await bm.syncBookmark(mark, ref: ref, isNew: true)
+    check("a new bookmark goes to BookMaster under this phone's id",
+          sentMark?.delivery == .sent
+              && sentMark?.remoteId == ReadingHistorySync.remoteID(for: markID)
+              && BridgeProtocol.state.requests.last?.url?.path.hasSuffix("/bookmark") == true,
+          "\(String(describing: sentMark))")
+    BridgeProtocol.state.reset(status: 503)
+    let parkedMark = await bm.syncBookmark(
+        Bookmark(id: UUID(), title: "Chapter 2", locatorJSON: "{}", progression: 0.3), ref: ref, isNew: true)
+    check("a bookmark made offline is parked as a bookmark push",
+          parkedMark?.delivery == .queued
+              && entries().contains { $0["kind"] as? String == "bookmark" },
+          "\(String(describing: parkedMark)) \(entries().map { $0["kind"] ?? "?" })")
+    BridgeProtocol.state.setStatus(200)
+    await bm.flush()
+    check("the parked bookmark arrives", !entries().contains { $0["kind"] as? String == "bookmark" },
+          "\(entries().map { $0["kind"] ?? "?" })")
+    let removal = Bookmark(title: "Chapter 1", locatorJSON: "{}", progression: 0.2, remoteBookmarkId: "bm1")
+    BridgeProtocol.state.reset(status: 503)
+    bm.syncEnabled = false
+    await bm.removeBookmark(removal)
+    check("a bookmark removal made offline is parked while sync is paused",
+          entries().contains { $0["kind"] as? String == "remove" })
+    BridgeProtocol.state.setStatus(200)
+    await bm.flush()
+    check("the parked bookmark removal arrives",
+          !entries().contains { $0["kind"] as? String == "remove" }
+              && BridgeProtocol.state.requests.contains { $0.url?.path.hasSuffix("/remove") == true },
+          "\(entries().map { $0["kind"] ?? "?" })")
+    bm.syncEnabled = true
+
     bm.unlink()
     check("unlink clears pending account data", !FileManager.default.fileExists(atPath: queueURL.path))
 

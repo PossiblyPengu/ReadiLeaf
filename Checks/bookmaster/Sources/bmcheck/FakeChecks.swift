@@ -96,9 +96,11 @@ func fakeBookMasterChecks() {
     check("…and a series it has no answer for is not found", BMFake.answer("series-detail", query: ["id": "zz"],
                                                                          shelf: shelf, together: together) == nil)
     let moby: BMBookPage? = answer("book", ["ub": "u1"])
-    check("the fake book page: the row, the catalogue, two sittings, a quote, Sam's copy and the thread",
+    check("the fake book page: the row, the catalogue, two sittings, a quote, a bookmark, Sam's copy and the thread",
           moby?.book?.userBookId == "u1" && moby?.catalogue?.genres == ["Fiction", "Adventure"]
-              && moby?.sittings.count == 2 && moby?.kept.count == 1 && moby?.theirs?.rating == 5
+              && moby?.sittings.count == 2 && moby?.kept.count == 1 && moby?.bookmarks.count == 1
+              && moby?.bookmarks.first?.title == "Chapter 3" && moby?.bookmarks.first?.color == "blue"
+              && moby?.theirs?.rating == 5
               && moby?.comments.count == 3 && moby?.comments.first { $0.ahead }?.content == nil)
     let dune: BMBookPage? = answer("book", ["book": "cb1"])
     check("a book on Sam's shelf alone: the catalogue and Sam's copy, no row of the reader's",
@@ -112,5 +114,15 @@ func fakeBookMasterChecks() {
     let kept: Kept? = answer("quotes")
     check("the fake quotes: one quote, one note, each with its book",
           kept?.quotes.count == 2 && kept?.quotes.last?.isNote == true && kept?.quotes.first?.title == "Moby-Dick")
+    struct Marks: Decodable {
+        var bookmarks: [BMBookmark]
+        init(from decoder: Decoder) throws { bookmarks = try decoder.container(keyedBy: BMKey.self).list("bookmarks") }
+    }
+    let marks: Marks? = answer("bookmarks")
+    check("the fake bookmarks: a page's place with its note and colour, and an audiobook's moment",
+          marks?.bookmarks.count == 2 && marks?.bookmarks.first?.title == "Chapter 3"
+              && marks?.bookmarks.first?.note == "Where the whale appears"
+              && marks?.bookmarks.first?.momentLabel == "12% through"
+              && marks?.bookmarks.last?.isAudio == true && marks?.bookmarks.last?.momentLabel == "37:00")
     #endif
 }

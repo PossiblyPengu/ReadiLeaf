@@ -276,21 +276,46 @@ day early in the US), and the update feeds are read too, so a build the source m
   phone sways the book the other way and it settles (`BookMotion` feeds `BookSway`, a leaky integral of the gyroscope's
   rate about the phone's long axis — no permission needed; off under Reduce Motion and Low Power Mode, and the
   simulator has no gyroscope). The sign of the sway could not be tried on a device: if the book turns *with* the phone,
-  flip the sign in `BookSway.turn`. An ebook tapped on the shelf **opens from its cover**
-  (`Design/BookOpeningLayer.swift`, over the whole shell): the cover comes off the shelf and grows to fill the screen while
-  it swings open on its spine — the flip turn's projection, hinged on the leading edge — over a page in the reader's own
-  colour, and the page then fades into the reader. The timeline is `Library/BookOpening.swift` (pure, Linux-checked;
-  BookMaster's `src/lib/bookOpening.ts` is its twin, same numbers). `AppRouter.launch` holds the reader back until the page
-  fills the screen (`openingCovered`), and the loading reader then shows that page alone (`openedByCover`), not the standing
-  book leaning in again. The grid's and list's covers say where they sit (`CoverFrames`, written as they move, read on a
-  tap); every other way into a book (Book Info, search, Siri, after the resume question) and everything under Reduce Motion
-  opens as before. `-PTDebugScreen opening` (with `-PTDebugOpeningAt 0.45`, held part way) is its photograph. A screen on `List`/`Form` writes
+  flip the sign in `BookSway.turn`. An ebook opened **opens from the actual 3D book on its page**
+  (`Design/BookOpeningLayer.swift`, in a window of its own over everything — `BookOpeningHost`): the standing book on
+  Book Info (`BookDetailSheet`'s `coverFrame`, the page's own book hidden while it opens) turns to face the reader and
+  grows to fill the screen while its front board swings open on its spine (`BookSolid.open`, hinged at the spine's
+  front edge) over the first page inside the book, in the reader's own colour, growing to fill the screen behind it;
+  the page then fades into the reader. The timeline is `Library/BookOpening.swift` (pure, Linux-checked; BookMaster's
+  `src/lib/bookOpening.ts` is its twin, same numbers; the board's swing is taken on to 180°). The page of Book Info
+  stays up under the opening until it is covered (`AppRouter.openingFilled`), which puts it away unseen;
+  `AppRouter.launch` holds the reader back until the page fills the screen (`openingCovered`), and the loading reader
+  then shows that page alone (`openedByCover`), not the standing book leaning in again. A tap on a book — a cover, a
+  list row, or a book pulled out of the bookcase — opens its page (Book Info) in every layout, and the page's Read
+  button opens the book from its standing model; a book opened from elsewhere (search, Siri, after the resume
+  question) opens as before, under Reduce Motion too. `-PTDebugScreen opening` (with `-PTDebugOpeningAt 0.45`, held
+  part way) is its photograph. A screen on `List`/`Form` writes
   `PTList`/`PTForm`; a card is `ptCard()`, never a `secondarySystemGroupedBackground`. Motion goes through `Design/Motion.swift`
   (`ptAnimation`, `ptEntrance`, `ptFloat`, `ptGleam`, `PTCountUp`, `PTConfetti`, the zoom helpers… — `ReadiLeaf/DESIGN.md` lists
   them): the one place Reduce Motion is honoured, and Low Power Mode for anything that moves by itself (`PTMotion.ambient`).
   New motion is added there, not as a `withAnimation` or `#available` at a call site.
+- **The wall gathers its series by itself** (`SeriesShelf.gathered`, Linux-checked; on under `libraryGroupSeries`):
+  every series of more than one volume stands under its own name, in reading order with what is next, and the books
+  outside such a series follow under **Other books**, in the sort chosen; a series of a single volume is no group to make.
+  The sort menu's **Group by Series** turns it off and on; the Series shelf and the Series sort show the same groups
+  (the Series shelf, single volumes too), and a shelf put in **Your Order** is never gathered — the order arranged is the
+  one shown. Only a search or an author's books hide it, as they filter. Held, a series' heading offers **Queue the
+  Series**: the series' audiobooks on the phone, not yet finished, go on the audio queue in reading order (`SeriesShelf.queueable`,
+  `AudioQueueOrder.addingSeries`), after anything already waiting — when two or more audiobooks of the series are on the phone.
 - Fewer places, not fewer things (the UX pass of Nov 2026 — keep it that way when adding): three tabs (Read, Library,
-  BookMaster), each a wall of covers. The library's shelves are **one** strip across the top of the wall
+  BookMaster), each a wall of covers. The library has three layouts in the sort menu's own **Layout** menu, named as it
+  stands (`Layout: Covers`; `LibraryLayout` in `Library/BookcaseView.swift`, remembered under `libraryLayout`, with the old
+  `libraryListView` read until one is chosen; the choices are buttons in a submenu of their own, so the bookcase can be
+  turned on from the sort menu): covers, one book per line, and a **bookcase**
+  (`BookcaseView.swift`) — each book a spine in its cover's most
+  prominent colour (`SpineTone`) or its jacket's cloth, title and author running down it, standing on paper shelves that
+  wrap to the width (`BookGrid.bookcaseRows`). A spine wears the book's short marks at its head in its own ink
+  (`SpineMarks`: headphones for an audiobook, a cloud for a Drive book, a quiet archive box for a removed file, a quiet
+  closed book for one set aside), a finished book's white bloom at its foot, and its title between the two — never across
+  them. A spine tapped pulls its book out under that shelf as `BookcasePullout`
+  (cover, title, Read/Listen/Download); tapping the book or the spine again opens its page (Book Info), as a cover
+  does in the wall, and its Read button opens it — the pullout's own Read button opens it at once. Select mode ticks spines
+  instead, and the hold menu, drag-to-shelf, search, sort and the shelf chips are the same as in the grid. **A shelf the reader made can be arranged** (`ShelfArrangeView`, from the sort menu's or the shelf chip's hold menu's Arrange Shelf…, or the sheet's drag handles): the order is kept per shelf in `shelf-orders` (`LibraryStore.shelfOrders`, `setShelfOrder` — renamed and deleted with the shelf), the sort menu then offers **Your Order** for it (`BookSort.Order.yours`, `BookSort.inOrder`), and the grid, the list and the bookcase all read it; a book added since stands at the end, and a book taken off leaves the others where they were. The library's shelves are **one** strip across the top of the wall
   (`LibraryView.smartShelves`/`laterShelves`, then series, Up next and the reader's shelves); the sort menu only sorts. A cover
   lifted off the wall and dropped on a chip is filed on that shelf (`BookGrid.dragsToShelves`; `BookDrag` carries the
   book's id, `LibraryView.file(_:on:)` puts it on) — only a shelf of the reader's own takes one, and a book already there is
@@ -305,7 +330,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   Remove… (each cover's own dialog offers what removing can mean: a Drive book can keep itself without its download) — and Book Info
   the same, with Edit and Share in its bar. **A `.toolbar` must go inside the `NavigationStack`** (on its content): Book Info's was
   put on the stack from a modifier outside it, so its Edit and Share were never drawn and a book's details could not be edited at all.
-  Edit Details has the series name and number (the Series shelf and next-in-series go by them). Book Info's author shows
+  Edit Details has the genres and the series name and number (the Series shelf and next-in-series go by them). Book Info's author shows
   that author's books in the library as the strip's lit shelf (`LibraryView.authorFilter`,
   `BMShelf.sameAuthor`); ✕ or any other shelf goes back. It used to fill the search field, and iOS hides the field's clear
   button once it isn't being edited: no way back to all the books. In the reader the selection menu is iOS's own + Highlight + More… (`SelectionChoicesSheet`,
@@ -339,7 +364,25 @@ day early in the US), and the update feeds are read too, so a build the source m
   the page view's own layer, under every control and sheet — lays a soft tint of the theme's leaf green (`Color.ptAccent`,
   multiplied, at most `NightLight.stain` of the warmth) and a black lowering (up to 0.6), and nothing shows while it is off.
   The warmth slider says how warm it is as it moves (`NightLight.warmthLabel`). The narration's `ScreenDimmer` is untouched
-  by it and goes on working with it.
+  by it and goes on working with it. Its **schedule** (`ReaderSettings.nightLightSchedule`, a `NightLight.Schedule` —
+  Off, Times or Follow the Sun; a look saved with the old switch on decodes as Times — with `nightLightFrom`/
+  `nightLightTo`, minutes after midnight — 10 pm to 7 am to begin with — and `nightLightPausedDay`, the day the reader
+  turned the light by hand; per look as the rest, and edited in Settings → Reading's Night Light section,
+  `NightLightScheduleRows` — a menu of the three: the two times, `NightLight.date(minute:)`/`minute(_:)`, or the day's
+  sunset and sunrise, and the footer saying the light is given back outside the window): while the app is open and the
+  schedule is on, the page is lit inside the window and given back outside it — `ReaderModel.refreshNightLight()`,
+  when the book opens, every 30 s and after a settings change (`SunWatch.changed` too) — by `NightLight.scheduleNow`
+  over `scheduled` (a window across midnight runs to the end of the day, both ends the same the whole day). **Following
+  the sun** (`NightLight.sun(latitude:longitude:on:calendar:)`, SunCalc's arithmetic, Linux-checked; `SunWatch` in
+  `Reader/SunWatch.swift` asks CoreLocation, with `NSLocationWhenInUseUsageDescription` in `Info.plist`): chosen, it asks
+  the phone for its location and works out today's sunset and sunrise — `NightLight.Sun` is a `window`, or a day the sun
+  never sets or never rises — shown in place of the two times; the day's sun is kept in `night-light-sun`
+  (`NightLight.SunDay`) so it works offline and the phone is asked no more than once a day. A day without a window
+  (refused, lost, or a sun that never sets or never rises) says why in the row and keeps the two times set
+  (`NightLight.window(for:from:to:sun:)`). Turning Night Light by hand pauses the schedule for the rest of that day
+  (`setNightLight`); the schedule's own turn (`setScheduledNightLight`) starts the warmth and dimmer when neither is set,
+  as the switch does, and never pauses. The quick Light sheet is taller again with the schedule on
+  (`NightLight.sheetHeight`).
 
 - `Design/Glass.swift` is the only place that touches `glassEffect` / `GlassEffectContainer` and the
   `.glass` button styles — call its `ptGlass`, `PTGlassGroup`, `ptButtonStyle` helpers, never
@@ -368,7 +411,22 @@ day early in the US), and the update feeds are read too, so a build the source m
   `App/AppRouter.swift` decides what presents over
   the tabs (reader, book sheets, settings, the "continue from BookMaster?" prompt).
 - Audiobooks play through `Audio/PlaybackCoordinator.swift`; `NowPlayingView` and `MiniPlayer` observe
-  it. Chapters (`Audio/AudioChapter.swift`) are an m4b's embedded markers or one per file. Now Playing's bar spans
+  it. **The queue** (`Audio/AudioQueue.swift`, its rules pure in `AudioQueueOrder.swift` and Linux-checked): another
+  audiobook's hold menu offers **Play Next** (front of the line) and **Add to Queue** (end), and the same two are in
+  Now Playing's ⋯ menu, the Chapters sheet's Up Next section and the queue sheet (`AudioQueueSheet.swift`) — which
+  reorders by drag, swipes to remove and clears. The line is kept between launches in `audio-queue`; a book added twice
+  moves instead of doubling, and the book on stage never queues behind itself. A book removed or set aside is dropped
+  (`AppRouter.putAway`, `LibraryStore.setAside`), and the line is pruned against the library as it changes
+  (`RootView`). **Queue the Series**: a series heading in the Library, held, offers it (`LibraryView.seriesSection`,
+  `runHeading`) when two or more of the series' audiobooks are on the phone (`SeriesShelf.audiobooks(…, away:)`, Linux-checked
+  — `away` is every book in Google Drive or without a file). It puts the series' audiobooks not yet finished
+  (`SeriesShelf.queueable`) on the line, in reading order, after anything already waiting (`AudioQueueOrder.addingSeries`):
+  one already queued moves, the book on stage is not put behind itself, and a finished audiobook is left out. The count
+  queued is said for a few seconds (`LibraryView.queueNote`, the banner) and announced. Now Playing says what is next under the title, and the dock strip says it under the book while the queue
+  has one. **The hand-off:** when an audiobook plays out, the finished prompt still asks once; answering it (dismissing
+  the sheet) takes the next book from the line, starts it over (`LibraryStore.restart`) and plays it
+  (`PlaybackCoordinator.start(…, playing: true)` → `AudioPlayer.startsPlaying`), unless the prompt opened another book
+  first. Chapters (`Audio/AudioChapter.swift`) are an m4b's embedded markers or one per file. Now Playing's bar spans
   the chapter being played unless the listener switches it to the whole book (`player-bar-book`); what it spans and
   the place a finger asks for are `PlayerSpan` (`Audio/PlayerPour.swift`, pure, Linux-checked), and the span is held
   while a finger is on it, so dragging to a chapter's end doesn't move the bar under the finger. The player's colour
@@ -594,8 +652,27 @@ day early in the US), and the update feeds are read too, so a build the source m
   seconds (`ReaderModel.undoable`, a `Removal` holding what was removed; `offerUndo` announces it once to VoiceOver):
   the shell's glass `UndoNote` is drawn at the top of the page and inside the Contents sheet (`ReaderUndoNote` in
   `ReaderView`) and Undo puts it back exactly as it was and writes the book at once (`undoRemoval`), painting a
-  highlight again; leaving the reader lets the deletion stand (`finishRemoval`). PDFs are searched by Readium itself (its PDF parser
-  registers a content search service).
+  highlight again; leaving the reader lets the deletion stand (`finishRemoval`). **A bookmark carries a note and a colour of its own**
+  (`Bookmark.note`/`color`, both optional: an old bookmark decodes with neither; a highlight's five colours, the
+  standard yellow kept as no colour — `BookmarkNote`, pure and Linux-checked). Holding the reader's bookmark button —
+  or its VoiceOver action — names the page's bookmark (`ReaderView.namingBookmark` → `BookmarkNoteSheet`, the page's
+  place at the top in the chosen colour, the five swatches, then the field), making the bookmark first if the page has
+  none (`ReaderModel.bookmarkHereForEditing`), and Contents ▸ Bookmarks offers **Add/Edit Note** and **Change Colour**
+  on a bookmark's row (a swipe from the leading edge, or a hold; the sheet opens once Contents has gone,
+  `bookmarkAfterContents`). Rows there and in the library's Bookmarks list wear the colour down their leading edge and
+  say the note under the place; that list's Edit Note / Change Colour write through `LibraryStore.setBookmark`, and a
+  bookmark's row still opens the book at its place. Both fields ride in the catalogue and so in a backup (`Bookmark`'s
+  `init(from:)` reads them leniently). PDFs are searched by Readium itself (its PDF parser
+  registers a content search service). **An audiobook's bookmark** (`Bookmark.audioPosition`, read leniently too;
+  `AudioBookmark` in `Audio/PlaybackProgress.swift`, Linux-checked): Now Playing's ⋯ menu's **Bookmark This Moment…**
+  marks the moment playing at once (`AudioPlayer.addBookmark`) — named for its chapter and the time into it
+  ("Chapter 3 · 1:02", or the time into the book when there is no chapter there), keeping the moment in the book and
+  how far through it was (`progression`) — and opens the same `BookmarkNoteSheet` with the book's title under the
+  place; the book's place is left as it was. The library's Bookmarks list shows it with a headphones mark, its chapter
+  and time, and a tap plays the book from that moment, never the reader: `AudioStartAt.request(moment:for:)` waits
+  for `AudioPlayer.open()`, or `play(from:)` when the book is already on stage, and a Drive audiobook streams from
+  there (`AppRouter.stream`). Its notes, colours and swipe-to-delete are the page's own, and the moment rides in the
+  catalogue and in a backup.
 
 ### BookMaster link (`ReadiLeaf/BookMaster/`)
 
@@ -633,18 +710,45 @@ day early in the US), and the update feeds are read too, so a build the source m
   `shelve` is still the only write for a found book.
 - Offline: progress is coalesced by book identity (BookMaster / Open Library / ISBN, then title and author).
   Sessions and quotes always queue, oldest first, a 4xx is dropped. Presence beats are never queued.
+  A bookmark is its own queued event too (`kind: "bookmark"` for a new one or an edit, `kind: "remove"` for a
+  removal), sent while automatic sync is paused (`BookMasterClient.explicit`), and kept when the queue trims.
   Only a push reply or a shelf pull may change a book's `bm*`
   fields (`LibraryStore.updateBookMaster` / `applyShelf`); `update()` always keeps the stored ones.
+- Bookmarks reach BookMaster and come home (`Library/BookmarkSync.swift`, Linux-checked;
+  `BookMaster/BookMasterBookmarks.swift`; BookMaster migration `0037_bookmarks.sql` and its
+  `functions/_lib/routes/readileaf.ts`): a new bookmark goes up under its own id as BookMaster's row id from the
+  start (`Bookmark.remoteBookmarkId` = 32 hex `client_id`), so an edit or removal made offline still names the
+  same row. `BookMaster.syncBookmark` pushes `POST bookmark` with the title as `bookmark_title` (the book's own
+  `title` stays at the top level), the locator or `audio_position` in seconds, note, colour, 0–100 percent and
+  `created_at` in ms; an id already there updates that row, and one removed there is made again under its id
+  (undo), while a client-id replay lands once (`INSERT OR IGNORE`). Edits push from `ReaderModel.setBookmarkNote`
+  and `LibraryStore.setBookmark`; removals from `ReaderModel.toggleBookmark`/`removeBookmark` through
+  `saveReading` and `BookmarksView.remove`; new ones from `ReaderModel.toggleBookmark`, `bookmarkHereForEditing`
+  and `AudioPlayer.addBookmark`. BookMaster's book page lists a book's bookmarks beside quotes and sittings and
+  takes one back (`BMBookmark`, `BMBookScreen`), as does the web (`GET/DELETE /bookmarks`, `BookmarksSection`
+  on BookDetail); its JSON archive export carries them; deleting a shelf row deletes its bookmarks. Every shelf pull
+  runs `pullBookmarks`: after flushing the queue, a bookmark whose row is gone there leaves here while its book is
+  still on BookMaster's shelf, a book that left the shelf keeps its bookmarks as this phone's own (remote ids
+  cleared), and a bookmark still there is left exactly as it is here — its place, title, note and colour are never
+  moved or rewritten by a pull (`BookmarkSync.pruned`, Linux-checked).
 - Details edited here reach BookMaster (`BookMaster/BMCatalogueEdit.swift`, Linux-checked; the live run in `Checks` proves the round
   trip and the offline path): saving Edit Details on a book that is on the shelf (pinned, and the pin not changed by the edit) sends what
-  changed — title, author, pages, year, ISBN — to the bridge's `edit-book`. A push (progress, session…) never did this: it only fills blanks
-  in the row (`fillBookGaps`), so an edit stopped at the phone. `edit-book` writes BookMaster's **shared** catalogue row (the web's own
-  book edit does the same, for both readers) and **clears what it isn't sent** — the genres (the cover is not `edit-book`'s: it goes by its own
-  route and rule, below) — so the app reads the row
-  (`GET book?ub=<pin>`) at send time and lays the change over it (`BookMaster.completeEdit`, `BMCatalogueEdit.merged`): a field the reader
-  did not change keeps BookMaster's value (a title edited there since is not written over), and genres are sent back as they
-  are. The edit rides the offline queue as a diff (`kind: "edit-book"`, merged with another parked for the same row); a row that is gone
-  (404) is dropped, a struggling server waits. The description and the series have no place on BookMaster's page, so they stay here.
+  changed — title, author, pages, year, ISBN, blurb and genres — to the bridge's `edit-book`. A push (progress, session…) never did this: it
+  only fills blanks in the row (`fillBookGaps`, which takes the genres and the blurb a push carries too), so an edit stopped at the phone.
+  `edit-book` writes BookMaster's **shared** catalogue row (the web's own book edit does the same, for both readers) and **clears what it
+  isn't sent** — the genres (the cover is not `edit-book`'s: it goes by its own route and rule, below; the blurb is written only when the
+  edit carries one, so an older build's edit does not clear it) — so the app reads the row (`GET book?ub=<pin>`) at send time and lays the
+  change over it (`BookMaster.completeEdit`, `BMCatalogueEdit.merged`): a field the reader did not change keeps BookMaster's value (a title
+  edited there since is not written over), and its blurb and genres are sent back as they are. What a lookup fills — Find Details, the
+  review sheet and `autoApply` — goes on to the row too (`pushCatalogueEdit`), so a blurb and genres found here are not kept only here.
+  The shelf pull brings BookMaster's blurb and genres down (`BMShelfRow.genres`; the bridge sends the genres as a list, up to ten): one
+  BookMaster has comes over even when this copy had its own — an edit made on BookMaster's book page or the web reaches Book Info on the
+  next pull — and a copy BookMaster has none for keeps its own. BookMaster's book edit form has the blurb too (`BookDetailsForm` →
+  `PUT /books/:bookId`, written only when the form carries one), its archive and CSV/JSON exports carry the blurb and genres, and so
+  does the bridge's `/readileaf/export`. Book Info shows the genres as chips (`BMChips`), and Edit Details has the field for them
+  (`BMCatalogueEdit.typed`: comma separated, trimmed, no repeats, up to ten). The edit rides the offline queue as a diff
+  (`kind: "edit-book"`, merged with another parked for the same row); a row that is gone (404) is dropped, a struggling server waits.
+  The series goes to BookMaster's series on its own (`syncSeries` below).
 - Covers follow **one rule in both apps** (`Library/CoverRule.swift`; BookMaster's `shared/covers.ts`), held to the same cases in
   `contracts/covers.json` (BookMaster's file, copied byte for byte; `CoverRuleChecks` runs it on Linux, BookMaster's vitest runs it there).
   Every cover is a kind and a time: `pick` (the reader chose it, in either app), `file` (the art inside the book's own file), `found` (a
@@ -686,31 +790,39 @@ day early in the US), and the update feeds are read too, so a build the source m
   Nothing of the web site is involved — the address is never loaded. (`readileaf://link?code=`, which the removed
   web app used to hand over, is the older route; the app still handles both.) Why not
   `ASWebAuthenticationSession`: its callback came from a page that was never deployed, so linking never completed.
-- **The BookMaster tab is BookMaster, native** (`BookMasterTabView` in `BMWebTabs.swift`; Dec 2026 — it used to be three native pages and
-  the rest BookMaster's web pages over the app). Every page is drawn here from what the bridge answers, behind **one** menu, the title
-  (`BMPage`, Linux-checked: Today, Shelf, Together, Progress, Find a Book, Series, Wrapped, Profile — BookMaster's own pages, with its
-  `REDIRECTS` kept in `BMPage.formerPaths`), and what lies below a page is pushed on the tab's stack (`AppRouter.bmPath` of `BMDestination`:
-  a book, a series, the notifications, the badges, this phone's figures, the quotes). Go there with `router.showBookMaster(_:then:)`.
+- **The BookMaster tab is the reading year, bound as a book** (`BookMasterTabView` in `BMWebTabs.swift`; Dec 2026 — BookMaster's pages,
+  drawn natively). Its root is the year book's contents (`BMContentsPage`): the cover (`BMYearCover`), its title page, and a chapter for each
+  page — Today, Shelf, Together, Progress, Find a Book, Series, Wrapped, Profile (`BMPage`, Linux-checked: BookMaster's own pages, with its
+  `REDIRECTS` kept in `BMPage.formerPaths`; `BMChapter` numbers the chapters in Roman, Linux-checked). Choosing a chapter pushes it on the
+  tab's stack (`AppRouter.bmPath` of `BMDestination`: a chapter, a book, a series, the notifications, the badges, this phone's figures, the
+  quotes), and what lies below a chapter is pushed on top of it. Go there with `router.showBookMaster(_:then:)` or
+  `router.showBookMasterContents()`; `router.bmPage` is the chapter on screen (nil at the contents). **Every page is a page of the almanac**
+  (`BMAlmanac.swift`: `BMRunningHead`, `BMMasthead`, `BMSection`, `BMRule`) — ruled by hairlines, never stacked as cards — with a pour kept
+  for the year book's cover (`BMYearCover`) and the books' covers. The page's frame is `BMPageScroll(chapter:above:title:deck:folio:refresh:)`:
+  a chapter's running head names the chapter and its numeral and the year; a page below one names the page above it (`above:`); the masthead
+  is the page's title in the display serif, a line that says what it holds, and a figure at the far end.
   The layers: `BMNative.swift` (pure, Linux-checked — the answers' shapes, decoded leniently through `BMKey`/`BMLossy` because D1 sends
   snake_case and camelCase side by side, a boolean as 0/1 and a list row this build cannot read must not take the answer with it; and the
   arithmetic the pages show: `BMShelfView`, `BMToday`, `BMUpNext`, `BMBadgeWall` — the badges shelved as BookMaster's
-  trophy wall shelves them —, `BMPercent`, `BMNumber`), `BookMasterPages.swift` (one call per bridge
-  route: `read`/`readData`/`write` in `BookMasterClient`; writes are never queued — a page shows what came back), `BMNativeKit.swift` (the
-  pieces every page uses: `BMPageScroll`, `BMCover`, `BMStars`, `BMRowCard`, `BMRowMenu` + `BMRemoveDialog` — the one hold menu for a shelf
+  trophy wall shelves them —, `BMPercent`, `BMNumber`, `BMChapter`), `BookMasterPages.swift` (one call per bridge
+  route: `read`/`readData`/`write` in `BookMasterClient`; writes are never queued — a page shows what came back), `BMAlmanac.swift` (the
+  almanac's page: `BMRunningHead`, `BMMasthead`, `BMSection`, `BMRule`, `BMYearCover`), `BMNativeKit.swift` (the
+  pieces every page uses: `BMPageScroll`, `BMCover`, `BMStars`, `BMFigure`, `BMRowCard`, `BMRowMenu` + `BMRemoveDialog` — the one hold menu for a shelf
   row — `BMGoalCard`, `BMBars`, `BMFlow`, `BMShelfMatchKey`, and `BookMaster.setStatus/rate/unshelve/toggleUpNext`), and a file per page
-  (`BMTodayPage`, `BMNativePages` (Shelf, Together, `BMPhoneStatsPage`), `BMBookScreen`, `BMProgressPage`, `BMFindPage`, `BMSeriesPages`,
+  (`BMContentsPage`, `BMTodayPage`, `BMNativePages` (Shelf, Together, `BMPhoneStatsPage`), `BMBookScreen`, `BMProgressPage`, `BMFindPage`, `BMSeriesPages`,
   `BMWrappedPage`, `BMProfilePage`). Each route must be in the bridge function's `ROUTES` (they all are: link … import). A change of
   status on a row whose book is on this phone goes through `moveToShelf` so the book's own fields follow (Want to read forgets the place).
   The shelf's library match is worked out in `.task(id: BMShelfMatchKey)`, not in `body`: a row × book match per redraw was a
   thousand-book shelf squared per keystroke. A suggestion is answered on Together (`nudge-answer`: accept shelves it on Want to read;
   then the shelf is pulled and its inbox item read). Every notice or link into BookMaster goes where it names (`AppRouter.present`,
-  `BMRoute`, Linux-checked): a page to that page, `/library/<id>` to its book under Shelf, `/series/<id>` to that series, the chat to
+  `BMRoute`, Linux-checked): a page to that chapter, `/library/<id>` to its book under Shelf, `/series/<id>` to that series, the chat to
   `BMChatScreen`; only an address none of these is (a `/link/…` hand-off, a page BookMaster adds later) opens BookMaster's own page
   over the app (`router.browser`). With `-PTDebugLinked 1`, `BMFake.answer` gives every read a fixture (`Checks` decodes each one), and
   `-PTDebugScreen today|shelf|together|progress|find|series|seriesdetail|wrapped|profile|badges|kept|bmbook` photographs them.
   **The chat is the one page that stays BookMaster's own** (`BMWebTab.chat`, the only case left): Quest Log's room in it is Quest Log's
   encrypted page and the app holds no keys or cipher. Unlinked, the tab shows `BMLinkPrompt`. The bar is the same on every page: the
-  bell (pushes the notifications), Kindred/Quest Log (not BookMaster — this is it), the page menu (with Chat at its foot), Settings.
+  bell (pushes the notifications), Kindred/Quest Log (not BookMaster — this is it), the contents and the chapters as the title (a menu, with
+  Chat at its foot), Settings.
   A link out of a page into Kindred or Quest Log opens that app full screen (`router.browser`, `BMWebBrowserScreen`), as do notices and
   `readileaf://open`. A new BookMaster page is a `BMPage` case, its route call in `BookMasterPages.swift`, its shapes in `BMNative.swift`
   with a fixture in `BMFake` and a decode check, and its view — not a web view. `BMDot` (`BMDot.swift`) is the notification dot.
@@ -975,11 +1087,18 @@ day early in the US), and the update feeds are read too, so a build the source m
   (`StoryPeople.debugChapters`, the real tagger; the log's `PTPeople` line) and fills the rest.
 - Ebook and audiobook of one book (`Library/Companion.swift`, Linux-checked): `Companion.match` finds the other
   edition (same title by `BMShelf.titlesAgree`, authors agreeing either way round, the very same title first). The
-  reader's More menu has "Listen from Here" and Now Playing's "Read from Here": the place goes over as a chapter name,
-  how far into it and how far through the book (`Companion.Place`), and is found in the other edition by the chapter's
-  folded name (`chapterKey`: "Chapter Three", "03 - Chapter 3" and "III" are all "3"; the one nearest the same share
-  when several match), else by the same share. The audiobook takes it through `AudioStartAt` (in `open()`, or
-  `go(to:)` when it is loaded already), the ebook through `OpenAt.Place.companion`, resolved against its contents.
+  two live under **one entry** on the library's shelf (`Companion.onShelf`, `LibraryStore.shelfBooks`): one card,
+  row or spine — the Audiobooks shelf shows the audiobook under it and the Books shelf the ebook, and elsewhere the
+  edition on the phone stands, or with both the one opened last. The entry carries the other edition's mark
+  (`companionEditions`: headphones for an audiobook under an ebook, the text mark for an ebook under an audiobook),
+  Book Info and the hold menu open the other edition at the same place (`AppRouter.openCompanion`), a shelf files
+  both editions together (`LibraryStore.setShelf`), Set Aside and Finished apply to both, and removing the entry
+  removes both. The reader's More menu has "Listen from Here" and Now Playing's "Read from Here": the place goes over
+  as a chapter name, how far into it and how far through the book (`Companion.Place`), and is found in the other
+  edition by the chapter's folded name (`chapterKey`: "Chapter Three", "03 - Chapter 3" and "III" are all "3"; the
+  one nearest the same share when several match), else by the same share. The audiobook takes it through
+  `AudioStartAt` (in `open()`, or `go(to:)` when it is loaded already), the ebook through `OpenAt.Place.companion`,
+  resolved against its contents.
 - Saved words (`Library/SavedWordsView.swift`; pure parts in `WordStudy.swift`, Linux-checked): each word gets a short
   definition from Wiktionary's REST API when saved (`WordDefinitions`, only the word is sent, a Wikimedia-style
   User-Agent; "" marks "looked, none", nil "not asked yet", so a failure offline is retried when the list next opens).
@@ -991,7 +1110,15 @@ day early in the US), and the update feeds are read too, so a build the source m
 - Series (`Library/SeriesShelf.swift`, Linux-checked): the library's "Series" shelf chip shows each series under its
   name with "2 of 5 read" and a Next button, counted by volume (the ebook and audiobook of one number are one volume,
   read when either is). The finished-book sheet offers `SeriesShelf.next(after:)` — the next unread volume, the same
-  kind as the one finished when the library has both — and that alone makes the sheet worth showing.
+  kind as the one finished when the library has both — and that alone makes the sheet worth showing. **BookMaster's
+  series and the library's are one** (`BookMaster/BookMasterShelf.swift`; BookMaster's `functions/_lib/routes/readileaf.ts`):
+  every shelf row carries the series the catalogue book is filed in (`seriesId`/`seriesName`/`seriesPosition`, from
+  `book_series` in the bridge's `library` rows), and the shelf pull writes it onto the book (`pullShelf`). A series the
+  library has and BookMaster has not for the book is filed up by name on the pull (`pushSeries` → `fileBySeriesName` →
+  `series-book` with `series_name`; the bridge finds a run by folded name and makes it once, its author the book's).
+  Filing or taking a book out on the BookMaster tab's series pages sets or clears the library's series at once
+  (`applySeries`), and a series changed or cleared in Edit Details goes over (`syncSeries`, moving the book out of its
+  old run first).
 - Author lines (`Library/AuthorNames.swift`, Linux-checked): every place that builds one from several names (EPUB details,
   FB2, OPDS entries) goes through `AuthorNames.joined` — each person once, joined by " & " (a comma reads as "Last,
   First"). A book's details often name one person twice ("John doe" and "John Doe", "Doe, John" and "John Doe"), and the
@@ -1054,7 +1181,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   audiobooks with the same folded title + author and the same `Source.folder`, nothing on the phone, nothing downloading, nothing the
   reader has made (no place, opened, marks, set aside), and not a lone `.m4b` (that is a whole book: two of a title are two editions).
   The first card (by file name, or the one with a picked cover) takes every file in natural name order, the others go; Drive is untouched.
-  A Drive book without its files is `LibraryStore.inCloud` (not `missing`): its cover wears a cloud badge, a tap opens its page
+  A Drive book without its files is `LibraryStore.inCloud` (not `missing`): its cover wears a cloud ribbon, a tap opens its page
   (`AppRouter.open` → `detail`) with **Download**, and the context menu and select bar have it too. `DriveDownloads` does the work with a
   **background `URLSession`** (iOS runs it: it goes on with the app closed, waits for connectivity, and is reconnected at launch —
   `ReadiLeafApp.init` + `ReadiLeafAppDelegate.handleEventsForBackgroundURLSession`): one task per part (taskDescription
@@ -1167,11 +1294,12 @@ day early in the US), and the update feeds are read too, so a build the source m
   is left out of `LibraryStore.continueBook` (the Reading tab's hero, the book the reminder names, Continue), Also reading and
   the library's Reading shelf (`~reading`); its place is kept — picking it up again goes back to where the reader stopped — it is
   not finished, and the streak, the goal, the plans and the reminders go on counting it either way. A set-aside book wears a quiet
-  closed-book badge on its cover (and a mark in a list row), says Set Aside under its title in Book Info (and as its Status), and
+  closed-book ribbon on its cover (and a mark in a list row), says Set Aside under its title in Book Info (and as its Status), and
   the library's strip gains a Set Aside shelf (`~setaside`), shown while any book is on it rather than only some of the library.
 - Removing (`Library/BookDialogs.swift`, `LibraryStore.remove`/`removeFiles`): every Remove dialog (a cover's hold menu, Book Info, the
   select bar) and the finish sheet offer the file alone — "Remove File, Keep the Book" (a Drive book: "Remove Download") — beside Remove
-  from Library. A book kept without its file has `Book.fileRemoved` (a quiet archive-box badge, not the missing-file warning); tapping it,
+  from Library. A book kept without its file has `Book.fileRemoved` (a quiet archive-box ribbon on its cover,
+  not the missing-file warning); tapping it,
   or any book whose file has gone (`LibraryStore.hasNoFile`), opens Book Info with "Find the File…" (`relink`: copied back under the
   book's own name, place and notes as they were; one-file books) and Remove. The settings sweep and "Clear files without asking" keep
   the books too (a book whose file was its only copy used to leave the library with it). Both kinds of removal are undoable for 8 s:
@@ -1244,12 +1372,24 @@ day early in the US), and the update feeds are read too, so a build the source m
   its book's name. The search words and clearing them work as the passages' section does.
 - **Reading goals** (`Settings/AppPrefs.swift`, `Library/ReadingExtras.swift`, `ReadingStatsSheet`): a daily goal
   (`daily-goal-min`, the Reading tab's ring) and, when the reader sets one, a week's (`weekly-goal-min`, 0 for off) — "2 h 10
-  min of 3 h this week" under the ring and in the stats sheet, which also says it when shared. The goal menu offers both.
-  The **year's goal** is there too (`annual-goal-kind` "books" or "hours", `annual-goal-amount` 0 for off; `ReadingYear.Goal` in
-  `Library/ReadingStats.swift`, Linux-checked, set in Settings → Goals & stats (`YearGoalSection`) and the card's menu): a number of
-  books finished or of hours read and listened to. The card draws its own bar for the year, the Year in Books screen and the
-  shared card draw a "12 of 20 books" bar, and Reading Stats' "This year" row says it beside the year's totals. Moving the kind
-  puts the amount back to Off — 20 books is no 20 hours.
+  min of 3 h this week" under the ring and in the stats sheet, which also says it when shared. The goal menu offers both;
+  the daily and weekly goals stay this phone's own.
+  The **year's goal** is BookMaster's yearly goal (`ReadingYear.Goal` in `Library/ReadingStats.swift`, Linux-checked;
+  `ReadingGoals` and `BookMaster/BookMasterGoals.swift`, Linux-checked; set in Settings → Goals & stats
+  (`YearGoalSection`) and the card's menu (`ReadingGoalCard`)): a number of books finished, pages read or hours read and
+  listened to (`annual-goal-kind` "books", "pages" or "hours", `annual-goal-amount` 0 for off). The **month's goal** is
+  BookMaster's monthly books goal (`monthly-goal-books`, `MonthGoalSection`); the card draws bars for the year and the
+  month beside the day and the week, Year in Books and the shared card draw "12 of 20 books" / "80 of 1,000 pages" /
+  "8h 30m of 100h", and Reading Stats' "This year" row says the year's. Moving the kind puts the amount back to Off —
+  20 books is no 20 hours. BookMaster keeps one goal for a kind and period (`POST /readileaf/goal` and `POST /goals`
+  change the one there; removing names its id, or its kind and period). Linked, an edit here goes up (`setYearGoal`,
+  `setMonthGoal`; a kind changed clears the old kind there too), and every shelf pull (and BookMaster's overview) mirrors
+  BookMaster's goals with `ReadingGoals.mirrorYear`/`mirrorMonth`: a goal there becomes the local goal and is marked shared
+  (`annual-goal-shared`, `monthly-goal-shared`); a goal cleared there clears a shared local one; a local goal from before
+  linking is kept and sent up when BookMaster has none. BookMaster's `goalTotals` counts books from finishes and pages
+  and hours from the same `reading_sessions` (hours in hours) for its Progress and Today and the bridge's overview, and
+  ReadiLeaf counts the same sessions — `ReadingSession.pages` (BookMaster's pages rule, or its shared history, where
+  `ReadingHistorySync` aligns minutes and pages to BookMaster's) and `ReadingYear.pagesRead`.
 - **A book's history** (`Library/ReadingHistory.swift`, `Library/ReadingHistoryView.swift`, Linux-checked): Book Info's
   **Your History** lists that book's sittings from this phone's own log (`ReadingHistory.of`), newest first — the day, how long,
   whether it was read or listened to and where it stopped, with the first and last time it was read and the days they fall on.

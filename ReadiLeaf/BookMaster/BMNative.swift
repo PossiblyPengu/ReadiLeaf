@@ -7,10 +7,10 @@ import Foundation
 
 // MARK: - The pages
 
-/// The BookMaster tab's pages, each once, in the order the tab's one menu lists them — BookMaster's own five-place nav
-/// (Today, Library, Find, Progress, Together) with Series, Wrapped and Profile beside them. Every one is drawn here;
-/// only the chat is still BookMaster's own page (`BMChatScreen`), because Quest Log's room in it is Quest Log's
-/// encrypted page and the app holds no keys.
+/// The BookMaster tab's pages, each once, in the order the tab's one menu lists them — the chapters of the reading
+/// year, as BookMaster's own five-place nav (Today, Library, Find, Progress, Together) are with Series, Wrapped and
+/// Profile beside them. Every one is drawn here; only the chat is still BookMaster's own page (`BMChatScreen`), because
+/// Quest Log's room in it is Quest Log's encrypted page and the app holds no keys.
 enum BMPage: String, CaseIterable, Identifiable, Hashable {
     case today, shelf, together, progress, find, series, wrapped, profile
 
@@ -71,9 +71,31 @@ enum BMPage: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// Where the BookMaster tab can go below one of its pages: a book, a series, the notifications, the badge wall, the
-/// phone's own reading figures, the quotes kept.
+/// The chapters of the reading year: each page of the tab is one, numbered as a book's front matter numbers them.
+enum BMChapter {
+    /// 1 is "I", 4 is "IV", 14 is "XIV"; anything less than one is its number.
+    static func roman(_ n: Int) -> String {
+        guard n > 0 else { return String(n) }
+        let table: [(Int, String)] = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+                                     (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+        var left = n, out = ""
+        for (value, symbol) in table {
+            while left >= value {
+                out += symbol
+                left -= value
+            }
+        }
+        return out
+    }
+
+    /// The chapter a page of the tab is: 1 for Today … 8 for Profile, 0 when the tab has no such page.
+    static func number(of page: BMPage) -> Int { (BMPage.allCases.firstIndex(of: page) ?? -1) + 1 }
+}
+
+/// Where the BookMaster tab can go: a chapter of the reading year (the tab's own pages), and what lies below a chapter
+/// — a book, a series, the notifications, the badge wall, the phone's own reading figures, the quotes kept.
 enum BMDestination: Hashable {
+    case chapter(BMPage)
     case book(BMBookKey)
     case series(String)
     case inbox
@@ -243,13 +265,13 @@ struct BMGoal: Decodable, Hashable, Identifiable {
     var year: Int?
     var month: Int?
     var label: String?
-    var current: Int
+    var current: Double
     var progress: Double
 
-    static let kinds = ["yearly_books", "yearly_pages", "monthly_books"]
+    static let kinds = ["yearly_books", "yearly_pages", "yearly_hours", "monthly_books"]
 
     init(id: String, type: String, target: Int, year: Int? = nil, month: Int? = nil, label: String? = nil,
-         current: Int = 0, progress: Double = 0) {
+         current: Double = 0, progress: Double = 0) {
         self.id = id
         self.type = type
         self.target = target
@@ -271,7 +293,7 @@ struct BMGoal: Decodable, Hashable, Identifiable {
         year = c.int("year")
         month = c.int("month")
         label = c.string("label").flatMap { $0.isEmpty ? nil : $0 }
-        current = c.int("current") ?? 0
+        current = c.double("current") ?? 0
         progress = min(1, max(0, c.double("progress") ?? Double(current) / Double(max(1, target))))
     }
 
@@ -284,6 +306,7 @@ struct BMGoal: Decodable, Hashable, Identifiable {
     static func title(type: String, year: Int?, month: Int?) -> String {
         switch type {
         case "yearly_pages": return year.map { "Pages in \($0)" } ?? "Pages this year"
+        case "yearly_hours": return year.map { "Hours in \($0)" } ?? "Hours this year"
         case "monthly_books":
             if let month, (1...12).contains(month) { return "Books in \(BMNumber.month(month))" }
             return "Books this month"
@@ -291,13 +314,18 @@ struct BMGoal: Decodable, Hashable, Identifiable {
         }
     }
 
-    /// "12 of 30 books", "4,210 of 10,000 pages".
+    /// "12 of 30 books", "4,210 of 10,000 pages", "2.5 of 100 hours".
     var figure: String {
-        let unit = type == "yearly_pages" ? "pages" : (target == 1 ? "book" : "books")
+        let unit: String
+        switch type {
+        case "yearly_pages": unit = target == 1 ? "page" : "pages"
+        case "yearly_hours": unit = target == 1 ? "hour" : "hours"
+        default: unit = target == 1 ? "book" : "books"
+        }
         return "\(BMNumber.grouped(current)) of \(BMNumber.grouped(target)) \(unit)"
     }
 
-    var met: Bool { current >= target }
+    var met: Bool { current >= Double(target) }
 }
 
 /// A badge, earned or on its way (`/readileaf/achievements`, and the latest few in the overview).
@@ -645,6 +673,51 @@ struct BMKept: Decodable, Hashable, Identifiable {
     var isNote: Bool { type == "note" }
 }
 
+/// A bookmark kept on BookMaster — a page's place or an audiobook's moment, with its title, note and colour
+/// (`/readileaf/book` and `/readileaf/bookmarks`).
+struct BMBookmark: Decodable, Hashable, Identifiable {
+    var id: String
+    var userBookId: String?
+    var title: String
+    var locator: String?
+    var progression: Double?
+    var audioPosition: Double?
+    var note: String?
+    var color: String?
+    var createdAt: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BMKey.self)
+        id = c.string("id") ?? UUID().uuidString
+        userBookId = c.string("user_book_id") ?? c.string("userBookId")
+        title = c.string("title") ?? ""
+        locator = c.string("locator")
+        progression = c.double("progression")
+        audioPosition = c.double("audio_position") ?? c.double("audioPosition")
+        note = c.string("note")
+        color = c.string("color")
+        createdAt = c.string("created_at") ?? c.string("createdAt")
+    }
+
+    var isAudio: Bool { audioPosition != nil }
+
+    /// "1:02:03" or "3:42" for a moment in an audiobook; "43% through" for a page's place; nil for neither.
+    var momentLabel: String? {
+        if let seconds = audioPosition, seconds.isFinite, seconds >= 0 {
+            let total = Int(seconds.rounded())
+            let h = total / 3600
+            let m = (total % 3600) / 60
+            let s = total % 60
+            return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+        }
+        if let progression, progression.isFinite {
+            let percent = Int((min(max(progression, 0), 1) * 100).rounded())
+            return "\(percent)% through"
+        }
+        return nil
+    }
+}
+
 /// One book the way BookMaster's book page knows it (`/readileaf/book`): the catalogue, the reader's own row with
 /// its sittings and quotes, the other reader's copy, and the shared thread.
 struct BMBookPage: Decodable, Hashable {
@@ -653,6 +726,7 @@ struct BMBookPage: Decodable, Hashable {
     var theirs: BMTheirs?
     var sittings: [BMSitting] = []
     var kept: [BMKept] = []
+    var bookmarks: [BMBookmark] = []
     var comments: [BMComment] = []
     var you: String?
     var atPercent: Double?
@@ -664,6 +738,7 @@ struct BMBookPage: Decodable, Hashable {
         theirs = c.one("theirs")
         sittings = c.list("sessions")
         kept = c.list("quotes")
+        bookmarks = c.list("bookmarks")
         comments = c.list("comments")
         you = c.string("you")
         atPercent = c.double("at_percent")
@@ -1154,6 +1229,13 @@ enum BMNumber {
 
     static func grouped(_ n: Int) -> String {
         decimal.string(from: NSNumber(value: n)) ?? String(n)
+    }
+
+    /// A figure that may have a fraction — an hours goal's count — in the same grouping, with up to three decimals.
+    static func grouped(_ n: Double) -> String {
+        guard n.isFinite else { return "0" }
+        if n == n.rounded() { return grouped(Int(n)) }
+        return decimal.string(from: NSNumber(value: n)) ?? String(n)
     }
 
     /// A month by its number: 3 is "March"; one out of range is its number.

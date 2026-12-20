@@ -18,6 +18,7 @@ const ROUTES = new Set([
   "session",
   "cover",
   "quote",
+  "bookmark",
   "comment",
   "comments",
   "library",
@@ -32,6 +33,7 @@ const ROUTES = new Set([
   "shelf",
   "remove",
   "quotes",
+  "bookmarks",
   "achievements",
   "stats",
   "partner-shelf",
@@ -51,6 +53,7 @@ const ROUTES = new Set([
   "export",
   "profile",
   "import",
+  "sessions",
 ]);
 
 // A bridge answer is one reader's — a shelf, a chat, their progress — so nothing may cache it: a GET carries

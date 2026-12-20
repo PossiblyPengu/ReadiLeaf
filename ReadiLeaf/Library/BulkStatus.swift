@@ -4,7 +4,8 @@ import Foundation
 ///
 /// One book's hold menu hides what the book already is; a batch does the same — an entry every ticked book already has
 /// would change nothing. Want to Read and Reading are BookMaster's shelf, so they are offered only while it is linked.
-/// Set Aside and Pick It Up Again are this phone's own (`SetAside`). Pure, so `Checks` runs it.
+/// Set Aside is BookMaster's Abandoned too, kept here first so it works unlinked (`SetAside`). Pure, so `Checks` runs
+/// it.
 enum BulkStatus {
     struct Offer: Equatable {
         var wantToRead = false
@@ -40,8 +41,9 @@ enum BulkStatus {
     }
 }
 
-/// A book set aside: one the reader has stopped reading, without finishing it. The mark is kept with the book in the
-/// library catalogue and is never sent to BookMaster, so it is this phone's own beside the shelves BookMaster keeps.
+/// A book set aside: one the reader has stopped reading, without finishing it. Its standing is one in both apps:
+/// BookMaster calls it Abandoned (`abandoned`; older rows say `dnf`), and a change here is written to its shelf row
+/// (`BookMaster.pushStanding`), just as Abandoned set there comes back on the shelf pull.
 ///
 /// A book set aside is not one the reader is reading (`isReading`): it is left out of the book you are in on the
 /// Reading tab, the ones under Also reading, the library's Reading shelf and the book the reminder names. Its place is
@@ -53,6 +55,31 @@ enum SetAside {
     /// reported a shade differently than it stood is not reading.
     static let readOnMargin = 0.0005
 
+    /// Whether a shelf status is BookMaster's Abandoned: its own word, or `dnf` on an older row (`BMShelf.label`
+    /// reads both the same).
+    static func isAbandoned(_ status: String?) -> Bool {
+        status == "abandoned" || status == "dnf"
+    }
+
+    /// Take BookMaster's standing for the book onto the phone: Abandoned sets it aside, Read finishes it here (a
+    /// standing that reaches the end is finished anyway), and Want to Read or Reading clears a Set Aside mark. A
+    /// standing the app does not know is left alone. Returns whether the book's own mark or place changed.
+    @discardableResult
+    static func applyStanding(_ status: String?, _ book: inout Book) -> Bool {
+        guard let status else { return false }
+        let wasAside = book.setAside, wasProgress = book.progression
+        if isAbandoned(status) {
+            book.setAside = true
+        } else if status == BMShelfStatus.wantToRead.rawValue || status == BMShelfStatus.reading.rawValue
+                    || status == BMShelfStatus.read.rawValue {
+            book.setAside = false
+            if status == BMShelfStatus.read.rawValue, (book.progression ?? 0) < BulkStatus.finishedMargin {
+                book.progression = 1
+            }
+        }
+        return book.setAside != wasAside || book.progression != wasProgress
+    }
+
     /// A book can be set aside while it is not finished — a finished book is not set aside, and finishing one clears
     /// the mark — and only while it is not one already.
     static func canSet(_ book: Book) -> Bool {
@@ -61,10 +88,17 @@ enum SetAside {
 
     /// Whether the book is one the reader is reading: begun, not finished, and not set aside — the book you are in on
     /// the Reading tab (`LibraryStore.continueBook`), the others under Also reading, the library's Reading shelf and
-    /// the book the reminder names.
+    /// the book the reminder names. BookMaster's standing counts too: a book marked Reading there is one being read
+    /// even before a page is turned here, and one it has Abandoned, on Want to Read or Read is not.
     static func isReading(_ book: Book) -> Bool {
         let p = book.progression ?? 0
-        return !book.setAside && p > BulkStatus.startedMargin && p < BulkStatus.finishedMargin
+        guard !book.setAside, p < BulkStatus.finishedMargin else { return false }
+        if let status = book.bmStatus {
+            if status == BMShelfStatus.reading.rawValue { return true }
+            if status == BMShelfStatus.wantToRead.rawValue || status == BMShelfStatus.read.rawValue
+                || isAbandoned(status) { return false }
+        }
+        return p > BulkStatus.startedMargin
     }
 
     /// Set the book aside. Nothing else about it moves: the place stays where the reader stopped.

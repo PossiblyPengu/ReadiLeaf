@@ -54,8 +54,11 @@ func runData() async {
     fileIdentityChecks()
     heldFilesChecks()
     readingLogFileChecks()
+    readingHistorySyncChecks()
+    bookmarkSyncChecks()
     readingCalendarChecks()
     readingYearChecks()
+    readingGoalsChecks()
     readingHistoryChecks()
     readReminderChecks()
     readingTimerChecks()
@@ -203,6 +206,7 @@ func runData() async {
     runMatchingChecks()
     runSweepReaderChecks()
     runBookSortChecks()
+    runAudioQueueChecks()
     runTextBook()
     runFB2Checks()
     runPDFTextChecks()
@@ -277,7 +281,7 @@ func run() async {
     // ----------------------------------------------------------------- quote
     section("Quote")
     let okQuote = await bm.postQuote(ref: ref, content: "Fear is the mind-killer.", percent: 0.08)
-    check("quote accepted", okQuote == .sent)
+    check("quote accepted", okQuote.delivery == .sent)
     let quote = q("select qu.content, qu.page_number from quotes qu join users u on u.id=qu.user_id where u.username='pengu' order by qu.rowid desc limit 1").first
     check("quote stored", s(quote, "content") == "Fear is the mind-killer.", "\(String(describing: quote))")
 
@@ -358,11 +362,14 @@ func run() async {
     // ----------------------------------------------------------------- shelf
     section("Shelf pull")
     _ = q("update books set total_pages = 300 where title = 'Dune'")
+    _ = q("update books set description = 'Arrakis, the desert planet.', genres = '[\"Science fiction\",\"Fantasy\"]' where title = 'Dune'")
     let lib = LibraryStore()
     func book(_ t: String, _ a: String) -> Book {
         Book(id: UUID(), title: t, author: a, fileName: "x.epub", fileNames: ["x.epub"], addedAt: Date())
     }
-    let a = book("Dune (Dune Chronicles, #1)", "Frank Herbert (Author)")
+    var a = book("Dune (Dune Chronicles, #1)", "Frank Herbert (Author)")
+    a.bookDescription = "A blurb read from the file."
+    a.genres = ["Local genre"]
     let b = book("Dune: Deluxe Edition", "Herbert, Frank")
     let c = book("Dune Messiah", "Frank Herbert")
     let d = book("Hyperion", "Dan Simmons")
@@ -375,6 +382,11 @@ func run() async {
     check("Hyperion matches its want_to_read row", lib.books[3].bmStatus == "want_to_read", "\(String(describing: lib.books[3].bmStatus))")
     check("a stale pin is replaced by the matched row", lib.books[4].bookmasterId == pin, "\(String(describing: lib.books[4].bookmasterId))")
     check("shelf status and position copied", lib.books[0].bmStatus == "reading" && lib.books[0].bmRemotePercent != nil, "\(String(describing: lib.books[0].bmStatus)) \(String(describing: lib.books[0].bmRemotePercent))")
+    check("BookMaster's blurb and genres come down with the shelf, over what this copy had",
+          lib.books[0].bookDescription == "Arrakis, the desert planet." && lib.books[0].genres == ["Science fiction", "Fantasy"],
+          "\(String(describing: lib.books[0].bookDescription)) \(lib.books[0].genres)")
+    check("a shelf pull also brings the shared reading history (`pullHistory`)", historyPullsStarted > 0, "\(historyPullsStarted)")
+    check("a shelf pull also brings the bookmarks home (`pullBookmarks`)", bookmarkPullsStarted > 0, "\(bookmarkPullsStarted)")
 
     // ------------------------------------------------------------- stale pin
     section("Stale pin recovery")
@@ -488,36 +500,43 @@ func run() async {
             status: .reading)
         editPin = shelved.userBook?.userBookId
         check("a book to edit is on the shelf", editPin != nil)
-        // the row also holds a cover link and genres this app never sends — an edit must not clear them
+        // the row also holds a cover link this app never sends — an edit must not clear it
         q("update books set genres='[\"Fantasy\",\"Literary Fiction\"]', cover_url='https://covers.openlibrary.org/b/id/42-L.jpg' where title='Piranesi'")
         var was = Book(id: UUID(), title: "Piranesi", author: "Susanna Clarke", fileName: "x.epub", fileNames: ["x.epub"], addedAt: Date())
         was.pages = 272
         was.year = "2020"
+        was.bookDescription = "A house by the sea."
+        was.genres = ["Fantasy"]
         var edited = was
         edited.title = "Piranesi: A Novel"
         edited.author = "Susanna Mary Clarke"
         edited.pages = 300
         edited.year = "2021"
         edited.isbn = "9781635575637"
+        edited.bookDescription = "A house by the sea, and a statue."
+        edited.genres = ["Fantasy", "Literary Fiction"]
         let changes = BMCatalogueEdit.changes(from: was, to: edited)
-        check("the edit is the five facts that changed", Set(changes.keys) == Set(BMCatalogueEdit.keys), "\(changes.keys.sorted())")
+        check("the edit is the seven facts that changed", Set(changes.keys) == Set(BMCatalogueEdit.keys), "\(changes.keys.sorted())")
         if let editPin { await bm.pushCatalogueEdit(pin: editPin, changes: changes) }
-        let row = q("select title, author, total_pages, published_year, isbn, genres, cover_url from books where title like 'Piranesi%'").first
+        let row = q("select title, author, total_pages, published_year, isbn, genres, description, cover_url from books where title like 'Piranesi%'").first
         check("BookMaster's catalogue row has the new title", s(row, "title") == "Piranesi: A Novel", "\(String(describing: row))")
         check("…author", s(row, "author") == "Susanna Mary Clarke", s(row, "author") ?? "nil")
         check("…pages, year and ISBN", s(row, "total_pages") == "300" && s(row, "published_year") == "2021" && s(row, "isbn") == "9781635575637", "\(String(describing: row))")
-        check("its genres were not cleared", s(row, "genres") == "[\"Fantasy\",\"Literary Fiction\"]", s(row, "genres") ?? "nil")
-        check("nor its cover", s(row, "cover_url") == "https://covers.openlibrary.org/b/id/42-L.jpg", s(row, "cover_url") ?? "nil")
+        check("…its blurb and genres too", s(row, "description") == "A house by the sea, and a statue." && s(row, "genres") == "[\"Fantasy\",\"Literary Fiction\"]", "\(String(describing: row))")
+        check("its cover was not cleared", s(row, "cover_url") == "https://covers.openlibrary.org/b/id/42-L.jpg", s(row, "cover_url") ?? "nil")
         check("the edit is in the app's cached shelf row too", bm.shelfRows.isEmpty || bm.shelfRows.first { $0.userBookId == editPin }?.title == "Piranesi: A Novel")
+        check("…with its blurb and genres", bm.shelfRows.isEmpty || bm.shelfRows.first { $0.userBookId == editPin }?.genres == ["Fantasy", "Literary Fiction"])
 
         // a change made on BookMaster's own page since is not written over by an edit of something else
         q("update books set title='Piranesi (edited on BookMaster)' where title like 'Piranesi%'")
         var later = edited
         later.isbn = nil
         if let editPin { await bm.pushCatalogueEdit(pin: editPin, changes: BMCatalogueEdit.changes(from: edited, to: later)) }
-        let after = q("select title, isbn, total_pages from books where title like 'Piranesi%'").first
+        let after = q("select title, isbn, total_pages, genres, description from books where title like 'Piranesi%'").first
         check("a fact the reader did not touch keeps BookMaster's own value", s(after, "title") == "Piranesi (edited on BookMaster)", "\(String(describing: after))")
         check("a cleared ISBN is cleared there too", s(after, "isbn") == nil && s(after, "total_pages") == "300", "\(String(describing: after))")
+        check("the blurb and genres the edit did not touch are sent back, not cleared",
+              s(after, "description") == "A house by the sea, and a statue." && s(after, "genres") == "[\"Fantasy\",\"Literary Fiction\"]", "\(String(describing: after))")
 
         // a row that is not on the shelf cannot be edited and does not stay parked
         await bm.pushCatalogueEdit(pin: "no-such-row", changes: ["title": "Nobody's"])
@@ -540,7 +559,7 @@ func run() async {
     await bm.syncProgress(bookKey: "PHM", ref: audioRef, percent: 0.40, isAudio: true, force: true, pinned: { _ in })
     await bm.syncSession(ref: audioRef, percentStart: 0.25, percentEnd: 0.40, minutes: 30, at: Date())
     let queued = await bm.postQuote(ref: audioRef, content: "Question.", percent: 0.4)
-    check("a quote made offline is reported as kept", queued == .queued)
+    check("a quote made offline is reported as kept", queued.delivery == .queued)
     let queueFile = sh("ls ~/.local/share/bm-queue.json ~/Library/Application\\ Support/bm-queue.json 2>/dev/null | head -1").trimmingCharacters(in: .whitespacesAndNewlines)
     let queueJSON = (try? Data(contentsOf: URL(fileURLWithPath: queueFile))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
     check("three pushes are parked, in order", queueJSON.map { $0["kind"] as? String ?? "" } == ["progress", "session", "quote"], "\(queueJSON.map { $0["kind"] ?? "?" }) file=\(queueFile)")
@@ -570,9 +589,10 @@ func run() async {
     let queueJSON3 = (try? Data(contentsOf: URL(fileURLWithPath: queueFile))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
     check("the queue is empty after the drain", queueJSON3.isEmpty, "\(queueJSON3.count)")
     if editPin != nil {
-        let offline = q("select title, total_pages, genres, cover_url from books where title like 'Piranesi%'").first
+        let offline = q("select title, total_pages, genres, description, cover_url from books where title like 'Piranesi%'").first
         check("the edits made offline arrived, together", s(offline, "title") == "Piranesi, edited offline" && s(offline, "total_pages") == "301", "\(String(describing: offline))")
-        check("…without clearing its genres or cover", s(offline, "genres") == "[\"Fantasy\",\"Literary Fiction\"]"
+        check("…without clearing its genres, blurb or cover", s(offline, "genres") == "[\"Fantasy\",\"Literary Fiction\"]"
+              && s(offline, "description") == "A house by the sea, and a statue."
               && s(offline, "cover_url") == "https://covers.openlibrary.org/b/id/42-L.jpg", "\(String(describing: offline))")
     }
 
