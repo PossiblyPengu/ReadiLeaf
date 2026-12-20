@@ -31,7 +31,7 @@ final class DockState {
     /// The keyboard is up: it covers the dock, and a tab's content gives it the room, not the dock's.
     var keyboardUp = false
     /// The screen over it is a dark room of its own (the player's pour): the dock, a sibling of that screen and not inside
-    /// it, is drawn in the room's light ink on dark glass, or it would be pale glass and pale-theme labels over a dark page.
+    /// it, takes the room's scheme or it would draw pale glass and pale-theme labels over a dark page.
     var dark = false
     /// Screens that have asked for the dock to step aside, by who asked.
     private var hiders: [UUID: Bool] = [:]
@@ -198,6 +198,8 @@ struct DockView<Mini: View>: View {
         self.mini = mini
     }
 
+    @Environment(\.colorScheme) private var inherited
+
     /// How many times each tab has been tapped: its icon bounces for each.
     @State private var taps: [AppTab: Int] = [:]
 
@@ -215,7 +217,7 @@ struct DockView<Mini: View>: View {
             let width = max(0, min(screen - 2 * Self.side, Self.widest))
             DockSurface(
                 width: width, presence: hasMini ? 1 : 0, fold: dock.minimised ? 1 : 0, selection: selection,
-                folded: dock.minimised, dark: dock.dark, unread: unread, taps: taps,
+                folded: dock.minimised, unread: unread, taps: taps,
                 choose: { tab in
                     taps[tab, default: 0] += 1
                     router.tab = tab
@@ -256,6 +258,8 @@ struct DockView<Mini: View>: View {
         .onChange(of: router.playerOpen) { dock.open() }
         // the keyboard goes over it, as it goes over the system's bar: it does not ride up on the keys
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        // over the player's dark room it is dark glass with light labels, as the player's own glass is
+        .environment(\.colorScheme, dock.dark ? .dark : inherited)
     }
 }
 
@@ -269,8 +273,6 @@ private struct DockSurface<Mini: View>: View, Animatable {
     var selection: Double
     /// Folded, once it has settled (what touches and VoiceOver go by), against `fold`, which is where it is part way.
     let folded: Bool
-    /// Over a dark room of its own (the player's pour): drawn in light ink on dark glass, in the colours below.
-    let dark: Bool
     let unread: Int
     let taps: [AppTab: Int]
     let choose: (AppTab) -> Void
@@ -284,23 +286,11 @@ private struct DockSurface<Mini: View>: View, Animatable {
 
     private var layout: DockLayout { DockLayout(width: width, presence: presence, fold: fold, selection: selection) }
 
-    // What the dock is drawn in. Over a dark room the colours are set here, not taken from a scheme: the dock is a sibling
-    // of the screen over which it sits, so that screen's scheme does not reach it.
-    private var chosenInk: Color { dark ? Color(red: 0x8A / 255, green: 0xBF / 255, blue: 0x73 / 255) : Color.ptAccent }
-    private var restingInk: Color { dark ? Color.white.opacity(0.66) : Color.secondary }
-    private var lozengeFill: Color { dark ? Color.white.opacity(0.14) : Color.primary.opacity(0.1) }
-    private var keyline: Color { dark ? Color.white.opacity(0.12) : Color.primary.opacity(0.06) }
-    /// A dark glass is the glass with a deep warm tint, so what shows through is the room's own dark.
-    private func glassTint(_ cover: Int?) -> Color? {
-        if dark { return Color(red: 0.09, green: 0.06, blue: 0.04).opacity(0.5) }
-        return cover.map { Color(rgb: $0).opacity(0.3) }
-    }
-
     var body: some View {
         let l = layout
         ZStack(alignment: .bottomLeading) {
             // the lozenge behind the tab you are on
-            place(Capsule().fill(lozengeFill), l.lozenge)
+            place(Capsule().fill(Color.primary.opacity(0.1)), l.lozenge)
             if presence > 0.001 {
                 place(mini().opacity(l.stripOpacity), l.strip)
             }
@@ -316,14 +306,14 @@ private struct DockSurface<Mini: View>: View, Animatable {
         .backgroundPreferenceValue(DockTintKey.self) { rgb in
             // one piece of glass the size of the surface, which takes a breath of the playing book's colour
             Color.clear
-                .ptGlass(in: SurfaceShape(rect: l.surface), tint: glassTint(rgb))
+                .ptGlass(in: SurfaceShape(rect: l.surface), tint: rgb.map { Color(rgb: $0).opacity(0.3) })
                 .frame(width: CGFloat(width), height: CGFloat(DockLayout.tallest))
         }
         // the touch area is the surface, not the whole frame: nothing above a folded dock is blocked
         .contentShape(SurfaceShape(rect: l.surface))
         // the glass settles its own edge a hair brighter than the page: a keyline keeps it a shape on a pale page
         .overlay {
-            SurfaceShape(rect: l.surface).stroke(keyline, lineWidth: 0.5).allowsHitTesting(false)
+            SurfaceShape(rect: l.surface).stroke(Color.primary.opacity(0.06), lineWidth: 0.5).allowsHitTesting(false)
         }
         .accessibilityElement(children: .contain)
     }
@@ -349,7 +339,7 @@ private struct DockSurface<Mini: View>: View, Animatable {
                     .offset(y: CGFloat(l.labelDrop))
                     .opacity(l.labelOpacity)
             }
-            .foregroundStyle(abs(selection - Double(index)) < 0.5 ? chosenInk : restingInk)
+            .foregroundStyle(abs(selection - Double(index)) < 0.5 ? Color.ptAccent : Color.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Capsule())
         }
