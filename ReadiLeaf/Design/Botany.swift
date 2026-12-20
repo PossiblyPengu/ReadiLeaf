@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The app's one plant, drawn the same wherever it grows: along a cover's bottom edge as far as the book is read (`BookVine`),
+// The app's one plant, drawn the same wherever it grows: along a book's bottom edge as far as the book is read (`BookVine`),
 // along every bar that says how far something has come (`PTVineBar`), up a day's shoot in the reading chart
 // (`PTDayShoot`), at a spine's foot while its book is being read (`PTSprout`), in the white bloom a finished book wears
 // (`VineBloom`), as the leaf that leads a section's head (`PTLeafMark`) and the sprig between a jacket's title and author
@@ -232,11 +232,10 @@ enum PlantPen {
 
     // MARK: Whole plants
 
-    /// The vine creeping along a cover's bottom edge (`BookVine`), laid out by `VineGeometry.CoverLayout`.
-    static func coverVine(_ context: GraphicsContext, width w: Double, height h: Double, progress: Double,
-                          finished: Bool) {
+    /// The vine growing along a book's bottom edge (`BookVine`), laid out by `VineGeometry.CoverLayout`.
+    static func coverVine(_ context: GraphicsContext, plan: VineGeometry.CoverLayout, progress: Double, finished: Bool) {
         let ink = PlantInk.cover
-        let plan = VineGeometry.CoverLayout(width: w, height: h)
+        let w = plan.width
         let p = finished ? 1 : min(max(progress, 0), 1)
         shadowed(context, ink: ink, radius: 1.0, y: 0.6) { c in
             if !finished {
@@ -370,12 +369,13 @@ enum PlantPen {
 
 // MARK: - Views
 
-/// How far a book has been read, grown as a vine creeping along the bottom edge of its cover: a stem from the hinge
-/// that thickens as it ages and thins toward its tip, leaves reaching up off the edge that open small as the tip passes
-/// them and grow on behind it, tendrils curling up off it, two young leaves at the tip where the reader is, and a
-/// trail of seeds on to the fore-edge. A finished book ends in a white bloom. Organic rather than a filled bar, and kept
-/// to the cover's last tenth or so, so it leaves the title and art alone. A book read further while its cover is in
-/// view grows its vine on to the new place.
+/// How far a book has been read, as a vine growing along the book's bottom edge: rooted at the spine, its stem astride
+/// the edge, thickening as it ages and thinning toward its tip; leaves that reach up over the board and trail down over
+/// the edge by turns, opening small as the tip passes them and growing on behind it; tendrils curling up to grip the
+/// board; two young leaves at the tip where the reader is, and a trail of seeds on to the fore-edge. A finished book
+/// ends in a white bloom. Organic rather than a filled bar, and kept to the cover's last tenth or so, so it leaves the
+/// title and art alone. It reaches a few points past the cover's foot (`CoverLayout.overhang`), drawn over what is
+/// under it; a book read further while its cover is in view grows its vine on to the new place.
 struct BookVine: View, Animatable {
     var progress: Double
     let width: CGFloat
@@ -390,11 +390,14 @@ struct BookVine: View, Animatable {
     }
 
     var body: some View {
-        let p = progress, done = finished, w = Double(width), h = Double(height)
+        let p = progress, done = finished
+        let plan = VineGeometry.CoverLayout(width: Double(width), height: Double(height))
         Canvas { context, _ in
-            PlantPen.coverVine(context, width: w, height: h, progress: p, finished: done)
+            PlantPen.coverVine(context, plan: plan, progress: p, finished: done)
         }
-        .frame(width: width, height: height)
+        // taller than the cover by what hangs over its edge, and laid out as the cover alone
+        .frame(width: width, height: height + CGFloat(plan.overhang))
+        .frame(width: width, height: height, alignment: .top)
         .accessibilityLabel(finished ? "Finished" : "\(Int((progress * 100).rounded())) percent read")
     }
 }

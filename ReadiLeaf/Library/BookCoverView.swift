@@ -6,7 +6,7 @@ import SwiftUI
 /// hinge, the page block past the fore-edge), as BookMaster draws its covers.
 /// What the book is (an audiobook, a download, a file missing) hangs over
 /// the art as a short ribbon from the head (`BookRibbon`), and where the
-/// reader is a vine creeping along its bottom edge (`BookVine`) — never glass or a bar of fill. The one big cover on a screen is
+/// reader is a vine growing along its bottom edge from the spine (`BookVine`) — never glass or a bar of fill. The one big cover on a screen is
 /// `BookSolidView`, the same book standing turned in the light.
 struct BookCoverView: View {
     let book: Book
@@ -79,9 +79,9 @@ struct BookCoverView: View {
     /// The marks on the cover. From the book's head, past the spine strip, a short ribbon for each thing the
     /// book is — a download in Google Drive (its ring the progress), a file missing, a text version, an
     /// audiobook and set aside — in the poured leaf green, or a quiet, amber or brick ribbon for the reader's
-    /// own mark, one that needs a look or one that failed. Along the bottom edge, a vine creeps from the hinge as
-    /// far as the reader is through the book (`BookVine`), its leaves reaching up off the edge and, finished, a white
-    /// bloom at its tip. A ribbon is never a bar of fill, the vine never a straight track and no mark is glass:
+    /// own mark, one that needs a look or one that failed. Along the bottom edge, a vine grows from the spine as
+    /// far as the reader is through the book (`BookVine`), its leaves reaching up over the board and trailing over the
+    /// edge and, finished, a white bloom at its tip. A ribbon is never a bar of fill, the vine never a straight track and no mark is glass:
     /// the art stays whole but for what one hangs over.
     private var ribbons: some View {
         GeometryReader { proxy in

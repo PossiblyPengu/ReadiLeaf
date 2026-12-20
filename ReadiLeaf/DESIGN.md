@@ -89,10 +89,12 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   progress), a file missing or a text version, set aside — the poured leaf green (`LinearGradient.ptGem`)
   with `ptOnAccent` ink, or a quiet muted, amber or brick ribbon for the reader's own mark, one that needs
   a look or one that failed, rolled at its sides, cut to a point at its foot and casting a shadow on the
-  art. `BookVine`: the plant (below) creeps along the cover's bottom edge, its stem just clear of it in two shallow
-  bends and its leaves all reaching up off it, growing from the hinge as far as the reader is through the book —
-  never a straight track or a bar of fill. Kept to the cover's last tenth or so, it leaves the title and the art's
-  own lettering alone, and all of it stays on the board (`VineGeometry.CoverLayout`, checked). The art stays
+  art. `BookVine`: the plant (below) grows along the book's bottom edge, rooted at the spine as though it came round
+  from behind the book: its stem astride the edge, wandering a little up onto the board and back down to it; leaves
+  reaching up over the board and trailing down over the edge by turns; tendrils curling up to grip the board —
+  as far as the reader is through the book, never a straight track or a bar of fill. Kept to the cover's last
+  tenth or so, it leaves the title and the art's own lettering alone, and reaches past the foot by a few points at
+  most (`VineGeometry.CoverLayout.overhang`, checked), clear of a title set under the cover. The art stays
   whole but for what hangs over it.
 - **One plant, everywhere** (`Design/Botany.swift`; its shapes `Design/VineGeometry.swift`, Linux-checked). Where
   anything grows — a book read, a download coming down, a goal, a badge, a level, a day's reading — it is the same
@@ -104,7 +106,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   way still to go; and a small white bloom with a gold heart where it ends. Its inks (`PlantInk`): over a cover a
   pale green in a deep outline, the same in both schemes because a jacket's colour has nothing to do with the scheme
   (the poured `ptGem` green vanished on a dark jacket and a pale one); on the app's paper the leaf greens with a
-  lighter outline and seeds in `ptMuted`; on a pour, white. It creeps along a cover's bottom edge (`BookVine`), along every
+  lighter outline and seeds in `ptMuted`; on a pour, white. It grows along a book's bottom edge (`BookVine`), along every
   progress bar (`PTVineBar` — the only bar; there is no bar of fill), up each day of the reading chart as a shoot as
   tall as the day's reading, a seed on the ground for a day with none (`PTDayShoot`); a spine in the bookcase wears a
   sprout at its foot while its book is read and the bloom once it is finished (`PTSprout`, `VineBloom`); a section's
