@@ -211,7 +211,7 @@ struct WordReviewView: View {
                         .controlSize(.large)
                     } else {
                         Button {
-                            withAnimation(.smooth(duration: 0.25)) { shown = true }
+                            ptWithAnimation(.smooth(duration: 0.25)) { shown = true }
                         } label: {
                             Text("Show the Meaning").frame(maxWidth: .infinity)
                         }
@@ -272,7 +272,7 @@ struct WordReviewView: View {
             guard let i = book.words.firstIndex(where: { $0.id == entry.word.id }) else { return }
             book.words[i] = WordStudy.graded(book.words[i], knew: knew, now: Date())
         }
-        withAnimation(.smooth(duration: 0.25)) {
+        ptWithAnimation(.smooth(duration: 0.25)) {
             shown = false
             let card = queue.removeFirst()
             if knew {

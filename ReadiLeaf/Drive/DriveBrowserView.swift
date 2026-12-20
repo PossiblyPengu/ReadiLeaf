@@ -410,7 +410,7 @@ struct DriveFolderView: View {
                 }
                 .ptButtonStyle(prominent: true)
                 // the books come down as they are added, rather than each one when the reader opens it
-                Button { withAnimation(.spring(duration: 0.3, bounce: 0.25)) { model.download.toggle() } } label: {
+                Button { ptWithAnimation(.spring(duration: 0.3, bounce: 0.25)) { model.download.toggle() } } label: {
                     HStack(spacing: 6) {
                         Image(systemName: model.download ? "checkmark.circle.fill" : "circle")
                         Text("Download Too")

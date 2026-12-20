@@ -844,19 +844,22 @@ final class ReaderModel: ObservableObject {
         }
     }
 
+    /// The chrome sliding in and out at the page's edges: quick and smooth, with no bounce to draw the eye off the page.
+    private static var chromeMotion: Animation { .smooth(duration: 0.28) }
+
     func revealChrome() {
-        if !showChrome { withAnimation { showChrome = true } }
+        if !showChrome { ptWithAnimation(Self.chromeMotion) { showChrome = true } }
         autoHideChrome()
     }
 
     func holdChrome() {
         chromeHideTask?.cancel()
-        if !showChrome { withAnimation { showChrome = true } }
+        if !showChrome { ptWithAnimation(Self.chromeMotion) { showChrome = true } }
     }
 
     private func hideChrome() {
         chromeHideTask?.cancel()
-        withAnimation { showChrome = false }
+        ptWithAnimation(Self.chromeMotion) { showChrome = false }
     }
 
     private func autoHideChrome() {

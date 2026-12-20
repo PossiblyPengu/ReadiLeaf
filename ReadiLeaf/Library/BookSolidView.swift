@@ -99,14 +99,23 @@ struct BookSolidView: View {
                     .animation(reduceMotion ? nil : .smooth(duration: 0.12), value: swayed)
                 }
             }
-            .onAppear {
-                guard sways, !reduceMotion, !LowPower.on else { return }
-                BookMotion.shared.watch(watcher) { swayed = $0 }
-            }
-            .onDisappear {
-                BookMotion.shared.forget(watcher)
-                swayed = 0
-            }
+            .onAppear { sway(swaying) }
+            .onDisappear { sway(false) }
+            // Low Power Mode or Reduce Motion turned on while it stands stills it, and off again sways it again
+            .onChange(of: swaying) { _, on in sway(on) }
+    }
+
+    /// Whether a turn of the phone sways the book just now.
+    private var swaying: Bool { sways && !reduceMotion && PTMotion.ambient }
+
+    /// Starts or stops the phone's turn swaying the book; stopped, it settles back where it stands.
+    private func sway(_ on: Bool) {
+        BookMotion.shared.forget(watcher)
+        if on {
+            BookMotion.shared.watch(watcher) { swayed = $0 }
+        } else {
+            swayed = 0
+        }
     }
 }
 

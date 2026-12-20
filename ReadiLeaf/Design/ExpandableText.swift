@@ -14,7 +14,7 @@ struct ExpandableText: View {
                 .lineLimit(expanded ? nil : lineLimit)
             if text.count > 240 {
                 Button(expanded ? "Less" : "More") {
-                    withAnimation { expanded.toggle() }
+                    ptWithAnimation { expanded.toggle() }
                 }
                 .font(.subheadline.weight(.medium))
             }

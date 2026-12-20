@@ -97,7 +97,7 @@ struct BMChatButtonLayer: View {
                     y: centre.y + Double(value.translation.height),
                     width: Double(geo.size.width), top: band.top, bottom: band.bottom, size: Double(size))
                 // one animated change: from where the finger left it to where it rests, with no jump between
-                withAnimation(.snappy(duration: 0.25)) {
+                ptWithAnimation(.snappy(duration: 0.25)) {
                     storedSpot = landed.stored
                     drag = .zero
                 }

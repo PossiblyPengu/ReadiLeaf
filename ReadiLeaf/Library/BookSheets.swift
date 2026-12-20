@@ -1822,7 +1822,7 @@ private struct CoverPreviewSheet: View {
                     .ptButtonStyle(prominent: true)
                     .controlSize(.large)
                     if onUseCropped != nil, art != nil {
-                        Button { withAnimation { cropping = true } } label: {
+                        Button { ptWithAnimation { cropping = true } } label: {
                             Label("Crop…", systemImage: "crop")
                                 .frame(maxWidth: .infinity)
                         }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The shapes of the app's one plant — the vine that grows along a cover's foot, along a bar, up a day's shoot, and the
+/// The shapes of the app's one plant — the vine that creeps along a cover's bottom edge, along a bar, up a day's shoot, and the
 /// leaf it wears everywhere — as numbers. `Design/Botany.swift` draws them; nothing here knows about SwiftUI, so the
 /// Linux checks hold the plant to its shape: a stem that thins toward its tip, leaves set by length along it and young
 /// where it is still growing, tendrils that curl, and one leaf outline every leaf in the app is drawn from.
@@ -119,14 +119,92 @@ enum VineGeometry {
         return Track(points: points)
     }
 
-    /// The line a cover's vine follows along its foot: from just past the spine to near the fore-edge, two shallow bends
-    /// inside a band `bandHeight` tall whose top is `top`.
-    static func coverTrack(width: Double, top: Double, bandHeight: Double) -> Track {
-        func p(_ x: Double, _ y: Double) -> Point { Point(width * x, top + bandHeight * y) }
+    /// The line a cover's vine creeps along its bottom edge: from the hinge, just past the spine, to near the fore-edge,
+    /// the stem's middle never lower than `foot` and lifted at most `rise` above it by two shallow bends.
+    static func coverTrack(width: Double, foot: Double, rise: Double) -> Track {
+        func p(_ x: Double, _ lift: Double) -> Point { Point(width * x, foot - rise * lift) }
         return track([
-            Cubic(start: p(0.09, 0.70), control1: p(0.22, 0.20), control2: p(0.36, 0.95), end: p(0.53, 0.55)),
-            Cubic(start: p(0.53, 0.55), control1: p(0.70, 0.18), control2: p(0.81, 0.78), end: p(0.93, 0.34)),
+            Cubic(start: p(0.075, 0.25), control1: p(0.21, 0.95), control2: p(0.33, -0.05), end: p(0.5, 0.45)),
+            Cubic(start: p(0.5, 0.45), control1: p(0.66, 0.95), control2: p(0.8, -0.05), end: p(0.95, 0.55)),
         ])
+    }
+
+    /// Where a cover's vine grows, and how big, on a cover `width` by `height`: the one place for its numbers, so the
+    /// checks can hold the whole plant — stem, leaves, the young shoot at its tip, tendrils and bloom — to the front
+    /// board's bottom edge. It creeps along the edge with its leaves reaching up off it, all inside the board, so it
+    /// keeps to the cover's last tenth or so and leaves the title and art alone.
+    struct CoverLayout {
+        let width: Double
+        let height: Double
+        /// A thumbnail's vine: four leaves and one tendril.
+        let narrow: Bool
+        let stemBase: Double
+        let stemTip: Double
+        /// The stroke drawn round the stem and leaves; half of it lies outside them.
+        let edge: Double
+        /// A full-grown leaf's length, before its own variation.
+        let leafLength: Double
+        let foot: Double
+        let rise: Double
+        let track: Track
+        let nodes: [Double]
+        /// Where tendrils leave the stem, each once the tip is a little past it.
+        let tendrils: [Double]
+
+        init(width: Double, height: Double) {
+            self.width = width
+            self.height = height
+            narrow = width < 70
+            stemBase = max(2.0, width * 0.028)
+            stemTip = max(0.8, width * 0.009)
+            edge = max(1.0, width * 0.011) * 2
+            leafLength = max(6, width * 0.10) * 1.1
+            // the stem's lowest side, stroke and all, sits just clear of the board's bottom edge
+            foot = height - stemBase / 2 - edge / 2 - max(1.2, width * 0.012)
+            rise = max(1.5, width * 0.03)
+            track = VineGeometry.coverTrack(width: width, foot: foot, rise: rise)
+            nodes = narrow ? [0.12, 0.36, 0.6, 0.84] : [0.06, 0.18, 0.3, 0.42, 0.54, 0.66, 0.78, 0.9]
+            tendrils = narrow ? [0.5] : [0.36, 0.72]
+        }
+
+        /// No two leaves quite the same size or angle: a vine, not a pattern.
+        private static let vary = [1.0, 0.9, 1.08, 0.94, 1.02, 0.88, 1.05, 0.92]
+
+        /// The leaves a stem grown to `progress` wears, each with its length: all up off the edge, turned alternately
+        /// forward along the stem and up from it (`edgeLeaves`).
+        func leaves(progress: Double) -> [(leaf: Leaf, length: Double)] {
+            VineGeometry.edgeLeaves(on: track, nodes: nodes, progress: progress).enumerated().map { i, leaf in
+                let k = Self.vary[i % Self.vary.count]
+                let turned = Leaf(at: leaf.at, point: leaf.point, angle: leaf.angle - (k - 1) * 0.8, size: leaf.size,
+                                  side: leaf.side)
+                return (turned, leafLength * leaf.size * k)
+            }
+        }
+
+        /// Where the stem's growing tip is and the way its young leaves point: along the stem, lifted a little off the
+        /// edge so the lower of the pair stays on the board.
+        func tip(progress: Double) -> (point: Point, heading: Point) {
+            let t = track.tangent(at: progress)
+            return (track.point(at: progress), t * cos(0.3) + t.upward * sin(0.3))
+        }
+
+        /// The length of the young leaves at the tip.
+        var shootLength: Double { leafLength * 0.4 }
+
+        /// Where a tendril leaves the stem at `share` and the way it sets off: up and forward, to curl over.
+        func tendril(at share: Double) -> [Point] {
+            let t = track.tangent(at: share)
+            let out = t * cos(1.15) + t.upward * sin(1.15)
+            return VineGeometry.tendril(from: track.point(at: share), direction: out, curlSide: 1,
+                                        length: width * 0.13, turns: 1.15)
+        }
+
+        /// A finished book's bloom: at the stem's end, as big as it can be and stay on the board.
+        var bloom: (centre: Point, size: Double) {
+            let end = track.point(at: 1), size = max(12, width * 0.12)
+            return (Point(min(end.x - size * 0.2, width - size * 0.55), min(end.y - size * 0.1, height - size * 0.56)),
+                    size)
+        }
     }
 
     /// The line a bar's vine follows: across `width` at `midY`, inset at both ends, rising and falling by `amplitude`
@@ -174,8 +252,8 @@ enum VineGeometry {
     /// The leaves a stem grown to `progress` wears: one at each node it has passed, on alternating sides, the first on
     /// `firstSide`. A leaf opens small as the tip passes its node and is full grown once the tip is `maturity` further
     /// on, so the leaves just behind the tip are always the young ones. Each leaf leans forward, `spread` radians off
-    /// the stem toward its own side; the ones on the lower side (`-1`) are `lowerScale` the size and lean `lowerSpread`,
-    /// so they stay off a cover's bottom edge.
+    /// the stem toward its own side; the ones on the lower side (`-1`) are `lowerScale` the size and lean `lowerSpread`.
+    /// A vine with an edge below it wears `edgeLeaves` instead.
     static func leaves(on track: Track, nodes: [Double], progress: Double, maturity: Double = 0.16,
                        spread: Double = 0.95, lowerSpread: Double = 0.7, lowerScale: Double = 0.8,
                        firstSide: Double = 1) -> [Leaf] {
@@ -190,6 +268,25 @@ enum VineGeometry {
             if side < 0 { size *= lowerScale }
             let axis = tangent * cos(lean) + tangent.upward * (side * sin(lean))
             out.append(Leaf(at: at, point: track.point(at: at), angle: atan2(axis.y, axis.x), size: size, side: side))
+        }
+        return out
+    }
+
+    /// The leaves of a vine creeping along an edge below it: one at each node it has passed, as `leaves` opens and
+    /// ages them, but every one on the side away from the edge (`side` 1), turned alternately `forward` radians off the
+    /// stem and `upright`, the upright ones `uprightScale` the size — so they fan up off the edge and never over it.
+    static func edgeLeaves(on track: Track, nodes: [Double], progress: Double, maturity: Double = 0.16,
+                           forward: Double = 0.68, upright: Double = 1.32, uprightScale: Double = 0.88) -> [Leaf] {
+        let progress = min(max(progress.isFinite ? progress : 0, 0), 1)
+        var out: [Leaf] = []
+        for (i, at) in nodes.enumerated() where at <= progress {
+            let up = !i.isMultiple(of: 2)
+            let age = min(max((progress - at) / max(maturity, 1e-6), 0), 1)
+            let size = (0.38 + 0.62 * age) * (up ? uprightScale : 1)
+            let tangent = track.tangent(at: at)
+            let lean = up ? upright : forward
+            let axis = tangent * cos(lean) + tangent.upward * sin(lean)
+            out.append(Leaf(at: at, point: track.point(at: at), angle: atan2(axis.y, axis.x), size: size, side: 1))
         }
         return out
     }

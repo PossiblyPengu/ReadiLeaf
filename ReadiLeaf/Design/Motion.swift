@@ -1,9 +1,10 @@
+import Observation
 import SwiftUI
 
 // Motion, in one place, so every animation steps aside for Reduce Motion — and everything that moves on its own (a cover
-// floating, the pour's light drifting, a gleam crossing a button) also rests in Low Power Mode. A screen asks for motion
-// by name here (`ptEntrance`, `ptFloat`, `ptGleam`, `PTCountUp`, `PTConfetti`…) and never writes its own `withAnimation`
-// or `#available` for it.
+// floating, the pour's light drifting, a gleam crossing a button) also rests in Low Power Mode, and starts again when it
+// goes off, while the app runs (`PowerWatch`). A screen asks for motion by name here (`ptEntrance`, `ptFloat`, `ptGleam`,
+// `PTCountUp`, `PTConfetti`…) and never writes its own `withAnimation` (`ptWithAnimation`) or `#available` for it.
 
 private struct MotionModifier<V: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,10 +30,40 @@ extension View {
     }
 }
 
+/// `withAnimation` for a change a touch or a model makes — a note showing, the reader's chrome coming up, a card
+/// turning over — that steps aside for Reduce Motion: a short, plain ease in place of the spring and its bounce. For
+/// code with no view environment to ask, and for a view's button actions.
+@MainActor
+@discardableResult
+func ptWithAnimation<Result>(_ animation: Animation? = .smooth(duration: 0.3),
+                             _ body: () throws -> Result) rethrows -> Result {
+    try withAnimation(UIAccessibility.isReduceMotionEnabled ? .easeInOut(duration: 0.2) : animation, body)
+}
+
 /// Whether something may move by itself — not in answer to a touch: not in Low Power Mode, where the app trades polish
-/// for battery (Reduce Motion is read from each view's environment).
+/// for battery (Reduce Motion is read from each view's environment). Read in a view's body, it is watched: the view is
+/// drawn again when the mode changes (`PowerWatch`).
+@MainActor
 enum PTMotion {
-    static var ambient: Bool { !LowPower.on }
+    static var ambient: Bool { !PowerWatch.shared.lowPower }
+}
+
+/// Low Power Mode as the views that move by themselves see it. `LowPower.on` asks iOS each time, which a view only does
+/// when something else draws it again: a cover floating when the mode came on kept floating, and one stilled by it stayed
+/// still once it went off. This is told when iOS changes the mode, and a view that read it is drawn again.
+@MainActor
+@Observable
+final class PowerWatch {
+    static let shared = PowerWatch()
+
+    private(set) var lowPower = LowPower.on
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    private init() {
+        observer = NotificationCenter.default.addObserver(forName: LowPower.changed, object: nil, queue: .main) { _ in
+            Task { @MainActor in PowerWatch.shared.lowPower = LowPower.on }
+        }
+    }
 }
 
 /// Covers and cards give a little under a finger, then spring back.
@@ -173,6 +204,8 @@ private struct FloatModifier: ViewModifier {
             .rotation3DEffect(.degrees(moving ? (up ? tilt : -tilt) : 0),
                               axis: (x: 0.25, y: 1, z: 0), perspective: 0.5)
             .animation(.easeInOut(duration: moving ? period / 2 : 0.35), value: up)
+            // stopping (a pause, Low Power Mode coming on) settles it back to rest rather than dropping it there
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: moving)
             .task(id: moving) {
                 guard moving else {
                     up = false
@@ -196,13 +229,12 @@ private struct GleamModifier<S: Shape>: ViewModifier {
     let every: Double?
     @State private var fired = 0
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if reduceMotion || !PTMotion.ambient {
-            content
-        } else {
-            content
-                .overlay {
+        // one tree whether it gleams or not: only the light comes and goes, so Low Power Mode coming on never builds
+        // the button again
+        content
+            .overlay {
+                if !reduceMotion, PTMotion.ambient {
                     GeometryReader { geo in
                         band(geo.size)
                     }
@@ -210,8 +242,8 @@ private struct GleamModifier<S: Shape>: ViewModifier {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 }
-                .onAppear { fired += 1 }
-        }
+            }
+            .onAppear { fired += 1 }
     }
 
     @ViewBuilder
@@ -244,27 +276,34 @@ private struct GleamModifier<S: Shape>: ViewModifier {
 }
 
 /// Something drifting between two places, slowly and for ever — the light on the pour. Resting at the first place under
-/// Reduce Motion and in Low Power Mode.
+/// Reduce Motion and in Low Power Mode, and easing back to it when either comes on.
 private struct DriftModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let from: CGSize
     let to: CGSize
     let scale: CGFloat
     let period: Double
+    /// Which end it is drifting to, turned by the task below (one tree, as `FloatModifier`).
+    @State private var there = false
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if reduceMotion || !PTMotion.ambient {
-            content.offset(from)
-        } else {
-            content.phaseAnimator([false, true]) { view, there in
-                view
-                    .scaleEffect(there ? scale : 1)
-                    .offset(there ? to : from)
-            } animation: { _ in
-                .easeInOut(duration: period / 2)
+        let moving = !reduceMotion && PTMotion.ambient
+        return content
+            .scaleEffect(moving && there ? scale : 1)
+            .offset(moving && there ? to : from)
+            .animation(.easeInOut(duration: moving ? period / 2 : 0.6), value: there)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: moving)
+            .task(id: moving) {
+                guard moving else {
+                    there = false
+                    return
+                }
+                while !Task.isCancelled {
+                    there.toggle()
+                    guard !Task.isCancelled else { return }
+                    try? await Task.sleep(nanoseconds: UInt64(max(period / 2, 0.1) * 1_000_000_000))
+                }
             }
-        }
     }
 }
 
@@ -339,14 +378,12 @@ private struct SymbolBreathe: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if reduceMotion || !PTMotion.ambient {
-            content
+        // one tree, the effect only active or not (an OS's own is fixed for the run)
+        let on = active && !reduceMotion && PTMotion.ambient
+        if #available(iOS 18.0, *) {
+            content.symbolEffect(.breathe, isActive: on)
         } else {
-            if #available(iOS 18.0, *) {
-                content.symbolEffect(.breathe, isActive: active)
-            } else {
-                content.symbolEffect(.pulse, isActive: active)
-            }
+            content.symbolEffect(.pulse, isActive: on)
         }
     }
 }
@@ -356,13 +393,8 @@ private struct SymbolPlaying: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let active: Bool
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if reduceMotion || !PTMotion.ambient {
-            content
-        } else {
-            content.symbolEffect(.variableColor.iterative.reversing, isActive: active)
-        }
+        content.symbolEffect(.variableColor.iterative.reversing, isActive: active && !reduceMotion && PTMotion.ambient)
     }
 }
 

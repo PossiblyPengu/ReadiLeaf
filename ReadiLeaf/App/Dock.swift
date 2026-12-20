@@ -357,7 +357,7 @@ private struct DockSurface<Mini: View>: View, Animatable {
     private func icon(_ tab: AppTab) -> some View {
         Image(systemName: tab.symbol)
             .font(.system(size: 21, weight: .semibold))
-            .symbolEffect(.bounce, value: taps[tab, default: 0])
+            .ptSymbolBounce(on: taps[tab, default: 0])
             .overlay(alignment: .topTrailing) {
                 if tab == .bookmaster, let badge = DockBadge.text(unread) {
                     Text(badge)

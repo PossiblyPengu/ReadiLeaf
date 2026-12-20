@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The app's one plant, drawn the same wherever it grows: along a cover's foot as far as the book is read (`BookVine`),
+// The app's one plant, drawn the same wherever it grows: along a cover's bottom edge as far as the book is read (`BookVine`),
 // along every bar that says how far something has come (`PTVineBar`), up a day's shoot in the reading chart
 // (`PTDayShoot`), at a spine's foot while its book is being read (`PTSprout`), in the white bloom a finished book wears
 // (`VineBloom`), as the leaf that leads a section's head (`PTLeafMark`) and the sprig between a jacket's title and author
@@ -232,44 +232,31 @@ enum PlantPen {
 
     // MARK: Whole plants
 
-    /// The vine along a cover's foot (`BookVine`).
+    /// The vine creeping along a cover's bottom edge (`BookVine`), laid out by `VineGeometry.CoverLayout`.
     static func coverVine(_ context: GraphicsContext, width w: Double, height h: Double, progress: Double,
                           finished: Bool) {
         let ink = PlantInk.cover
-        let narrow = w < 70
-        let band = max(narrow ? 10 : 14, w * 0.17)
-        let top = h - max(5, w * 0.05) - band
-        let track = VineGeometry.coverTrack(width: w, top: top, bandHeight: band)
-        let nodes = narrow ? [0.14, 0.38, 0.62, 0.86] : [0.07, 0.19, 0.31, 0.43, 0.55, 0.67, 0.79, 0.90]
-        // the leaves are not all one size, nor all at one angle: a vine, not a pattern
-        let vary = [1.0, 0.9, 1.08, 0.94, 1.02, 0.88, 1.05, 0.92]
-        let leafLength = max(6, w * 0.10) * 1.12
+        let plan = VineGeometry.CoverLayout(width: w, height: h)
         let p = finished ? 1 : min(max(progress, 0), 1)
-        shadowed(context, ink: ink) { c in
+        shadowed(context, ink: ink, radius: 1.0, y: 0.6) { c in
             if !finished {
-                seeds(c, VineGeometry.trail(on: track, from: p, spacing: max(3.4, w * 0.034)),
+                seeds(c, VineGeometry.trail(on: plan.track, from: p, spacing: max(3.4, w * 0.034)),
                       radius: max(0.75, w * 0.0078), ink: ink)
             }
-            // tendrils, under the stem, once the tip is well past where they start
-            for at in (narrow ? [0.5] : [0.37, 0.73]) where p >= at + 0.05 {
-                let t = track.tangent(at: at)
-                let out = t * cos(1.05) + t.upward * sin(1.05)
-                tendril(c, VineGeometry.tendril(from: track.point(at: at), direction: out, curlSide: 1,
-                                                length: w * 0.17, turns: 1.15),
-                        width: max(0.7, w * 0.0075), ink: ink)
+            // tendrils, under the stem, once the tip is a little past where they leave it
+            for at in plan.tendrils where p >= at + 0.05 {
+                tendril(c, plan.tendril(at: at), width: max(0.7, w * 0.0075), ink: ink)
             }
-            stem(c, outline: VineGeometry.stemOutline(track, to: p, base: max(2.0, w * 0.028), tip: max(0.8, w * 0.009)),
-                 top: top, bottom: top + band, ink: ink, edge: max(1.0, w * 0.011) * 2)
-            for (i, leafAt) in VineGeometry.leaves(on: track, nodes: nodes, progress: p).enumerated() {
-                let k = vary[i % vary.count]
-                leaf(c, at: leafAt.point, angle: leafAt.angle + (k - 1) * 0.8, length: leafLength * leafAt.size * k,
-                     young: leafAt.size < 0.72, ink: ink)
+            stem(c, outline: VineGeometry.stemOutline(plan.track, to: p, base: plan.stemBase, tip: plan.stemTip),
+                 top: plan.foot - plan.rise - plan.stemBase, bottom: plan.foot + plan.stemBase, ink: ink, edge: plan.edge)
+            for (leafAt, length) in plan.leaves(progress: p) {
+                leaf(c, at: leafAt.point, angle: leafAt.angle, length: length, young: leafAt.size < 0.72, ink: ink)
             }
             if finished {
-                let end = track.point(at: 1), size = max(12, w * 0.12)
-                bloom(c, at: Point(min(end.x - size * 0.2, w - size * 0.55), end.y), size: size, edged: true)
+                bloom(c, at: plan.bloom.centre, size: plan.bloom.size, edged: true)
             } else if p > 0.015 {
-                shoot(c, at: track.point(at: p), tangent: track.tangent(at: p), length: leafLength * 0.4, ink: ink)
+                let tip = plan.tip(progress: p)
+                shoot(c, at: tip.point, tangent: tip.heading, length: plan.shootLength, ink: ink)
             }
         }
     }
@@ -383,16 +370,24 @@ enum PlantPen {
 
 // MARK: - Views
 
-/// How far a book has been read, grown as a vine along the foot of its cover: a stem from the spine that thickens as it
-/// ages and thins toward its tip, leaves that open small as the tip passes them and grow on behind it, tendrils
-/// curling off it, two young leaves at the tip where the reader is, and a trail of seeds on to the end. A finished book
-/// ends in a white bloom. Organic rather than a filled bar, and low enough to leave the cover's title and art alone.
-struct BookVine: View {
-    let progress: Double
+/// How far a book has been read, grown as a vine creeping along the bottom edge of its cover: a stem from the hinge
+/// that thickens as it ages and thins toward its tip, leaves reaching up off the edge that open small as the tip passes
+/// them and grow on behind it, tendrils curling up off it, two young leaves at the tip where the reader is, and a
+/// trail of seeds on to the fore-edge. A finished book ends in a white bloom. Organic rather than a filled bar, and kept
+/// to the cover's last tenth or so, so it leaves the title and art alone. A book read further while its cover is in
+/// view grows its vine on to the new place.
+struct BookVine: View, Animatable {
+    var progress: Double
     let width: CGFloat
     let height: CGFloat
     /// Read or heard through: the stem is at its end and wears the bloom.
     var finished = false
+
+    /// A new place grows the vine on to it, drawn at every step between, rather than redrawing it there.
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
 
     var body: some View {
         let p = progress, done = finished, w = Double(width), h = Double(height)

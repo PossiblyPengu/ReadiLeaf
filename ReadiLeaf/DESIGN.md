@@ -89,8 +89,10 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   progress), a file missing or a text version, set aside — the poured leaf green (`LinearGradient.ptGem`)
   with `ptOnAccent` ink, or a quiet muted, amber or brick ribbon for the reader's own mark, one that needs
   a look or one that failed, rolled at its sides, cut to a point at its foot and casting a shadow on the
-  art. `BookVine`: the plant (below) follows two shallow bends along the foot of the cover, growing from the
-  spine as far as the reader is through the book — never a straight track or a bar of fill. The art stays
+  art. `BookVine`: the plant (below) creeps along the cover's bottom edge, its stem just clear of it in two shallow
+  bends and its leaves all reaching up off it, growing from the hinge as far as the reader is through the book —
+  never a straight track or a bar of fill. Kept to the cover's last tenth or so, it leaves the title and the art's
+  own lettering alone, and all of it stays on the board (`VineGeometry.CoverLayout`, checked). The art stays
   whole but for what hangs over it.
 - **One plant, everywhere** (`Design/Botany.swift`; its shapes `Design/VineGeometry.swift`, Linux-checked). Where
   anything grows — a book read, a download coming down, a goal, a badge, a level, a day's reading — it is the same
@@ -102,7 +104,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   way still to go; and a small white bloom with a gold heart where it ends. Its inks (`PlantInk`): over a cover a
   pale green in a deep outline, the same in both schemes because a jacket's colour has nothing to do with the scheme
   (the poured `ptGem` green vanished on a dark jacket and a pale one); on the app's paper the leaf greens with a
-  lighter outline and seeds in `ptMuted`; on a pour, white. It grows along a cover's foot (`BookVine`), along every
+  lighter outline and seeds in `ptMuted`; on a pour, white. It creeps along a cover's bottom edge (`BookVine`), along every
   progress bar (`PTVineBar` — the only bar; there is no bar of fill), up each day of the reading chart as a shoot as
   tall as the day's reading, a seed on the ground for a day with none (`PTDayShoot`); a spine in the bookcase wears a
   sprout at its foot while its book is read and the bloom once it is finished (`PTSprout`, `VineBloom`); a section's
@@ -119,8 +121,11 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   button steps aside over it. On the Read tab the player asks for the dark room
   (`preferredColorScheme`), so the status bar, the tab bar and its sheets take light ink over it.
 - **Motion** — springs, never linear, and all of it in `Design/Motion.swift`: a screen asks for motion by name and never
-  writes its own `withAnimation` or `#available` for it. Reduce Motion is honoured there (entrances fade, nothing moves
-  by itself, no paper), and so is Low Power Mode for anything that moves on its own (`PTMotion.ambient`).
+  writes its own `withAnimation` (a change a tap or a model makes goes through `ptWithAnimation`, which trades the spring
+  for a short ease under Reduce Motion) or `#available` for it. Reduce Motion is honoured there (entrances fade, nothing
+  moves by itself, no paper), and so is Low Power Mode for anything that moves on its own (`PTMotion.ambient`) — watched
+  while the app runs (`PowerWatch`), so what floats, drifts, sways or gleams settles to rest when the mode comes on and
+  starts again when it goes off. Each keeps one view tree either way: only the motion comes and goes, never what it moves.
   - *Arriving:* a screen fills in from the top — each piece rises out of a soft blur a beat after the one above it
     (`ptEntrance(order)`); a standing book turns in on its spine as its screen opens (`PTArrival` driving `BookSolidView`'s turn; `ptTiltIn` for a flat cover); a figure counts up to
     its value (`PTCountUp`: the day's minutes, the hero's percent, the week); a vine bar grows from nothing (`PTVineBar`) and a chart's shoots up out of the ground (`PTDayShoot`); a

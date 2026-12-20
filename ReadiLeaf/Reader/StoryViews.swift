@@ -115,7 +115,7 @@ struct StorySoFarSheet: View {
             }
             // the paragraph being read is kept in view
             .onChange(of: narrator.speakingID) { _, id in
-                if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+                if let id { ptWithAnimation { proxy.scrollTo(id, anchor: .center) } }
             }
             }
             .navigationTitle("The Story So Far")

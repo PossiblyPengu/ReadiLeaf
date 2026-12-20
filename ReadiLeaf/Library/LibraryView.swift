@@ -390,16 +390,16 @@ struct LibraryView: View {
                 showAll()
                 query = ""
                 selecting = false
-                withAnimation(.smooth) { addedNote = ids }
+                ptWithAnimation(.smooth) { addedNote = ids }
                 AccessibilityNotification.Announcement(Self.addedLine(ids.count, title: library.books.first { $0.id == ids[0] }?.title)).post()
             }
             .task(id: addedNote) {
                 guard !addedNote.isEmpty, (try? await Task.sleep(nanoseconds: 6_000_000_000)) != nil else { return }
-                withAnimation(.smooth) { addedNote = [] }
+                ptWithAnimation(.smooth) { addedNote = [] }
             }
             .task(id: queueNote) {
                 guard queueNote != nil, (try? await Task.sleep(nanoseconds: 4_000_000_000)) != nil else { return }
-                withAnimation(.smooth) { queueNote = nil }
+                ptWithAnimation(.smooth) { queueNote = nil }
             }
             // the words in the books, looked for a moment after the typing settles — a newer query stops the older
             .task(id: query) {
@@ -870,7 +870,7 @@ struct LibraryView: View {
         let note = count == 0
             ? "Nothing left to queue — every audiobook of \(series.name) is finished"
             : "Queued \(count == 1 ? "1 audiobook" : "\(count) audiobooks") of \(series.name)"
-        withAnimation(.smooth) { queueNote = note }
+        ptWithAnimation(.smooth) { queueNote = note }
         AccessibilityNotification.Announcement(note).post()
     }
 
@@ -936,8 +936,7 @@ struct LibraryView: View {
                     }
                     // the chip lifts under a cover dragged over it, and bounces once when a cover lands on it
                     .scaleEffect(shelfChipScale(key))
-                    .animation(.spring(duration: 0.35, bounce: 0.4), value: filed)
-                    .animation(.spring(duration: 0.3, bounce: 0.2), value: hovering)
+                    .ptAnimation(.spring(duration: 0.35, bounce: 0.4), value: lastFiled)
                     .overlay {
                         if hovering == key {
                             Capsule().strokeBorder(Color.ptAccent, lineWidth: 2)
@@ -998,7 +997,7 @@ struct LibraryView: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 400_000_000)
             if lastFiled == key {
-                withAnimation(.spring(duration: 0.35, bounce: 0.4)) { lastFiled = nil }
+                ptWithAnimation(.spring(duration: 0.35, bounce: 0.4)) { lastFiled = nil }
             }
         }
         let name = ids.count == 1

@@ -507,7 +507,7 @@ struct ReaderView: View {
                     .controlSize(.small)
                     .opacity(opening ? 0.6 : 0)
             }
-            .onAppear { withAnimation(.easeIn(duration: 0.3).delay(0.8)) { opening = true } }
+            .onAppear { ptWithAnimation(.easeIn(duration: 0.3).delay(0.8)) { opening = true } }
             .transition(.opacity)
     }
 
@@ -531,7 +531,7 @@ struct ReaderView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(pageBackground.ignoresSafeArea())
-        .onAppear { withAnimation(.smooth(duration: 0.45)) { opening = true } }
+        .onAppear { ptWithAnimation(.smooth(duration: 0.45)) { opening = true } }
         .transition(.opacity)
     }
 
