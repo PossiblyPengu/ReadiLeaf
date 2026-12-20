@@ -30,6 +30,9 @@ final class DockState {
     var height: CGFloat = 0
     /// The keyboard is up: it covers the dock, and a tab's content gives it the room, not the dock's.
     var keyboardUp = false
+    /// The screen over it is a dark room of its own (the player's pour): the dock, a sibling of that screen and not inside
+    /// it, takes the room's scheme or it would draw pale glass and pale-theme labels over a dark page.
+    var dark = false
     /// Screens that have asked for the dock to step aside, by who asked.
     private var hiders: [UUID: Bool] = [:]
     @ObservationIgnored private var scroll = DockScroll.State()
@@ -74,6 +77,9 @@ extension View {
         if #available(iOS 18.0, *) { modifier(DockScrollWatch()) } else { self }
     }
 
+    /// While this is on screen the dock is drawn for a dark room (the player's pour), whatever the app's scheme.
+    func ptDockDark() -> some View { modifier(DockDarkRoom()) }
+
     /// A tab's content leaves the dock its room at the bottom.
     func ptDockRoom() -> some View { modifier(DockRoom()) }
 
@@ -101,6 +107,16 @@ private struct DockHider: ViewModifier {
             .onAppear { dock?.hide(asker, hidden) }
             .onChange(of: hidden) { _, now in dock?.hide(asker, now) }
             .onDisappear { dock?.forget(asker) }
+    }
+}
+
+private struct DockDarkRoom: ViewModifier {
+    @Environment(DockState.self) private var dock: DockState?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if dock?.dark == false { dock?.dark = true } }
+            .onDisappear { if dock?.dark == true { dock?.dark = false } }
     }
 }
 
@@ -182,6 +198,8 @@ struct DockView<Mini: View>: View {
         self.mini = mini
     }
 
+    @Environment(\.colorScheme) private var inherited
+
     /// How many times each tab has been tapped: its icon bounces for each.
     @State private var taps: [AppTab: Int] = [:]
 
@@ -236,6 +254,8 @@ struct DockView<Mini: View>: View {
         .onChange(of: router.tab) { dock.open() }
         // the keyboard goes over it, as it goes over the system's bar: it does not ride up on the keys
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        // over the player's dark room it is dark glass with light labels, as the player's own glass is
+        .environment(\.colorScheme, dock.dark ? .dark : inherited)
     }
 }
 

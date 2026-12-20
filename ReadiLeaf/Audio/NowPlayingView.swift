@@ -88,6 +88,7 @@ struct NowPlayingView: View {
         page
             .background(backdrop)
             .preferredColorScheme(scheme)
+            .ptDockDark()
             .onAppear { BookMaster.shared.place = "player" }
             .onDisappear { BookMaster.shared.place = "library" }
             #if DEBUG
