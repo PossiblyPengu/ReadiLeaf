@@ -138,7 +138,9 @@ npm run version      # rewrite the version into every file that carries it
 
 CI runs `npm run lint`, `npm run version:check` and `npm test`, plus the Linux Swift checks
 (`Checks/bookmaster/run.sh data`). `npm run verify` runs the JavaScript gates in one command; the Swift checks
-need a Swift 6 toolchain and are not part of it. Pushes to `main` deploy the Pages project once CI is green.
+need a Swift 6 toolchain and are not part of it. A push to `main` deploys the Pages project from Cloudflare's
+build (vivarium-personal), whose build command runs `npm run lint`, `npm run version:check` and `npm test`
+before it deploys.
 
 Dependabot proposes security updates only. Readium upgrades stay manual: the 3.x API has changed between
 releases, and every call is checked against the toolkit source (see `Vivarium/AGENTS.md`).
