@@ -257,6 +257,9 @@ enum DebugScenario {
             }
         default: break
         }
+        // the screen is set: the simulator run photographs a moment after this line, not at a guess (a cold launch on a
+        // busy runner once took 6 s to get here, and the book's page, waited on for 6, came out blank)
+        NSLog("PTDebugShown screen=%@", screen)
     }
 
     // MARK: Sample data

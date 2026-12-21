@@ -281,9 +281,11 @@ if [[ $SET != screens ]]; then
 # the standing book and the dock, on every push (the screens half that holds them only runs by hand): the Reading tab's
 # hero, a book's page, and the player with its book facing you
 if [[ $SET == voices ]]; then
-shot 54a-reading 8 -PTDebugScreen reading
-shot 54b-detail 6 -PTDebugScreen detail
-shot 54c-player 8 -PTDebugScreen player
+# each is photographed 3 s after the app says its screen is set (PTDebugShown), the seconds being only the most it waits:
+# Dec 2026, a fixed 6 s caught the book's page before the app had got that far, as a blank page
+UNTIL=PTDebugShown SETTLE=3 shot 54a-reading 30 -PTDebugScreen reading
+UNTIL=PTDebugShown SETTLE=3 shot 54b-detail 30 -PTDebugScreen detail
+UNTIL=PTDebugShown SETTLE=3 shot 54c-player 30 -PTDebugScreen player
 fi
 # neural voices: download one inside the simulator, make a sentence with it on sherpa-onnx (Piper on
 # ONNX Runtime) and check there was speech — then the Neural tab, with that voice saved
