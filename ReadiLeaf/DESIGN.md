@@ -34,7 +34,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   (`PTRoom`, behind `ptPage()`, `PTList` and `PTForm`) — the web's `body::before` wash.
 - **The hero — one per screen at most** (the Read tab's two books, read and listened to, excepted). `ptHero()` pours the app's leaf green (`ptHeroA` #3F7A3A → `ptHeroB`
   #1C3D1D) with a glow in its top corner, a shade in the bottom one, its trim (`PTPourTrim`: a bough hanging in over
-  the top corner and a frond rising from the bottom one — no rings, no circles of light), a lit top rim and a long soft
+  the top corner and a fern rising from the bottom one — no rings, no circles of light), a lit top rim and a long soft
   shadow. Everything on it is white: `PTEyebrow(_, colour: .white.opacity(0.92))`,
   `PTVineBar(onHero: true)`, `PTHeroButtonStyle` (a white pill with the label in `ptHeroB`). Heroes: the book you are in
   (Read — with the latest book of the other kind, read or listened to, as a second one, the same, under it), the week (Reading
@@ -161,11 +161,17 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
     Library wall, Also reading, every almanac page). A list ends only when it has something in it, so an empty one
     shows its empty state alone; a list of choices or settings does not end so, and a page already parted by a card's
     edge or a list's rows is not parted again (the Library's series runs keep their headings).
-  - *Trim:* a poured surface wears a bough hanging in over its top-trailing corner — a branch arching in from beyond
-    the edge, two twigs hanging off it, its leaves hanging by turns, two young ones and a tendril at its tip — and a
-    frond rising from its bottom-leading corner, its leaves in pairs (`PTPourTrim`), lifted off the pour by the soft
-    shadow they cast down and away from the light, each swaying a degree or two about its corner (`ptSway`; still
-    under Reduce Motion and in Low Power Mode), each within its corner's reach so the other side is the card's. A card
+  - *Trim:* a poured surface wears a bough hanging in over its top-trailing corner — a branch curving in from beyond
+    the edge and hanging down beside what the surface holds, its leaves by turns, no two alike (largest along its
+    middle, a few turned edge-on, both faces showing), two leafy shoots splaying off it, two young leaves folded at its
+    tip with a bud and a curl — and a fern rising from its bottom-leading corner: a frond arching over toward the
+    middle, its narrow leaflets in pairs, longest a third of the way up and tapering to its tip, over a young frond
+    still curled into a fiddlehead (`PTPourTrim`, `TrimGeometry.boughLimbs`, `frondLimbs`). The leaves are held to the
+    light, overlapping where they cross, their grooves cut short of the tip, and lifted well off the pour by a soft,
+    deep shadow cast down and away from it. Each limb sways on its own (`ptSway`; still under Reduce Motion and in Low
+    Power Mode): the bough about its corner, its shoots swinging from where they leave it; the frond about its foot,
+    the fiddlehead about its own. Each keeps within its corner's reach, so the other side is the card's; the player,
+    with its dock along its foot, stands the fern on the dock (`PTPour(trimFloor:)`). A card
     wears two cornerpieces, as a binder tools a board's corners (`PTCardTrim`): a spray along a line a few points in
     from the edge, round the top-leading corner and out along both edges, its leaves leaning toward the ends (the larger
     on the card's side, small ones in the margin), three leaves and a bud pointing in at the corner — and the same
@@ -193,8 +199,8 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
     (`ptEntrance(order)`); a standing book turns in on its spine as its screen opens (`PTArrival` driving `BookSolidView`'s turn; `ptTiltIn` for a flat cover); a figure counts up to
     its value (`PTCountUp`: the day's minutes, the hero's percent, the week); a vine bar grows from nothing (`PTVineBar`) and a chart's shoots up out of the ground (`PTDayShoot`); a
     tile's symbol bounces once (`PTIconTile`); a gem catches a band of light once (`PTGemButtonStyle`).
-  - *Alive:* the hero's cover floats — rising, settling, turning a degree (`ptFloat`); the bough and the frond on the
-    pour sway about their corners (`PTPourTrim`, `ptSway`); the white Read pill gleams every few seconds; a streak's flame breathes;
+  - *Alive:* the hero's cover floats — rising, settling, turning a degree (`ptFloat`); the bough and the fern on the
+    pour sway, limb by limb (`PTPourTrim`, `ptSway`); the white Read pill gleams every few seconds; a streak's flame breathes;
     Now Playing's waveform lights while it plays and rings spread from behind the play button (`PTPulseRings`); the
     cover comes forward as it plays and settles back when paused.
   - *Answering:* skips, marks, ticks and stars bounce (`ptSymbolBounce`), symbols swap with `ptSymbolSwap`, numbers roll

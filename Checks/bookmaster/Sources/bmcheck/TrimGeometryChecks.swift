@@ -15,52 +15,116 @@ func runTrimGeometryChecks() {
 
     // the bough: in over the top-trailing corner, hanging toward the middle, no further than its reach
     for (w, h) in sizes {
+        let limbs = TrimGeometry.boughLimbs(width: w, height: h)
         let b = TrimGeometry.bough(width: w, height: h)
         let (across, down) = TrimGeometry.boughReach(width: w, height: h)
         let main = b.stems[0].track
         let longest = b.leaves.map(\.length).max() ?? 0
         let r = box(b.reach)
-        check("\(Int(w))×\(Int(h)): the bough comes in from beyond the top-trailing corner",
+        let name = "\(Int(w))×\(Int(h))"
+        check("\(name): the bough comes in from beyond the top-trailing corner",
               main.points[0].x > w && main.points[0].y < 0, "\(main.points[0])")
-        check("\(Int(w))×\(Int(h)): it arches in and hangs: its tip lower and further in than its root",
-              main.point(at: 1).x < w - across * 0.8 && main.point(at: 1).y > down * 0.5, "\(main.point(at: 1))")
-        check("\(Int(w))×\(Int(h)): and stays within its corner's reach, leaves and all",
+        check("\(name): it curves in and hangs: its tip well below its root and in from the edge",
+              main.point(at: 1).x < w - across * 0.35 && main.point(at: 1).y > down * 0.8, "\(main.point(at: 1))")
+        check("\(name): and stays within its corner's reach, leaves and all",
               r.minX >= w - across - longest && r.maxY <= down + longest * 1.2, "\(r) reach \(across)×\(down)")
-        check("\(Int(w))×\(Int(h)): it reaches no further than two thirds across, so the other side is the card's",
+        check("\(name): it reaches no further than two thirds across, so the other side is the card's",
               r.minX >= w * 0.25, "\(r.minX)")
-        let mainLeaves = b.leaves.prefix(10).map(\.length)
-        check("\(Int(w))×\(Int(h)): its leaves are largest where it is oldest", mainLeaves.first! > mainLeaves.last!)
-        check("\(Int(w))×\(Int(h)): twigs hang off it, each with its leaves, and a tendril curls near its tip",
-              b.stems.count == 3 && b.tendrils.count == 1 && b.leaves.count >= 18, "\(b.stems.count) \(b.leaves.count)")
-        check("\(Int(w))×\(Int(h)): its twigs hang down from where they leave it",
-              b.stems.dropFirst().allSatisfy { $0.track.point(at: 1).y > $0.track.point(at: 0).y })
-        check("\(Int(w))×\(Int(h)): every stem is thicker at its root than at its tip",
-              b.stems.allSatisfy { $0.base > $0.tip })
+        check("\(name): a branch and two shoots, each a limb of its own, and a curl near the branch's tip",
+              limbs.count == 3 && b.stems.count == 3 && b.tendrils.count == 1 && b.leaves.count >= 18,
+              "\(limbs.count) \(b.stems.count) \(b.leaves.count)")
+        check("\(name): the branch swings about the corner it comes in over", limbs[0].pivot == P(w, 0))
+        check("\(name): each shoot swings from where it leaves the branch",
+              limbs.dropFirst().allSatisfy { limb in
+                  limb.pivot == limb.spray.stems[0].track.points[0]
+                      && main.points.contains { ($0 - limb.pivot).length < main.total / 40 }
+              })
+        let branch = limbs[0].spray.leaves.prefix(13).map(\.length)
+        let middle = branch[3 ..< 9].max() ?? 0
+        check("\(name): its leaves are largest along its middle, where it is oldest, smallest toward its tip",
+              middle > branch.first! && middle > branch.last!, "\(branch)")
+        check("\(name): no two of its leaves are alike", Set(b.leaves.map(\.length)).count == b.leaves.count)
+        check("\(name): a few are turned edge-on, and both faces show",
+              b.leaves.contains { abs($0.breadth) < 0.7 } && b.leaves.contains { $0.breadth < 0 }
+                  && b.leaves.contains { $0.breadth > 0 })
+        let shoots = limbs.dropFirst().map(\.spray.stems[0].track)
+        check("\(name): its shoots hang from where they leave it, one splaying in toward the middle, one out",
+              shoots.allSatisfy { $0.point(at: 1).y > $0.point(at: 0).y }
+                  && shoots.contains { $0.point(at: 1).x < $0.point(at: 0).x }
+                  && shoots.contains { $0.point(at: 1).x > $0.point(at: 0).x })
+        check("\(name): every stem is thicker at its root than at its tip", b.stems.allSatisfy { $0.base > $0.tip })
     }
     let small = TrimGeometry.bough(width: 362, height: 150), tall = TrimGeometry.bough(width: 362, height: 560)
     check("a shorter card's bough hangs less far", box(small.reach).maxY < box(tall.reach).maxY)
-    check("a card too small for one wears no bough", TrimGeometry.bough(width: 20, height: 10) == Spray())
+    check("a card too small for one wears no bough",
+          TrimGeometry.bough(width: 20, height: 10) == Spray() && TrimGeometry.boughLimbs(width: 20, height: 10).isEmpty)
     check("a bough is the same bough every time it is drawn",
           TrimGeometry.bough(width: 362, height: 560) == TrimGeometry.bough(width: 362, height: 560))
+    check("a leaf's wobble is fixed, inside -1 … 1, and differs from leaf to leaf",
+          TrimGeometry.wobble(3, 1) == TrimGeometry.wobble(3, 1) && TrimGeometry.wobble(3, 1) != TrimGeometry.wobble(4, 1)
+              && TrimGeometry.wobble(3, 1) != TrimGeometry.wobble(3, 2)
+              && (0 ..< 200).allSatisfy { abs(TrimGeometry.wobble($0, 7)) <= 1 })
 
-    // the frond: up from beyond the bottom-leading corner, its leaves in pairs
+    // the fern: a frond up from beyond the bottom-leading corner, arching over a fiddlehead
     for (w, h) in sizes {
+        let limbs = TrimGeometry.frondLimbs(width: w, height: h)
         let f = TrimGeometry.frond(width: w, height: h)
         let (up, across) = TrimGeometry.frondReach(width: w, height: h)
-        let stem = f.stems[0].track, longest = f.leaves.map(\.length).max() ?? 0
+        let name = "\(Int(w))×\(Int(h))"
+        guard limbs.count == 2 else {
+            check("\(name): a frond and a fiddlehead", false, "\(limbs.count) limbs")
+            continue
+        }
+        let frond = limbs[0].spray, young = limbs[1].spray
+        let stem = frond.stems[0].track, longest = f.leaves.map(\.length).max() ?? 0
         let r = box(f.reach)
-        check("\(Int(w))×\(Int(h)): the frond rises from beyond the bottom-leading corner toward the middle",
+        check("\(name): the frond rises from beyond the bottom-leading corner and arches toward the middle",
               stem.points[0].x < 0 && stem.points[0].y > h && stem.point(at: 1).y < h - up * 0.8
-                && stem.point(at: 1).x > 0, "\(stem.points[0]) → \(stem.point(at: 1))")
-        check("\(Int(w))×\(Int(h)): and keeps to its corner",
+                  && stem.point(at: 1).x > across * 0.8, "\(stem.points[0]) → \(stem.point(at: 1))")
+        check("\(name): it arches: its tip lower than the highest its stalk goes",
+              stem.point(at: 1).y > (stem.points.map(\.y).min() ?? 0) + 1)
+        check("\(name): and keeps to its corner, fiddlehead and all",
               r.maxX <= across + longest && r.minY >= h - up - longest, "\(r)")
-        check("\(Int(w))×\(Int(h)): its leaves come in pairs, a leaf at its tip, a bud there",
-              f.leaves.count % 2 == 1 && f.buds.count == 1)
-        check("\(Int(w))×\(Int(h)): the bough and the frond keep to their own corners",
+        check("\(name): its leaflets come in pairs, with one at its tip",
+              frond.leaves.count % 2 == 1 && frond.leaves.count >= 21, "\(frond.leaves.count)")
+        let pairs = stride(from: 0, to: frond.leaves.count - 1, by: 2).map { frond.leaves[$0].length }
+        let tallest = pairs.indices.max { pairs[$0] < pairs[$1] } ?? 0
+        check("\(name): short at its foot, longest a third of the way up, tapering to its tip",
+              tallest > 0 && tallest < pairs.count / 2 && pairs.first! < pairs[tallest]
+                  && pairs.last! < pairs.first!, "\(pairs.map { Int($0) })")
+        check("\(name): its leaflets are narrow, a pair's two faces mirrored",
+              frond.leaves.allSatisfy { abs($0.breadth) < 0.5 }
+                  && stride(from: 0, to: frond.leaves.count - 1, by: 2).allSatisfy {
+                      frond.leaves[$0].breadth > 0 && frond.leaves[$0 + 1].breadth < 0
+                  })
+        check("\(name): the frond swings about its foot, the fiddlehead about its own",
+              limbs[0].pivot == stem.points[0] && limbs[1].pivot == young.stems[0].track.points[0])
+        let coil = young.stems[0].track.points
+        check("\(name): the fiddlehead stands up under the arch, lower than the frond's top and within its reach",
+              (coil.map(\.y).min() ?? 0) > (stem.points.map(\.y).min() ?? 0)
+                  && coil.allSatisfy { $0.x > 0 && $0.x < across }, "\(box(coil))")
+        check("\(name): the bough and the fern keep to their own corners",
               box(f.reach).maxX < box(TrimGeometry.bough(width: w, height: h).reach).minX
                 || box(f.reach).minY > box(TrimGeometry.bough(width: w, height: h).reach).maxY)
     }
-    check("a card too small for one wears no frond", TrimGeometry.frond(width: 30, height: 20) == Spray())
+    check("a card too small for one wears no fern", TrimGeometry.frond(width: 30, height: 20) == Spray())
+    let coil = TrimGeometry.crozier(from: P(0, 0), direction: P(0, -1), side: -1, radius: 10, turns: 1.6)
+    let centre = P(-10, 0)
+    let radii = coil.map { ($0 - centre).length }
+    check("a fiddlehead's coil leaves along the stalk's way and winds steadily in on itself",
+          coil[0] == P(0, 0) && (coil[1] - coil[0]).y < 0 && zip(radii, radii.dropFirst()).allSatisfy { $1 < $0 }
+              && radii.last! < 3.5, "\(radii.first!) → \(radii.last!)")
+    check("rolling the other way, it is the same coil mirrored",
+          zip(coil, TrimGeometry.crozier(from: P(0, 0), direction: P(0, -1), side: 1, radius: 10, turns: 1.6))
+              .allSatisfy { abs($0.x + $1.x) < 1e-9 && abs($0.y - $1.y) < 1e-9 })
+
+    // a limb's box holds it, with room for its blades and shadow
+    let hero = TrimGeometry.boughLimbs(width: 362, height: 560)[1].spray
+    let held = TrimGeometry.box(of: hero, pad: 12)
+    check("a limb's box holds all of it, out by its pad",
+          hero.reach.allSatisfy { $0.x >= held.x + 12 - 1e-9 && $0.x <= held.x + held.width - 12 + 1e-9
+              && $0.y >= held.y + 12 - 1e-9 && $0.y <= held.y + held.height - 12 + 1e-9 })
+    check("an empty spray has an empty box", TrimGeometry.box(of: Spray(), pad: 5).width == 0)
 
     // a card's cornerpieces
     let cards: [(w: Double, h: Double, r: Double)] = [(362, 64, 20), (362, 44, 16), (362, 220, 22), (362, 90, 14),
@@ -145,4 +209,16 @@ func runSprigChecks() {
           family.allSatisfy { s in s.tendrils.isEmpty || s.stems.allSatisfy { s.curl <= $0.base + 1e-9 } })
     check("the midrib's groove is the same share of every leaf, and never under a fine line",
           abs(TrimGeometry.midrib(length: 20) - 1.4) < 1e-9 && TrimGeometry.midrib(length: 2) == 0.35)
+    let groove = TrimGeometry.midribGroove(length: 20), outline = VineGeometry.leafOutline(length: 20)
+    let blade = (0 ... 40).map { outline.upper.point(Double($0) / 40) } + (0 ... 40).map { outline.lower.point(Double($0) / 40) }
+    let widthAt = { (x: Double) -> Double in
+        let near = groove.filter { abs($0.x - x) < 0.6 }.map(\.y)
+        return (near.max() ?? 0) - (near.min() ?? 0)
+    }
+    check("the groove is cut in from the stalk and narrows to a hairline toward the tip",
+          widthAt(outline.blade.x + 1) > widthAt(17) * 2 && widthAt(17) < 0.6,
+          "\(widthAt(outline.blade.x + 1)) → \(widthAt(17))")
+    check("and stays inside its leaf, short of the tip",
+          (groove.map(\.x).max() ?? 99) < outline.tip.x
+              && groove.allSatisfy { p in abs(p.y) <= (blade.filter { abs($0.x - p.x) < 1 }.map { abs($0.y) }.max() ?? 0) + 0.2 })
 }

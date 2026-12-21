@@ -6,7 +6,7 @@ import SwiftUI
 // (`PTSprout`), in the white bloom a finished book wears (`VineBloom`) — modelled in the light, its shapes
 // `VineGeometry`. The ornaments are its flat marks: the leaf that leads a section's head (`PTLeafMark`), the sprig at a
 // rule, between a page's sections and at a list's end (`PTSprig`, `PTSectionBreak`, `PTListEnd`), a card's
-// cornerpieces (`PTCardTrim`) and the bough and frond on a pour (`PTPourTrim`) — one colour at one of three weights
+// cornerpieces (`PTCardTrim`) and the bough and fern on a pour (`PTPourTrim`) — one colour at one of three weights
 // (`PTOrnament`), its shapes `TrimGeometry`. Both are Linux-checked; the inks are `PlantInk`; the drawing is `PlantPen`,
 // one pen for all of them, so a leaf is the same leaf in every one and the greens are the app's own. Each is a
 // `Canvas`: one draw for a whole vine, however many leaves it wears, so a wall of covers stays light.
@@ -503,47 +503,66 @@ enum PlantPen {
     // MARK: Ornaments
 
     /// An ornament of the plant (`TrimGeometry`) in one colour, flat, as a binder's tool leaves it: its stems, the
-    /// curls off them, its leaves with the midrib cut into each, and its buds. Every flat mark the plant makes is drawn
-    /// here, so a sprig, a section's leaf, a card's corner and the bough on a pour are one family. It draws into a layer
-    /// of its own: the grooves cut through to whatever is under it.
-    static func ornament(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, colour: Color) {
+    /// curls off them, its leaves with the midrib cut into each (`TrimGeometry.midribGroove`, kept to its own leaf), and
+    /// its buds. Every flat mark the plant makes is drawn here, so a sprig, a section's leaf, a card's corner and the
+    /// bough on a pour are one family. It draws into a layer of its own: the grooves cut through to whatever is under
+    /// it. With `leafAlpha` under 1 each leaf and stem is laid on by itself at that strength, so where leaves overlap
+    /// the overlap shows, as in leaves held to the light; `groove` is how deep the midrib is cut, 1 right through.
+    static func ornament(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, colour: Color, leafAlpha: Double = 1,
+                         groove: Double = 1) {
         context.drawLayer { c in
             let ink = GraphicsContext.Shading.color(colour)
+            var body = c
+            body.opacity = leafAlpha
             for stem in spray.stems {
-                c.fill(line(VineGeometry.stemOutline(stem.track, to: 1, base: stem.base, tip: stem.tip), closed: true),
-                       with: ink)
+                body.fill(line(VineGeometry.stemOutline(stem.track, to: 1, base: stem.base, tip: stem.tip), closed: true),
+                          with: ink)
             }
             for points in spray.tendrils {
-                c.stroke(line(points), with: ink,
-                         style: StrokeStyle(lineWidth: spray.curl, lineCap: .round, lineJoin: .round))
+                body.stroke(line(points), with: ink,
+                            style: StrokeStyle(lineWidth: spray.curl, lineCap: .round, lineJoin: .round))
             }
             for bud in spray.buds {
                 let r = bud.radius
-                c.fill(Path(ellipseIn: CGRect(x: bud.point.x - r, y: bud.point.y - r, width: r * 2, height: r * 2)),
-                       with: ink)
+                body.fill(Path(ellipseIn: CGRect(x: bud.point.x - r, y: bud.point.y - r, width: r * 2, height: r * 2)),
+                          with: ink)
             }
             for leaf in spray.leaves {
                 var l = c
                 l.translateBy(x: leaf.point.x, y: leaf.point.y)
                 l.rotate(by: .radians(leaf.angle))
-                l.fill(leafPath(length: leaf.length), with: ink)
-                // the midrib, cut in
-                let o = VineGeometry.leafOutline(length: leaf.length)
-                var rib = Path()
-                rib.move(to: cg(o.midrib.start))
-                add(o.midrib, to: &rib)
-                l.blendMode = .destinationOut
-                l.stroke(rib, with: .color(.black),
-                         style: StrokeStyle(lineWidth: TrimGeometry.midrib(length: leaf.length), lineCap: .round))
+                l.scaleBy(x: 1, y: leaf.breadth)
+                if leafAlpha < 1 {
+                    l.opacity = leafAlpha
+                    l.drawLayer { one in cutLeaf(one, length: leaf.length, ink: ink, groove: groove) }
+                } else {
+                    cutLeaf(l, length: leaf.length, ink: ink, groove: groove)
+                }
             }
         }
     }
 
-    /// An ornament on a pour (`PTPourTrim`): white, lifted off the pour by the soft shadow it casts down and away
-    /// from the light.
+    /// One leaf of an ornament, lying along +x from its stalk: filled, then its midrib's groove cut into it and into
+    /// nothing outside it.
+    private static func cutLeaf(_ context: GraphicsContext, length: Double, ink: GraphicsContext.Shading,
+                                groove: Double) {
+        var c = context
+        let blade = leafPath(length: length)
+        c.fill(blade, with: ink)
+        c.clip(to: blade)
+        c.blendMode = .destinationOut
+        c.fill(line(TrimGeometry.midribGroove(length: length), closed: true), with: .color(.black.opacity(groove)))
+    }
+
+    /// How strongly each leaf of the pour's trim is laid on, within its weight: overlaps show by this much.
+    static let pourLeafAlpha = 0.62
+
+    /// An ornament on a pour (`PTPourTrim`): white leaves held to the light, overlapping where they cross, their
+    /// grooves cut a little shy of through, and lifted well off the pour by the soft, deep shadow they cast down and
+    /// away from it.
     static func pourOrnament(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, scale: Double) {
-        shadowed(context, colour: .black.opacity(0.85), radius: 4 * scale, x: 3 * scale, y: 5 * scale) { c in
-            ornament(c, spray, colour: .white)
+        shadowed(context, colour: .black.opacity(0.6), radius: 6 * scale, x: 4 * scale, y: 9 * scale) { c in
+            ornament(c, spray, colour: .white, leafAlpha: pourLeafAlpha, groove: 0.75)
         }
     }
 }
@@ -702,7 +721,7 @@ enum PTOrnament {
         switch self {
         case .mark: return onPour ? 0.92 : 1
         case .rule: return onPour ? 0.64 : 0.72
-        case .trim: return onPour ? 0.15 : 0.38
+        case .trim: return onPour ? 0.2 : 0.38
         }
     }
 
@@ -730,44 +749,95 @@ struct PTLeafMark: View {
     }
 }
 
-/// The poured surface's trim, in place of the light's old rings: a bough hanging in over its top-trailing corner, its
-/// leaves hanging by turns, and a frond rising from its bottom-leading one (`TrimGeometry`), both white at the trim
-/// weight and lifted off the pour by their own soft shadow — the leaf the whole app grows, on its one loud surface.
-/// Each sways slowly about its corner, as a bough does in a breath of air; still under Reduce Motion and in Low Power
-/// Mode. It hangs in overlays on a clear base, so it takes exactly the surface's size (a hero is never made taller by
-/// it).
+/// The poured surface's trim, in place of the light's old rings: a bough hanging in over its top-trailing corner and
+/// a fern rising from its bottom-leading one (`TrimGeometry.boughLimbs`, `frondLimbs`), white at the trim weight,
+/// held to the light and lifted off the pour by their own soft shadow — the leaf the whole app grows, on its one loud
+/// surface. Each limb sways on its own: the bough about the corner it comes in over, slowly, as a bough does in a
+/// breath of air, its shoots swinging from where they leave it and a little quicker; the fern about its foot, the
+/// fiddlehead under its arch about its own. All still under Reduce Motion and in Low Power Mode. It hangs in an
+/// overlay on a clear base, so it takes exactly the surface's size (a hero is never made taller by it). `floor` is how
+/// far above the surface's foot the fern stands: a screen-sized pour with a dock along its foot lifts it clear.
 struct PTPourTrim: View {
+    var floor: CGFloat = 0
+
     var body: some View {
-        // each is drawn on a canvas reaching past the surface, so as it sways the canvas's own edge never cuts the
-        // branch where it comes in from beyond the surface's
-        let margin: CGFloat = 28, weight = PTOrnament.trim.opacity(onPour: true)
         Color.clear
             .overlay {
-                Canvas { context, size in
-                    var c = context
-                    c.translateBy(x: margin, y: margin)
-                    let w = Double(size.width - margin * 2), h = Double(size.height - margin * 2)
-                    PlantPen.pourOrnament(c, TrimGeometry.bough(width: w, height: h),
-                                          scale: TrimGeometry.boughReach(width: w, height: h).across / 200)
+                GeometryReader { proxy in
+                    ZStack(alignment: .topLeading) {
+                        bough(proxy.size)
+                        fern(width: Double(proxy.size.width), height: max(Double(proxy.size.height - floor), 0))
+                    }
                 }
-                .padding(-margin)
-                .opacity(weight)
-                .ptSway(1.4, about: .topTrailing, period: 11)
-            }
-            .overlay {
-                Canvas { context, size in
-                    var c = context
-                    c.translateBy(x: margin, y: margin)
-                    let w = Double(size.width - margin * 2), h = Double(size.height - margin * 2)
-                    PlantPen.pourOrnament(c, TrimGeometry.frond(width: w, height: h),
-                                          scale: TrimGeometry.frondReach(width: w, height: h).up / 110)
-                }
-                .padding(-margin)
-                .opacity(weight)
-                .ptSway(-2, about: .bottomLeading, period: 13)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    /// The bough, swinging as one about its corner, its shoots (behind the branch they leave) swinging on it from
+    /// their roots.
+    private func bough(_ size: CGSize) -> some View {
+        let w = Double(size.width), h = Double(size.height)
+        let limbs = TrimGeometry.boughLimbs(width: w, height: h)
+        let scale = TrimGeometry.boughReach(width: w, height: h).across / 200
+        let shoots = Array(limbs.dropFirst().enumerated())
+        return ZStack(alignment: .topLeading) {
+            ForEach(shoots, id: \.offset) { shoot in
+                PourLimb(limb: shoot.element, scale: scale, sway: shoot.offset == 0 ? 3 : -3.5,
+                         period: 7 + Double(shoot.offset) * 1.7)
+            }
+            if let branch = limbs.first {
+                PourLimb(limb: branch, scale: scale)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .ptSway(1.4, about: .topTrailing, period: 11)
+    }
+
+    /// The fern in a `width` × `height` frame from the surface's top: the fiddlehead under the frond's arch, then the
+    /// frond, each swaying about its own foot.
+    @ViewBuilder
+    private func fern(width w: Double, height h: Double) -> some View {
+        let limbs = TrimGeometry.frondLimbs(width: w, height: h)
+        let scale = TrimGeometry.frondReach(width: w, height: h).up / 130
+        if limbs.count > 1 {
+            PourLimb(limb: limbs[1], scale: scale, sway: 2.6, period: 9)
+        }
+        if let frond = limbs.first {
+            PourLimb(limb: frond, scale: scale, sway: -2, period: 13)
+        }
+    }
+}
+
+/// One limb of the pour's trim on a canvas of its own, only as big as the limb and its shadow, set where it grows
+/// and swaying `sway` degrees each way about its pivot over `period` seconds — or, at no sway, still on whatever it
+/// hangs from.
+private struct PourLimb: View {
+    let limb: TrimGeometry.Limb
+    let scale: Double
+    var sway: Double = 0
+    var period: Double = 10
+
+    var body: some View {
+        let longest = limb.spray.leaves.map(\.length).max() ?? 0
+        let box = TrimGeometry.box(of: limb.spray, pad: longest * 0.45 + 16 * scale + 2)
+        let canvas = Canvas { context, _ in
+            var c = context
+            c.translateBy(x: -box.x, y: -box.y)
+            PlantPen.pourOrnament(c, limb.spray, scale: scale)
+        }
+        .frame(width: max(box.width, 1), height: max(box.height, 1))
+        .opacity(PTOrnament.trim.opacity(onPour: true) / PlantPen.pourLeafAlpha)
+        Group {
+            if sway == 0 {
+                canvas
+            } else {
+                canvas.ptSway(sway, about: UnitPoint(x: box.width > 0 ? (limb.pivot.x - box.x) / box.width : 0,
+                                                     y: box.height > 0 ? (limb.pivot.y - box.y) / box.height : 0),
+                              period: period)
+            }
+        }
+        .offset(x: box.x, y: box.y)
     }
 }
 

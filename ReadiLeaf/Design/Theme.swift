@@ -316,6 +316,8 @@ struct PTPour: View {
     var vertical = false
     /// How far the glow and the shade reach: a card's, or a screen's.
     var reach: CGFloat = 340
+    /// How far above its foot the trim's fern stands (`PTPourTrim`): a screen with a dock along its foot lifts it clear.
+    var trimFloor: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -325,7 +327,7 @@ struct PTPour: View {
                            startRadius: 0, endRadius: reach)
             RadialGradient(colors: [.black.opacity(0.24), .clear], center: .bottomLeading,
                            startRadius: 0, endRadius: reach * 0.88)
-            PTPourTrim()
+            PTPourTrim(floor: trimFloor)
         }
         .accessibilityHidden(true)
     }

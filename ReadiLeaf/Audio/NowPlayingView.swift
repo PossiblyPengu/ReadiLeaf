@@ -243,7 +243,8 @@ struct NowPlayingView: View {
 
     private var backdrop: some View {
         // the book's colour poured over the whole screen, lit from above — the cover is the only picture on it
-        PTPour(top: Color(rgb: pourTop), bottom: Color(rgb: pourBottom), vertical: true, reach: 460)
+        // the fern stands on the tool dock rather than behind it and the tab bar
+        PTPour(top: Color(rgb: pourTop), bottom: Color(rgb: pourBottom), vertical: true, reach: 460, trimFloor: 150)
             // a new book's colour pours in rather than switching
             .ptAnimation(.smooth(duration: 0.9), value: pourTop)
             .ignoresSafeArea()
