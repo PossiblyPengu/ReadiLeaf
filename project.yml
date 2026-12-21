@@ -55,7 +55,7 @@ targets:
     info:
       path: Vivarium/Info.plist
       properties:
-        CFBundleDisplayName: Vivarium Reader
+        CFBundleDisplayName: Vivarium
         # Hardcover's API token, put in by the build from the repository secret of the same name (blank when absent)
         HardcoverToken: $(HARDCOVER_API)
         CFBundleShortVersionString: $(MARKETING_VERSION)

@@ -80,7 +80,7 @@ describe.skipIf(!hasPython)("safe iOS publication", () => {
       downloadURL: "https://github.com/owner/repo/releases/download/v2.7.110/Vivarium.ipa",
     });
     expect(source.apps[0].version).toBe("2.7.110");
-    // the home-screen name: FlareStore links that name to an App Store listing (see the script's docstring)
+    // the name FlareStore lists the app under (the home screen says Vivarium): FlareStore links that name to an App Store listing (see the script's docstring)
     expect(source.apps[0].name).toBe("Vivarium Reader");
     // a full UTC timestamp: a bare date reads as midnight UTC, a day early west of Greenwich
     expect(source.apps[0].versions[0].date).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
