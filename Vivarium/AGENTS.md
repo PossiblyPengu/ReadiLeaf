@@ -32,7 +32,7 @@ design rules.
   only rises. **Built once:** `ios.yml`'s `built` job finds the green branch build of the commit main got, or of an
   earlier one with nothing the build reads changed since (a docs or scripts commit is not built on the branch), waiting
   for one still going, and main publishes that IPA, under the branch run's number, instead of building it again; main
-  builds for itself only when there is none (a commit pushed straight to main, a merge commit, an IPA past its 14
+  builds for itself only when there is none (a commit pushed straight to main, a merge commit, an IPA past its 3
   days). A pull request from a `claude/**` branch is not built either — its pushes are. FlareStore compares that version to choose the newest and against the one the installed app reports;
   iOS allows three numbers, which is why the build is the patch. Raise the minor for a bigger change
   (`npm run version 2.21.0`); the patch in `package.json` is not what ships. `Tools/publish-release.sh` makes the

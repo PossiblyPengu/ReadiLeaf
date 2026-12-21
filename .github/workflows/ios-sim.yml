@@ -229,7 +229,7 @@ jobs:
           name: screenshot-diffs-${{ matrix.set }}
           path: shots/diff
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 2
       - name: Upload screenshots
         if: always()
         continue-on-error: true
@@ -238,5 +238,6 @@ jobs:
           name: simulator-screens-${{ matrix.set }}
           path: shots
           if-no-files-found: ignore
-          # about 140 MB a half, one half a push and two by hand: kept two weeks, not GitHub's default 90 days
-          retention-days: 14
+          # about 140 MB a half, one half a push and two by hand: kept two days, not GitHub's default 90 days —
+          # the account's 500 MB of artifact storage filled after a few runs (Dec 2026: uploads began failing)
+          retention-days: 2
