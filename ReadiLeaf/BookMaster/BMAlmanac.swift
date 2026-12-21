@@ -89,8 +89,9 @@ struct BMMasthead: View {
     }
 }
 
-/// A section of an almanac page: its title in the display serif, a figure or a way on at the far end, over a rule —
-/// and what it holds below, ruled by hairlines rather than stacked as cards.
+/// A section of an almanac page: a sprig parting it from what is above (`PTSectionBreak`), its title in the display
+/// serif, a figure or a way on at the far end, over a rule — and what it holds below, ruled by hairlines rather than
+/// stacked as cards.
 struct BMSection<Content: View, Action: View>: View {
     let title: String
     var folio: String? = nil
@@ -107,6 +108,8 @@ struct BMSection<Content: View, Action: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            PTSectionBreak()
+                .padding(.bottom, 6)
             VStack(spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(title)
@@ -167,7 +170,7 @@ struct BMYearCover: View {
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                     if let reader, !reader.isEmpty {
-                        PTSprig(width: max(26, w * 0.32), colour: .white.opacity(0.66), rib: Color.ptHeroB.opacity(0.4))
+                        PTSprig(width: max(26, w * 0.32), onPour: true)
                         Text(reader.uppercased())
                             .font(.system(size: max(5.5, w * 0.058), weight: .medium, design: .serif))
                             .tracking(w * 0.008)

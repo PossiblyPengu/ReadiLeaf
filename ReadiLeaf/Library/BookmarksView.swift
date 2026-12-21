@@ -30,7 +30,7 @@ struct BookmarksView: View {
 
     var body: some View {
         let items = all
-        PTList {
+        PTList(ends: !items.isEmpty) {
             ForEach(items) { item in
                 row(item)
                     .swipeActions(edge: .trailing) {

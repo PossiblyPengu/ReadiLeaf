@@ -123,7 +123,7 @@ struct PronunciationListView: View {
     }
 
     var body: some View {
-        PTList {
+        PTList(ends: !store.entries.isEmpty) {
             if store.entries.isEmpty {
                 PTEmpty(
                     "No Words Taught Yet",

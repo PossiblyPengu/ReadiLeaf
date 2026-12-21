@@ -27,8 +27,13 @@ struct ReadingStatsSheet: View {
                     hero.ptEntrance(0)
                     figures.ptEntrance(1)
                     yearRow.ptEntrance(2)
+                    // the totals, then the days they came from, then the books — parted as a book's sections are
+                    PTSectionBreak().ptEntrance(3)
                     chart.ptEntrance(3)
                     calendarCard.ptEntrance(4)
+                    if !stats.perBook.isEmpty {
+                        PTSectionBreak().ptEntrance(5)
+                    }
                     books.ptEntrance(5)
                 }
                 .padding(18)
@@ -355,7 +360,7 @@ struct ReadingStatsSheet: View {
     private func daySheet(_ snapshot: ReadingCalendar.Day) -> some View {
         let day = ReadingCalendar.day(snapshot.date, in: log.sessions)
         return NavigationStack {
-            PTList {
+            PTList(ends: !day.sessions.isEmpty) {
                 Section {
                     if day.sessions.isEmpty {
                         Text("Nothing was read on this day.")

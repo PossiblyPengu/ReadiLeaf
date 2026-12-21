@@ -24,7 +24,7 @@ struct ShelvesSheet: View {
 
     var body: some View {
         NavigationStack {
-            PTList {
+            PTList(ends: !library.shelves.isEmpty) {
                 Section {
                     if library.shelves.isEmpty {
                         Text("A shelf is a name for a group of books.")

@@ -620,6 +620,7 @@ struct BookDetailSheet: View {
                         Button("Find Details") { editing = true }
                     }
                 }
+                // the book's particulars, parted by a sprig from the book itself
                 Section {
                     if let year = book.year { LabeledContent("Year", value: year) }
                     if let isbn = book.isbn { LabeledContent("ISBN", value: isbn) }
@@ -653,6 +654,8 @@ struct BookDetailSheet: View {
                     if !book.isAudio {
                         LabeledContent("Bookmarks", value: "\(book.bookmarks.count)")
                     }
+                } header: {
+                    PTSectionBreak()
                 }
                 // the same few things as the shelf's hold menu: where it stands, its shelves, what this kind of book
                 // has besides, and removing it (its own dialog says what removing can mean for it). Edit is at the top.

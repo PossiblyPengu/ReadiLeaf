@@ -143,18 +143,38 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   and author, on the year book's cover, under an empty screen's title (`PTSprig`); and leaves fly with the confetti.
   Each is one `Canvas`, so a wall of covers draws a vine per cover in one pass. Add a growing thing with the pen and
   its inks, never a new leaf or a bar.
-- **Trim is the plant too** (`TrimGeometry`, Linux-checked; drawn by `PlantPen.spray`). Nothing is decorated with
-  circles. A poured surface wears a bough hanging in over its top-trailing corner — a branch arching in from beyond the
-  edge, two twigs hanging off it, its leaves hanging by turns, two young ones and a tendril at its tip — and a frond
-  rising from its bottom-leading corner, its leaves in pairs (`PTPourTrim`): white, faint (about a sixth), lifted off the
-  pour by the soft shadow they cast down and away from the light, each swaying a degree or two about its corner
-  (`ptSway`; still under Reduce Motion and in Low Power Mode). Each keeps to its corner's reach, so the other side is the
-  card's. A card wears two cornerpieces, as a binder tools a board's corners (`PTCardTrim`): a spray along a line a few
-  points in from the edge, round the top-leading corner and out along both edges, thinning to a curl at each end, its
-  leaves leaning toward the ends (the larger on the card's side, small ones in the margin), three leaves and a bud
-  pointing in at the corner — and the same turned round the bottom-trailing corner; in the seal's green, faint, in the
-  card's margin and under what it holds, the two never meeting however small the card. Add trim with the spray and its
-  geometry, never a ring, a blob of light or a shape drawn for its own sake.
+- **Ornaments are the plant too, one family** (`TrimGeometry`, Linux-checked; drawn by one pen, `PlantPen.ornament`).
+  The plant comes in two kinds: the living plant that grows (above), modelled in the light; and its flat marks, which
+  never grow. Every flat mark is the same leaf with its midrib cut into it (the groove the same share of every leaf,
+  `TrimGeometry.midrib`), stems that thin as they go and end in a small curl, and a bud where stems meet — one colour,
+  the seal's green on paper and white on a pour or a jacket, at one of three weights (`PTOrnament`): a **mark** leads
+  something (the leaf before a section's head, `PTLeafMark`); a **rule** parts or closes something (the sprig,
+  `PTSprig`); **trim** dresses a surface. The weight is the ornament's whole layer at once, so where its leaves cross
+  they never darken. Nothing is decorated with circles: add an ornament with the pen and the geometry, never a ring, a
+  blob of light or a shape drawn for its own sake.
+  - *The sprig* (`TrimGeometry.sprig`): a bud, a stem out to each side that dips and rises and ends in a curl, its
+    leaves leaning out — between a jacket's title and author, on the year book's cover, under an empty screen's title;
+    between a page's sections (`PTSectionBreak`: the Read tab's books you are in, what goes with them, and the others;
+    Reading Stats' totals, days and books; Year in Books' figures, books and the year before; every section of a
+    BookMaster almanac page, `BMSection`; a book's particulars on Book Info); and, smaller, at the end of a list of
+    things (`PTListEnd`: `PTList(ends:)` — words, marks, sittings, shelves, the queue, Drive's files, the inbox — the
+    Library wall, Also reading, every almanac page). A list ends only when it has something in it, so an empty one
+    shows its empty state alone; a list of choices or settings does not end so, and a page already parted by a card's
+    edge or a list's rows is not parted again (the Library's series runs keep their headings).
+  - *Trim:* a poured surface wears a bough hanging in over its top-trailing corner — a branch arching in from beyond
+    the edge, two twigs hanging off it, its leaves hanging by turns, two young ones and a tendril at its tip — and a
+    frond rising from its bottom-leading corner, its leaves in pairs (`PTPourTrim`), lifted off the pour by the soft
+    shadow they cast down and away from the light, each swaying a degree or two about its corner (`ptSway`; still
+    under Reduce Motion and in Low Power Mode), each within its corner's reach so the other side is the card's. A card
+    wears two cornerpieces, as a binder tools a board's corners (`PTCardTrim`): a spray along a line a few points in
+    from the edge, round the top-leading corner and out along both edges, its leaves leaning toward the ends (the larger
+    on the card's side, small ones in the margin), three leaves and a bud pointing in at the corner — and the same
+    turned round the bottom-trailing corner; in the card's margin and under what it holds, the two never meeting
+    however small the card.
+- **The plant's greens are the app's.** On paper the living plant is drawn in the app's own greens (`PlantInk.paper`):
+  the pour's green at a leaf's foot (`ptHeroA`), the lit gem's at its point, the pour's deep end for its rim; the flat
+  marks in the seal beside them. Only the plant over a book's jacket keeps a plant's own living greens (`PlantInk.cover`),
+  because a jacket's colour has nothing to do with the app's.
 - **The player is a pour of the book's own colour.** Now Playing is the one screen poured edge to edge: `PTPour` (the
   hero's gradient, glow, shade and trim, straight down) in the cover's average colour — or its jacket's — deepened by
   `PlayerPour` (`Audio/PlayerPour.swift`, Linux-checked) until white small text keeps 4.5:1 under the glow, hue kept,

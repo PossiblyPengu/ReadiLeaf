@@ -10,7 +10,7 @@ struct DownloadsSheet: View {
 
     var body: some View {
         NavigationStack {
-            PTList {
+            PTList(ends: !rows.isEmpty) {
                 if links.state == nil, rows.isEmpty {
                     PTEmpty(
                         "Nothing Is Downloading", systemImage: "icloud.and.arrow.down",

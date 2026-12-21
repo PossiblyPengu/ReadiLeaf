@@ -277,7 +277,7 @@ struct BMFileIntoSeriesSheet: View {
         let ordered = author.isEmpty ? rows
             : rows.filter { ($0.author ?? "").lowercased() == author } + rows.filter { ($0.author ?? "").lowercased() != author }
         NavigationStack {
-            PTList {
+            PTList(ends: !ordered.isEmpty) {
                 ForEach(ordered) { row in
                     Button { file(row) } label: {
                         HStack(spacing: 12) {

@@ -91,7 +91,7 @@ struct HighlightsHubView: View {
 
     var body: some View {
         NavigationStack {
-            PTList {
+            PTList(ends: !all.isEmpty) {
                 // the library's words, not this book's: not while it is narrowed to one (Book Info's row)
                 if narrowed == nil, query.isEmpty, color == nil, library.books.contains(where: { !$0.words.isEmpty }) {
                     Section {

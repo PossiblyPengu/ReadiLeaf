@@ -1,11 +1,12 @@
 import Foundation
 
-/// The plant's trim, as numbers: the bough that hangs into a poured card from its top corner and the frond that rises
-/// from its bottom one (the pour's light, in place of rings), and the tooled cornerpieces a card wears, a laurel spray
-/// turned round its corner as a binder tools a book's board. `Design/Botany.swift` draws them with the plant's own pen,
-/// so every leaf is the app's one leaf (`VineGeometry.leafOutline`); nothing here knows about SwiftUI, so the Linux
-/// checks hold each to its place — a bough inside its corner's reach, a cornerpiece in the card's margin, clear of what
-/// the card holds.
+/// The plant's ornaments, as numbers — every flat mark the plant makes, as against the living plant that grows
+/// (`VineGeometry`): the sprig at a rule, between a page's sections and at a list's end; the bough that hangs into a
+/// poured card from its top corner and the frond that rises from its bottom one; and the tooled cornerpieces a card
+/// wears. They are one family, drawn by one pen (`PlantPen.ornament`): every leaf the app's one leaf
+/// (`VineGeometry.leafOutline`), its midrib cut into it; stems that thin as they go and end in a curl; a bud where
+/// stems meet. Nothing here knows about SwiftUI, so the Linux checks hold each to its place — a sprig inside its rule,
+/// a bough inside its corner's reach, a cornerpiece in the card's margin, clear of what the card holds.
 enum TrimGeometry {
     typealias Point = VineGeometry.Point
     typealias Track = VineGeometry.Track
@@ -27,15 +28,16 @@ enum TrimGeometry {
     }
 
     /// A spray of the plant: its stems (the first is the main one), the leaves along them, the tendrils curling off
-    /// them, and the buds.
+    /// them and how wide they are drawn, and the buds.
     struct Spray: Equatable {
         var stems: [Stem] = []
         var leaves: [Leaf] = []
         var tendrils: [[Point]] = []
+        var curl: Double = 1
         var buds: [(point: Point, radius: Double)] = []
 
         static func == (a: Spray, b: Spray) -> Bool {
-            a.stems == b.stems && a.leaves == b.leaves && a.tendrils == b.tendrils
+            a.stems == b.stems && a.leaves == b.leaves && a.tendrils == b.tendrils && a.curl == b.curl
                 && a.buds.map(\.point) == b.buds.map(\.point) && a.buds.map(\.radius) == b.buds.map(\.radius)
         }
 
@@ -56,9 +58,45 @@ enum TrimGeometry {
             out.stems = stems.map { Stem(track: Track(points: $0.track.points.map(t)), base: $0.base, tip: $0.tip) }
             out.leaves = leaves.map { Leaf(point: t($0.point), angle: $0.angle + Double.pi, length: $0.length) }
             out.tendrils = tendrils.map { $0.map(t) }
+            out.curl = curl
             out.buds = buds.map { (t($0.point), $0.radius) }
             return out
         }
+    }
+
+    /// How wide a leaf's midrib is cut into it, by its length: the same groove in every leaf, never under a fine line.
+    static func midrib(length: Double) -> Double { max(0.35, length * 0.07) }
+
+    // MARK: - The sprig
+
+    /// The sprig across a rule's middle, in a `width` × `height` frame: from a bud at the middle, a stem out to each side
+    /// that dips and rises and thins as it goes, ending in a curl; a leaf up at the middle and smaller ones along it by
+    /// turns, all leaning out toward the ends — the fleuron between a title and its author, under an empty screen's
+    /// title, between a page's sections and at a list's end. The two sides are one another's mirror.
+    static func sprig(width w: Double, height h: Double) -> Spray {
+        guard w > 8, h > 2 else { return Spray() }
+        let cx = w / 2, cy = h / 2
+        let scale = min(1.4, max(0.6, h / 14))
+        var spray = Spray()
+        spray.curl = max(0.6, 0.8 * scale)
+        for side in [-1.0, 1.0] {
+            let track = VineGeometry.track([
+                Cubic(start: Point(cx + side * 2, cy), control1: Point(cx + side * w * 0.15, cy + h * 0.09),
+                      control2: Point(cx + side * w * 0.27, cy - h * 0.1), end: Point(cx + side * w * 0.41, cy - h * 0.03)),
+            ], samplesEach: 20)
+            spray.stems.append(Stem(track: track, base: 1.3 * scale, tip: 0.35 * scale))
+            for (at, length, lift) in [(0.0, 6.2, 0.62), (0.45, 4.4, -0.55), (0.72, 3.4, 0.5)] {
+                let t = track.tangent(at: at)
+                spray.leaves.append(Leaf(point: track.point(at: at), angle: atan2(t.y, t.x) - side * lift,
+                                         length: length * scale))
+            }
+            // the stem's end curls up and back toward the middle
+            let end = track.point(at: 1), t = track.tangent(at: 1)
+            spray.tendrils.append(VineGeometry.tendril(from: end, direction: t, curlSide: -side,
+                                                       length: min(w * 0.12, h * 0.55), turns: 0.8, samples: 18))
+        }
+        spray.buds.append((Point(cx, cy), 1.5 * scale))
+        return spray
     }
 
     // MARK: - The pour's bough and frond
@@ -93,6 +131,7 @@ enum TrimGeometry {
         ], samplesEach: 40)
         let scale = across / 200
         var spray = Spray()
+        spray.curl = max(0.9, 1.2 * scale)
         spray.stems.append(Stem(track: main, base: 3.2 * scale + 0.6, tip: 0.5))
 
         // the leaves along the main stem, the largest where it is oldest, by turns above and below it
@@ -200,6 +239,7 @@ enum TrimGeometry {
         let sideLine = Track(points: arc(toward: Double.pi) + (side > 0.5 ? [Point(inset, r + side)] : []))
         let size = cornerLeaf(radius: r)
         var spray = Spray()
+        spray.curl = max(0.8, size * 0.15)
         for (line, inward) in [(topLine, -1.0), (sideLine, 1.0)] {
             spray.stems.append(Stem(track: line, base: max(1, size * 0.2), tip: 0.45))
             // a leaf goes only where its arm runs on far enough to carry it
@@ -231,6 +271,6 @@ enum TrimGeometry {
         let lead = cornerpiece(width: w, height: h, radius: r)
         let trail = lead.turned(width: w, height: h)
         return Spray(stems: lead.stems + trail.stems, leaves: lead.leaves + trail.leaves,
-                     tendrils: lead.tendrils + trail.tendrils, buds: lead.buds + trail.buds)
+                     tendrils: lead.tendrils + trail.tendrils, curl: lead.curl, buds: lead.buds + trail.buds)
     }
 }

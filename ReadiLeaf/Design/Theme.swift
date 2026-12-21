@@ -414,12 +414,17 @@ struct PTRoom: View {
 /// hairlines rather than the system's white and grey. A list drawn flat over a cover or a page passes `rows: .clear`.
 /// A row that sets its own `listRowBackground` keeps it: the nearer one wins. (On the `List` itself the row modifiers
 /// do nothing — they have to reach the rows, through the content.)
+/// A list of things — words, marks, sittings, books — `ends` with a sprig (`PTListEnd`) under its last row, as a
+/// tailpiece closes a chapter; it passes whether it has anything in it, so a list with nothing shows its empty state
+/// alone. A list of choices or settings does not end so.
 struct PTList<Content: View>: View {
     private let rows: Color
+    private let ends: Bool
     private let content: Content
 
-    init(rows: Color = .ptCard, @ViewBuilder content: () -> Content) {
+    init(rows: Color = .ptCard, ends: Bool = false, @ViewBuilder content: () -> Content) {
         self.rows = rows
+        self.ends = ends
         self.content = content()
     }
 
@@ -428,6 +433,15 @@ struct PTList<Content: View>: View {
             content
                 .listRowBackground(rows)
                 .listRowSeparatorTint(Color.ptHairline)
+            if ends {
+                Section {
+                    PTListEnd()
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityHidden(true)
+                }
+            }
         }
         .scrollContentBackground(.hidden)
         .background(PTRoom().ignoresSafeArea())
@@ -529,7 +543,7 @@ private struct PTEmptyLabelStyle: LabelStyle {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             // a sprig under the title, as a chapter's end is marked in a printed book
-            PTSprig(width: 44, colour: Color.ptAccent.opacity(0.7))
+            PTSprig(width: 44)
         }
     }
 }

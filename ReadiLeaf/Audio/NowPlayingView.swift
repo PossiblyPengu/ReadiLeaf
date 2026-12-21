@@ -929,7 +929,7 @@ private struct ClipListSheet: View {
 
     var body: some View {
         NavigationStack {
-            PTList {
+            PTList(ends: !player.clips.isEmpty) {
                 ForEach(player.clips) { clip in
                     ClipRow(clip: clip,
                             onGo: { player.goToClip(clip); dismiss() },

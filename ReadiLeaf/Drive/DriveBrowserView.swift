@@ -277,7 +277,7 @@ struct DriveFolderView: View {
     }
 
     private var list: some View {
-        PTList {
+        PTList(ends: !shown.isEmpty) {
             if let loadError {
                 Section {
                     Text(loadError).font(.footnote).foregroundStyle(Color.ptDanger)

@@ -175,7 +175,7 @@ struct JacketView: View {
                         .minimumScaleFactor(0.7)
                     if !author.isEmpty, w >= 60 {
                         // a sprig between the title and the author, where a plain rule was
-                        PTSprig(width: max(26, w * 0.34), colour: .white.opacity(0.62), rib: .black.opacity(0.18))
+                        PTSprig(width: max(26, w * 0.34), onPour: true)
                         Text(author.uppercased())
                             .font(.system(size: max(5.5, w * 0.066), weight: .medium, design: .serif))
                             .tracking(w * 0.008)

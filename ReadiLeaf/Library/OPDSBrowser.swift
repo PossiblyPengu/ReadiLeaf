@@ -165,7 +165,7 @@ struct OPDSCatalogsView: View {
     @State private var adding = false
 
     var body: some View {
-        PTList {
+        PTList(ends: !store.catalogs.isEmpty) {
             if store.catalogs.isEmpty {
                 Section {
                     Text("A Calibre server’s /opds address, or any OPDS feed.")
@@ -277,7 +277,7 @@ struct OPDSFeedView: View {
     private var shown: [OPDSEntry] { results ?? entries }
 
     var body: some View {
-        PTList {
+        PTList(ends: !shown.isEmpty) {
             ForEach(shown) { entry in
                 if entry.downloads.isEmpty, let target = entry.navigation {
                     NavigationLink {

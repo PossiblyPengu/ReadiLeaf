@@ -113,3 +113,36 @@ func runTrimGeometryChecks() {
           "\(short)")
     check("a card too small for any wears none", TrimGeometry.cornerpiece(width: 12, height: 12, radius: 6) == Spray())
 }
+
+/// The sprig (`TrimGeometry.sprig`) and the family every ornament belongs to: the same leaf with the same groove cut
+/// for its midrib, stems that thin and end in a curl, a bud where stems meet.
+func runSprigChecks() {
+    section("Trim: the sprig, and one family of ornaments")
+    typealias P = VineGeometry.Point
+    for (w, h) in [(46.0, 13.8), (44.0, 13.2), (26.0, 7.8), (72.0, 21.6), (120.0, 36.0)] {
+        let s = TrimGeometry.sprig(width: w, height: h)
+        let name = "\(Int(w))×\(String(format: "%.1f", h))"
+        check("\(name): the sprig keeps inside its frame, curls and all",
+              s.reach.allSatisfy { $0.x >= 0 && $0.x <= w && $0.y >= -0.5 && $0.y <= h + 0.5 },
+              "\(s.reach.filter { !($0.x >= 0 && $0.x <= w && $0.y >= -0.5 && $0.y <= h + 0.5) }.prefix(3))")
+        check("\(name): a bud at its middle, a stem out to each side, each ending in a curl",
+              s.buds.count == 1 && abs(s.buds[0].point.x - w / 2) < 1e-9 && s.stems.count == 2 && s.tendrils.count == 2)
+        // one side is the other's mirror
+        let left = s.stems[0].track.points, right = s.stems[1].track.points
+        check("\(name): its two sides are one another's mirror",
+              left.count == right.count && zip(left, right).allSatisfy { abs($0.x - (w - $1.x)) < 1e-9 && abs($0.y - $1.y) < 1e-9 })
+        check("\(name): the stems thin toward their curls", s.stems.allSatisfy { $0.base > $0.tip })
+        let up = s.tendrils.map { $0.map(\.y).min()! < $0[0].y }
+        check("\(name): each curl turns up from the stem's end", up.allSatisfy { $0 })
+        check("\(name): the leaves lean out toward the ends: each side's leaves point its own way",
+              s.leaves.prefix(3).allSatisfy { cos($0.angle) < 0 } && s.leaves.suffix(3).allSatisfy { cos($0.angle) > 0 })
+    }
+    check("a frame too small for one holds no sprig", TrimGeometry.sprig(width: 6, height: 2) == TrimGeometry.Spray())
+    // the family: every ornament's curls drawn to its own scale, the same midrib groove by length
+    let family = [TrimGeometry.sprig(width: 46, height: 13.8), TrimGeometry.bough(width: 362, height: 560),
+                  TrimGeometry.cornerpieces(width: 362, height: 220, radius: 22)]
+    check("every ornament with curls draws them as fine as its stems' tips or finer than its roots",
+          family.allSatisfy { s in s.tendrils.isEmpty || s.stems.allSatisfy { s.curl <= $0.base + 1e-9 } })
+    check("the midrib's groove is the same share of every leaf, and never under a fine line",
+          abs(TrimGeometry.midrib(length: 20) - 1.4) < 1e-9 && TrimGeometry.midrib(length: 2) == 0.35)
+}

@@ -444,6 +444,8 @@ struct LibraryView: View {
                 if searchingText { passages.padding(.horizontal, 18) }
                 // the highlights and notes whose words match, under the passages
                 if searchingText { notesFound.padding(.horizontal, 18) }
+                // the wall's end, as a tailpiece closes a chapter
+                if !books.isEmpty { PTListEnd() }
             }
             .padding(.bottom, 24)
             // a download starting, a book that is in, or one that stopped eases rather than snapping the wall

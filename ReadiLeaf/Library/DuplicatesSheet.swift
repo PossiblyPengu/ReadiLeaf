@@ -10,7 +10,7 @@ struct DuplicatesSheet: View {
 
     var body: some View {
         NavigationStack {
-            PTList {
+            PTList(ends: !groups.isEmpty) {
                 if groups.isEmpty {
                     PTEmpty(
                         "No Duplicates", systemImage: "checkmark.circle",

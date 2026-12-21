@@ -115,6 +115,11 @@ struct ReadingNowView: View {
                         }
                         .ptEntrance(1)
                     }
+                    // the books you are in, parted from what goes with them
+                    if current != nil || otherKind != nil {
+                        PTSectionBreak()
+                            .ptEntrance(2)
+                    }
                     if AppPrefs.statsTracking {
                         ReadingGoalCard { celebrate += 1 }
                             .padding(.horizontal, 18)
@@ -146,11 +151,15 @@ struct ReadingNowView: View {
                             .ptEntrance(5)
                     }
                     if !alsoReading.isEmpty {
+                        PTSectionBreak()
+                            .ptEntrance(6)
                         PTRunningHead(title: "Also reading", folio: "\(alsoReading.count)")
                             .padding(.horizontal, 18)
                             .ptEntrance(6)
                         // the others as a wall of covers, edge to edge, named on the covers themselves
                         BookGrid(books: alsoReading)
+                            .ptEntrance(7)
+                        PTListEnd()
                             .ptEntrance(7)
                     }
                 }

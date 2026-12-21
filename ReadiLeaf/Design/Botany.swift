@@ -1,12 +1,15 @@
 import SwiftUI
 
-// The app's one plant, drawn the same wherever it grows: along a book's foot as far as the book is read (`BookVine`),
-// along every bar that says how far something has come (`PTVineBar`), up a day's shoot in the reading chart
-// (`PTDayShoot`), at a spine's foot while its book is being read (`PTSprout`), in the white bloom a finished book wears
-// (`VineBloom`), as the leaf that leads a section's head (`PTLeafMark`) and the sprig between a jacket's title and author
-// (`PTSprig`). The shapes are `VineGeometry` (Linux-checked); the inks are `PlantInk`; the drawing is `PlantPen`, one
-// pen for all of them, so a leaf is the same leaf in every one. Each is a `Canvas`: one draw for a whole vine, however
-// many leaves it wears, so a wall of covers stays light.
+// The app's one plant, drawn the same wherever it is. It comes in two kinds, one family. The living plant grows: along
+// a book's foot as far as the book is read (`BookVine`), along every bar that says how far something has come
+// (`PTVineBar`), up a day's shoot in the reading chart (`PTDayShoot`), at a spine's foot while its book is being read
+// (`PTSprout`), in the white bloom a finished book wears (`VineBloom`) — modelled in the light, its shapes
+// `VineGeometry`. The ornaments are its flat marks: the leaf that leads a section's head (`PTLeafMark`), the sprig at a
+// rule, between a page's sections and at a list's end (`PTSprig`, `PTSectionBreak`, `PTListEnd`), a card's
+// cornerpieces (`PTCardTrim`) and the bough and frond on a pour (`PTPourTrim`) — one colour at one of three weights
+// (`PTOrnament`), its shapes `TrimGeometry`. Both are Linux-checked; the inks are `PlantInk`; the drawing is `PlantPen`,
+// one pen for all of them, so a leaf is the same leaf in every one and the greens are the app's own. Each is a
+// `Canvas`: one draw for a whole vine, however many leaves it wears, so a wall of covers stays light.
 
 /// The colours a plant is drawn in on each kind of ground, and how far the light models it.
 struct PlantInk {
@@ -46,12 +49,14 @@ struct PlantInk {
         seed: Color(rgb: 0xEFEBD8), seedEdge: Color(rgb: 0x10300E).opacity(0.3),
         depth: 1, shadow: .black.opacity(0.45), liftShadow: .black.opacity(0.32))
 
-    /// On the app's own paper and cards: the leaf greens, modelled more gently, and seeds in the page's muted ink.
+    /// On the app's own paper and cards: the app's own greens — the pour's at a leaf's foot (`ptHeroA`), the lit gem's
+    /// at its point, the pour's deep end for its rim — so the plant that grows on paper is the colour of the gem, the
+    /// seal and the pour beside it; modelled more gently, with seeds in the page's muted ink.
     static let paper = PlantInk(
-        edge: Color(rgb: 0x1F4D22).opacity(0.35),
-        stemOld: Color(rgb: 0x657A38), stemYoung: Color(rgb: 0x6FAA48),
-        leafBase: Color(rgb: 0x37802F), leafTip: Color(rgb: 0x8CC45E),
-        youngBase: Color(rgb: 0x66AE45), youngTip: Color(rgb: 0xB8DE88),
+        edge: Color(rgb: 0x1C3D1D).opacity(0.35),
+        stemOld: Color(rgb: 0x657A38), stemYoung: Color(rgb: 0x5F9A52),
+        leafBase: Color(rgb: 0x3F7A3A), leafTip: Color(rgb: 0x8CC27A),
+        youngBase: Color(rgb: 0x5F9A52), youngTip: Color(rgb: 0xB8DE88),
         rib: Color(rgb: 0xF2FBE6).opacity(0.6),
         seed: Color.ptMuted.opacity(0.55), seedEdge: nil,
         depth: 0.65, shadow: .black.opacity(0.2), liftShadow: .black.opacity(0.14))
@@ -495,60 +500,50 @@ enum PlantPen {
         }
     }
 
-    /// A sprig across the middle of a rule, in one colour: a stem out to each side thinning to nothing, a leaf up at
-    /// the middle and smaller ones along it, and a bud where the two meet — the fleuron between a title and its author.
-    static func sprig(_ context: GraphicsContext, width w: Double, height h: Double, colour: Color, rib: Color) {
-        let ink = PlantInk.flat(colour, rib: rib)
-        let cx = w / 2, cy = h / 2
-        let leafScale = min(1.4, max(0.6, h / 14))
-        for side in [-1.0, 1.0] {
-            let curve = VineGeometry.Cubic(start: Point(cx + side * 2, cy), control1: Point(cx + side * w * 0.16, cy + h * 0.09),
-                                           control2: Point(cx + side * w * 0.3, cy - h * 0.1),
-                                           end: Point(cx + side * w * 0.48, cy - h * 0.03))
-            let track = VineGeometry.track([curve], samplesEach: 20)
-            context.fill(line(VineGeometry.stemOutline(track, to: 1, base: 1.3 * leafScale, tip: 0.2), closed: true),
-                         with: .color(colour))
-            for (at, length, lift) in [(0.0, 6.2, 0.62), (0.45, 4.4, -0.55), (0.7, 3.4, 0.5)] {
-                let t = track.tangent(at: at)
-                leaf(context, at: track.point(at: at), angle: atan2(t.y, t.x) - side * lift, length: length * leafScale,
-                     young: false, ink: ink)
+    // MARK: Ornaments
+
+    /// An ornament of the plant (`TrimGeometry`) in one colour, flat, as a binder's tool leaves it: its stems, the
+    /// curls off them, its leaves with the midrib cut into each, and its buds. Every flat mark the plant makes is drawn
+    /// here, so a sprig, a section's leaf, a card's corner and the bough on a pour are one family. It draws into a layer
+    /// of its own: the grooves cut through to whatever is under it.
+    static func ornament(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, colour: Color) {
+        context.drawLayer { c in
+            let ink = GraphicsContext.Shading.color(colour)
+            for stem in spray.stems {
+                c.fill(line(VineGeometry.stemOutline(stem.track, to: 1, base: stem.base, tip: stem.tip), closed: true),
+                       with: ink)
+            }
+            for points in spray.tendrils {
+                c.stroke(line(points), with: ink,
+                         style: StrokeStyle(lineWidth: spray.curl, lineCap: .round, lineJoin: .round))
+            }
+            for bud in spray.buds {
+                let r = bud.radius
+                c.fill(Path(ellipseIn: CGRect(x: bud.point.x - r, y: bud.point.y - r, width: r * 2, height: r * 2)),
+                       with: ink)
+            }
+            for leaf in spray.leaves {
+                var l = c
+                l.translateBy(x: leaf.point.x, y: leaf.point.y)
+                l.rotate(by: .radians(leaf.angle))
+                l.fill(leafPath(length: leaf.length), with: ink)
+                // the midrib, cut in
+                let o = VineGeometry.leafOutline(length: leaf.length)
+                var rib = Path()
+                rib.move(to: cg(o.midrib.start))
+                add(o.midrib, to: &rib)
+                l.blendMode = .destinationOut
+                l.stroke(rib, with: .color(.black),
+                         style: StrokeStyle(lineWidth: TrimGeometry.midrib(length: leaf.length), lineCap: .round))
             }
         }
-        let r = 1.5 * leafScale
-        context.fill(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(colour))
     }
 
-    // MARK: Trim
-
-    /// A spray of trim (`TrimGeometry`) in one colour, flat, as a binder's tool leaves it: its stems, the curls off
-    /// them `curl` wide, its leaves and its buds.
-    static func spray(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, colour: Color, curl: Double) {
-        let ink = GraphicsContext.Shading.color(colour)
-        for stem in spray.stems {
-            context.fill(line(VineGeometry.stemOutline(stem.track, to: 1, base: stem.base, tip: stem.tip), closed: true),
-                         with: ink)
-        }
-        for points in spray.tendrils {
-            context.stroke(line(points), with: ink, style: StrokeStyle(lineWidth: curl, lineCap: .round, lineJoin: .round))
-        }
-        for leaf in spray.leaves {
-            var c = context
-            c.translateBy(x: leaf.point.x, y: leaf.point.y)
-            c.rotate(by: .radians(leaf.angle))
-            c.fill(leafPath(length: leaf.length), with: ink)
-        }
-        for bud in spray.buds {
-            let r = bud.radius
-            context.fill(Path(ellipseIn: CGRect(x: bud.point.x - r, y: bud.point.y - r, width: r * 2, height: r * 2)),
-                         with: ink)
-        }
-    }
-
-    /// The pour's trim (`PTPourTrim`): a bough or a frond in white, lifted off the pour by the soft shadow it casts down
-    /// and away from the light.
-    static func pourSpray(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, scale: Double) {
+    /// An ornament on a pour (`PTPourTrim`): white, lifted off the pour by the soft shadow it casts down and away
+    /// from the light.
+    static func pourOrnament(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, scale: Double) {
         shadowed(context, colour: .black.opacity(0.85), radius: 4 * scale, x: 3 * scale, y: 5 * scale) { c in
-            PlantPen.spray(c, spray, colour: .white, curl: max(0.9, 1.2 * scale))
+            ornament(c, spray, colour: .white)
         }
     }
 }
@@ -695,54 +690,68 @@ struct PTSprout: View {
     }
 }
 
-/// A single leaf as a mark of type, leaning up to the right, in one colour with a pale midrib: the fleuron that leads a
-/// section's head. It sits on the text's baseline.
+/// How loud a flat ornament of the plant is — one family, three weights, so a mark is never louder or quieter than its
+/// kind wherever it is: a **mark** leads something (the leaf before a section's head); a **rule** parts or closes
+/// something (the sprig at a rule, between a page's sections, at a list's end); **trim** dresses a surface (a card's
+/// corners, the bough on a pour). On paper an ornament is the seal's green; on a pour or a jacket, white. The weight is
+/// the ornament's whole layer at once, so where its leaves cross they never darken.
+enum PTOrnament {
+    case mark, rule, trim
+
+    func opacity(onPour: Bool) -> Double {
+        switch self {
+        case .mark: return onPour ? 0.92 : 1
+        case .rule: return onPour ? 0.64 : 0.72
+        case .trim: return onPour ? 0.15 : 0.38
+        }
+    }
+
+    static func ink(onPour: Bool) -> Color { onPour ? .white : .ptAccent }
+}
+
+/// A single leaf as a mark of type, leaning up to the right, its midrib cut in: the fleuron that leads a section's
+/// head. It sits on the text's baseline.
 struct PTLeafMark: View {
     var size: CGFloat = 9
-    var colour: Color = .ptAccent
+    var onPour = false
 
     var body: some View {
-        let s = Double(size), colour = colour, drop = size * 0.06
+        let s = Double(size), drop = size * 0.06, ink = PTOrnament.ink(onPour: onPour)
         Canvas { context, _ in
-            var c = context
-            c.translateBy(x: s * 0.1, y: s * 0.92)
-            c.rotate(by: .radians(-0.66))
-            let length = s * 1.15
-            c.fill(PlantPen.leafPath(length: length), with: .color(colour))
-            let o = VineGeometry.leafOutline(length: length)
-            var rib = Path()
-            rib.move(to: PlantPen.cg(o.midrib.start))
-            PlantPen.add(o.midrib, to: &rib)
-            c.stroke(rib, with: .color(.white.opacity(0.55)), style: StrokeStyle(lineWidth: max(0.5, length * 0.06),
-                                                                                 lineCap: .round))
+            var leaf = TrimGeometry.Spray()
+            leaf.leaves = [TrimGeometry.Leaf(point: VineGeometry.Point(s * 0.1, s * 0.92), angle: -0.66,
+                                             length: s * 1.15)]
+            PlantPen.ornament(context, leaf, colour: ink)
         }
         .frame(width: size, height: size)
+        .opacity(PTOrnament.mark.opacity(onPour: onPour))
         .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - drop }
         .accessibilityHidden(true)
     }
 }
 
 /// The poured surface's trim, in place of the light's old rings: a bough hanging in over its top-trailing corner, its
-/// leaves hanging by turns, and a frond rising from its bottom-leading one (`TrimGeometry`), both in white, faint and
-/// lifted off the pour by their own soft shadow — the leaf the whole app grows, on its one loud surface. Each sways
-/// slowly about its corner, as a bough does in a breath of air; still under Reduce Motion and in Low Power Mode. It
-/// hangs in overlays on a clear base, so it takes exactly the surface's size (a hero is never made taller by it).
+/// leaves hanging by turns, and a frond rising from its bottom-leading one (`TrimGeometry`), both white at the trim
+/// weight and lifted off the pour by their own soft shadow — the leaf the whole app grows, on its one loud surface.
+/// Each sways slowly about its corner, as a bough does in a breath of air; still under Reduce Motion and in Low Power
+/// Mode. It hangs in overlays on a clear base, so it takes exactly the surface's size (a hero is never made taller by
+/// it).
 struct PTPourTrim: View {
     var body: some View {
         // each is drawn on a canvas reaching past the surface, so as it sways the canvas's own edge never cuts the
         // branch where it comes in from beyond the surface's
-        let margin: CGFloat = 28
+        let margin: CGFloat = 28, weight = PTOrnament.trim.opacity(onPour: true)
         Color.clear
             .overlay {
                 Canvas { context, size in
                     var c = context
                     c.translateBy(x: margin, y: margin)
                     let w = Double(size.width - margin * 2), h = Double(size.height - margin * 2)
-                    PlantPen.pourSpray(c, TrimGeometry.bough(width: w, height: h),
-                                       scale: TrimGeometry.boughReach(width: w, height: h).across / 200)
+                    PlantPen.pourOrnament(c, TrimGeometry.bough(width: w, height: h),
+                                          scale: TrimGeometry.boughReach(width: w, height: h).across / 200)
                 }
                 .padding(-margin)
-                .opacity(0.16)
+                .opacity(weight)
                 .ptSway(1.4, about: .topTrailing, period: 11)
             }
             .overlay {
@@ -750,11 +759,11 @@ struct PTPourTrim: View {
                     var c = context
                     c.translateBy(x: margin, y: margin)
                     let w = Double(size.width - margin * 2), h = Double(size.height - margin * 2)
-                    PlantPen.pourSpray(c, TrimGeometry.frond(width: w, height: h),
-                                       scale: TrimGeometry.frondReach(width: w, height: h).up / 110)
+                    PlantPen.pourOrnament(c, TrimGeometry.frond(width: w, height: h),
+                                          scale: TrimGeometry.frondReach(width: w, height: h).up / 110)
                 }
                 .padding(-margin)
-                .opacity(0.13)
+                .opacity(weight)
                 .ptSway(-2, about: .bottomLeading, period: 13)
             }
             .allowsHitTesting(false)
@@ -763,36 +772,61 @@ struct PTPourTrim: View {
 }
 
 /// A card's trim: its two cornerpieces (`TrimGeometry.cornerpieces`), a spray tooled round the top-leading corner and
-/// the same turned round the bottom-trailing one, in the seal's green, faint — what a binder tools into a board's
-/// corners. In the card's margin, under what it holds.
+/// the same turned round the bottom-trailing one, in the seal's green at the trim weight — what a binder tools into a
+/// board's corners. In the card's margin, under what it holds.
 struct PTCardTrim: View {
     let cornerRadius: CGFloat
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let r = Double(cornerRadius), strength = scheme == .dark ? 0.34 : 0.4
+        let r = Double(cornerRadius), ink = PTOrnament.ink(onPour: false)
         Canvas { context, size in
-            let spray = TrimGeometry.cornerpieces(width: Double(size.width), height: Double(size.height), radius: r)
-            PlantPen.spray(context, spray, colour: .ptAccent, curl: 1)
+            PlantPen.ornament(context, TrimGeometry.cornerpieces(width: Double(size.width), height: Double(size.height),
+                                                                 radius: r),
+                              colour: ink)
         }
-        .opacity(strength)
+        .opacity(PTOrnament.trim.opacity(onPour: false))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-/// A sprig across a rule's middle, in one colour — between a jacket's title and its author, under an empty screen's
-/// title, on the year book's cover.
+/// A sprig across a rule's middle (`TrimGeometry.sprig`): a bud, a stem out to each side ending in a curl, its leaves
+/// leaning out — between a jacket's title and its author, under an empty screen's title, on the year book's cover,
+/// between a page's sections (`PTSectionBreak`) and at a list's end (`PTListEnd`). At the rule weight, unless it is
+/// asked for another.
 struct PTSprig: View {
     var width: CGFloat = 46
-    var colour: Color = .ptAccent
-    /// The midribs: a breath of the ground's own colour, so each leaf reads as a leaf.
-    var rib: Color = .white.opacity(0.4)
+    /// White, on a pour or a jacket; the seal's green on paper.
+    var onPour = false
+    var weight: PTOrnament = .rule
 
     var body: some View {
-        let w = Double(width), h = Double(width) * 0.3, colour = colour, rib = rib
-        Canvas { context, _ in PlantPen.sprig(context, width: w, height: h, colour: colour, rib: rib) }
+        let w = Double(width), h = Double(width) * 0.3, ink = PTOrnament.ink(onPour: onPour)
+        Canvas { context, _ in PlantPen.ornament(context, TrimGeometry.sprig(width: w, height: h), colour: ink) }
             .frame(width: width, height: width * 0.3)
+            .opacity(weight.opacity(onPour: onPour))
             .accessibilityHidden(true)
+    }
+}
+
+/// The sprig that parts a page's sections, as a printed book parts its own: centred, at the rule weight, with room
+/// above and below. It goes between sections that are not already parted by a card's edge or a list — never after the
+/// last.
+struct PTSectionBreak: View {
+    var body: some View {
+        PTSprig(width: 58)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+    }
+}
+
+/// The sprig that closes a list, as a tailpiece closes a chapter: smaller than a section's break, with room above it
+/// and the list's own bottom room below. Shown only under a list with something in it.
+struct PTListEnd: View {
+    var body: some View {
+        PTSprig(width: 40)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
     }
 }

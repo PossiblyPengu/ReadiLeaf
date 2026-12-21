@@ -139,7 +139,7 @@ struct DriveBackupsView: View {
 
     var body: some View {
         NavigationStack {
-            PTList {
+            PTList(ends: !backups.isEmpty) {
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Color.ptDanger)
                 }

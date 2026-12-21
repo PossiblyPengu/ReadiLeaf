@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A page of the reading year — the BookMaster tab's almanac: its running head (the chapter and its numeral, or the page
 /// above this one, with the year at the far end), its masthead — the page's title in the display serif, one line under
-/// that says what it holds, and a figure at the far end — and its sections below, ruled rather than boxed. Pulled to
-/// refresh.
+/// that says what it holds, and a figure at the far end — and its sections below, ruled rather than boxed and parted
+/// by sprigs, and a tailpiece at its end (`PTListEnd`). Pulled to refresh.
 struct BMPageScroll<Content: View>: View {
     var chapter: BMPage? = nil
     var above: String? = nil
@@ -32,6 +32,7 @@ struct BMPageScroll<Content: View>: View {
                     BMMasthead(title: title, deck: deck, folio: folio)
                 }
                 content()
+                PTListEnd()
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)

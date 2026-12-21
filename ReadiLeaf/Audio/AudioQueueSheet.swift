@@ -15,7 +15,7 @@ struct AudioQueueSheet: View {
 
     var body: some View {
         NavigationStack {
-            PTList {
+            PTList(ends: !items.isEmpty) {
                 ForEach(items) { book in
                     row(book)
                 }

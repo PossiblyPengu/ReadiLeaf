@@ -72,6 +72,11 @@ struct BMInboxView: View {
                         }
                     }
             }
+            // the list's end, as every list of things ends (`PTListEnd`)
+            PTListEnd()
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .accessibilityHidden(true)
         }
     }
 

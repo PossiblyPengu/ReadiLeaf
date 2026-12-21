@@ -29,8 +29,13 @@ struct YearInBooksView: View {
                     hero(report)
                     goal(report)
                     figures(report)
+                    // the year's figures, then what it was read in, then the year before — parted by sprigs
+                    if !report.books.isEmpty || !report.authors.isEmpty {
+                        PTSectionBreak()
+                    }
                     books(report)
                     authors(report)
+                    PTSectionBreak()
                     comparison(report)
                 }
                 .padding(18)

@@ -37,7 +37,7 @@ struct ReadingHistorySheet: View {
                         Text("No sittings with this book yet. Sittings read here and sittings logged on BookMaster both appear here.")
                     }
                 } else {
-                    PTList {
+                    PTList(ends: true) {
                         Section {
                             figures(history)
                         }
