@@ -8,10 +8,10 @@ usage: make-update-feed.py <Vivarium.ipa> <download-url> <out.json> [--notes FIL
 Every green build on main is a release, and this is their one feed. `download-url` is the immutable URL of *this*
 build's IPA (its own release tag), so a row always downloads the build it names. `--previous`
 carries the published feed's rows forward (newest first, fifteen at most) so the feed keeps a short history; a row that
-points at a rolling alias would download today's IPA under an old build's name, so it is dropped. Only Vivarium Reader's
-own builds are carried: a row of the app before it (its IPA named Turnleaf.ipa or Pageturner.ipa) is another install
-and is dropped too, and every link kept points at this repository whichever name it was published under. `--notes` is
-the "what's new" text.
+points at a rolling alias would download today's IPA under an old build's name, so it is dropped. Only
+Vivarium Reader's own builds are carried: a row of the app before it (its IPA named ReadiLeaf.ipa,
+Turnleaf.ipa or Pageturner.ipa) is another install and is dropped too, and every link kept points at
+this repository whichever name it was published under. `--notes` is the "what's new" text.
 
 The version, build number, minimum iOS and bundle id are read from the IPA itself, so the feed can never disagree with
 the file it points at. A damaged IPA stops the script before anything is written.
