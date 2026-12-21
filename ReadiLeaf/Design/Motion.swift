@@ -275,22 +275,20 @@ private struct GleamModifier<S: Shape>: ViewModifier {
     }
 }
 
-/// Something drifting between two places, slowly and for ever — the light on the pour. Resting at the first place under
-/// Reduce Motion and in Low Power Mode, and easing back to it when either comes on.
-private struct DriftModifier: ViewModifier {
+/// Something swaying about a corner, slowly and for ever, `degrees` each way — a bough on the pour in a breath of air.
+/// Still under Reduce Motion and in Low Power Mode, and easing back to rest when either comes on.
+private struct SwayModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let from: CGSize
-    let to: CGSize
-    let scale: CGFloat
+    let degrees: Double
+    let anchor: UnitPoint
     let period: Double
-    /// Which end it is drifting to, turned by the task below (one tree, as `FloatModifier`).
+    /// Which way it is swaying, turned by the task below (one tree, as `FloatModifier`).
     @State private var there = false
 
     func body(content: Content) -> some View {
         let moving = !reduceMotion && PTMotion.ambient
         return content
-            .scaleEffect(moving && there ? scale : 1)
-            .offset(moving && there ? to : from)
+            .rotationEffect(.degrees(moving ? (there ? degrees : -degrees) : 0), anchor: anchor)
             .animation(.easeInOut(duration: moving ? period / 2 : 0.6), value: there)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: moving)
             .task(id: moving) {
@@ -313,9 +311,9 @@ extension View {
         modifier(FloatModifier(lift: lift, tilt: tilt, period: period, active: active))
     }
 
-    /// Drifts between two offsets (and two sizes), there and back, over `period` seconds.
-    func ptDrift(from: CGSize, to: CGSize, scale: CGFloat = 1, period: Double = 8) -> some View {
-        modifier(DriftModifier(from: from, to: to, scale: scale, period: period))
+    /// Sways `degrees` each way about `anchor`, there and back, over `period` seconds.
+    func ptSway(_ degrees: Double, about anchor: UnitPoint, period: Double = 10) -> some View {
+        modifier(SwayModifier(degrees: degrees, anchor: anchor, period: period))
     }
 
     /// One shape sliding from where it was to where it is now — the gem under the shelf being shown, moving to the next.

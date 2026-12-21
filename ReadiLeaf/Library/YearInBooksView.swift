@@ -143,7 +143,7 @@ struct YearInBooksView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .ptCard(cornerRadius: 16)
+        .ptCard(cornerRadius: 16, trim: false)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(value), \(detail)")
     }

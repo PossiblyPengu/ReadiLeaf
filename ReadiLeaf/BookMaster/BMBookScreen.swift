@@ -351,7 +351,7 @@ struct BMBookScreen: View {
                 TextField("Leave a note for the other reader", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .padding(10)
-                    .ptCard(cornerRadius: 14)
+                    .ptCard(cornerRadius: 14, trim: false)
                 Button { post(page) } label: {
                     Image(systemName: "arrow.up").font(.headline).frame(width: 36, height: 36)
                 }

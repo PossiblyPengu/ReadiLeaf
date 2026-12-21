@@ -725,7 +725,7 @@ struct LibraryView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptCard(cornerRadius: 14)
+        .ptCard(cornerRadius: 14, trim: false)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the book there")
@@ -801,7 +801,7 @@ struct LibraryView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptCard(cornerRadius: 14)
+        .ptCard(cornerRadius: 14, trim: false)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the book at this highlight")

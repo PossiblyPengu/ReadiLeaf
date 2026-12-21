@@ -517,6 +517,40 @@ enum PlantPen {
         let r = 1.5 * leafScale
         context.fill(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(colour))
     }
+
+    // MARK: Trim
+
+    /// A spray of trim (`TrimGeometry`) in one colour, flat, as a binder's tool leaves it: its stems, the curls off
+    /// them `curl` wide, its leaves and its buds.
+    static func spray(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, colour: Color, curl: Double) {
+        let ink = GraphicsContext.Shading.color(colour)
+        for stem in spray.stems {
+            context.fill(line(VineGeometry.stemOutline(stem.track, to: 1, base: stem.base, tip: stem.tip), closed: true),
+                         with: ink)
+        }
+        for points in spray.tendrils {
+            context.stroke(line(points), with: ink, style: StrokeStyle(lineWidth: curl, lineCap: .round, lineJoin: .round))
+        }
+        for leaf in spray.leaves {
+            var c = context
+            c.translateBy(x: leaf.point.x, y: leaf.point.y)
+            c.rotate(by: .radians(leaf.angle))
+            c.fill(leafPath(length: leaf.length), with: ink)
+        }
+        for bud in spray.buds {
+            let r = bud.radius
+            context.fill(Path(ellipseIn: CGRect(x: bud.point.x - r, y: bud.point.y - r, width: r * 2, height: r * 2)),
+                         with: ink)
+        }
+    }
+
+    /// The pour's trim (`PTPourTrim`): a bough or a frond in white, lifted off the pour by the soft shadow it casts down
+    /// and away from the light.
+    static func pourSpray(_ context: GraphicsContext, _ spray: TrimGeometry.Spray, scale: Double) {
+        shadowed(context, colour: .black.opacity(0.85), radius: 4 * scale, x: 3 * scale, y: 5 * scale) { c in
+            PlantPen.spray(c, spray, colour: .white, curl: max(0.9, 1.2 * scale))
+        }
+    }
 }
 
 // MARK: - Views
@@ -684,6 +718,65 @@ struct PTLeafMark: View {
         }
         .frame(width: size, height: size)
         .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - drop }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The poured surface's trim, in place of the light's old rings: a bough hanging in over its top-trailing corner, its
+/// leaves hanging by turns, and a frond rising from its bottom-leading one (`TrimGeometry`), both in white, faint and
+/// lifted off the pour by their own soft shadow — the leaf the whole app grows, on its one loud surface. Each sways
+/// slowly about its corner, as a bough does in a breath of air; still under Reduce Motion and in Low Power Mode. It
+/// hangs in overlays on a clear base, so it takes exactly the surface's size (a hero is never made taller by it).
+struct PTPourTrim: View {
+    var body: some View {
+        // each is drawn on a canvas reaching past the surface, so as it sways the canvas's own edge never cuts the
+        // branch where it comes in from beyond the surface's
+        let margin: CGFloat = 28
+        Color.clear
+            .overlay {
+                Canvas { context, size in
+                    var c = context
+                    c.translateBy(x: margin, y: margin)
+                    let w = Double(size.width - margin * 2), h = Double(size.height - margin * 2)
+                    PlantPen.pourSpray(c, TrimGeometry.bough(width: w, height: h),
+                                       scale: TrimGeometry.boughReach(width: w, height: h).across / 200)
+                }
+                .padding(-margin)
+                .opacity(0.16)
+                .ptSway(1.4, about: .topTrailing, period: 11)
+            }
+            .overlay {
+                Canvas { context, size in
+                    var c = context
+                    c.translateBy(x: margin, y: margin)
+                    let w = Double(size.width - margin * 2), h = Double(size.height - margin * 2)
+                    PlantPen.pourSpray(c, TrimGeometry.frond(width: w, height: h),
+                                       scale: TrimGeometry.frondReach(width: w, height: h).up / 110)
+                }
+                .padding(-margin)
+                .opacity(0.13)
+                .ptSway(-2, about: .bottomLeading, period: 13)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A card's trim: its two cornerpieces (`TrimGeometry.cornerpieces`), a spray tooled round the top-leading corner and
+/// the same turned round the bottom-trailing one, in the seal's green, faint — what a binder tools into a board's
+/// corners. In the card's margin, under what it holds.
+struct PTCardTrim: View {
+    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let r = Double(cornerRadius), strength = scheme == .dark ? 0.34 : 0.4
+        Canvas { context, size in
+            let spray = TrimGeometry.cornerpieces(width: Double(size.width), height: Double(size.height), radius: r)
+            PlantPen.spray(context, spray, colour: .ptAccent, curl: 1)
+        }
+        .opacity(strength)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }

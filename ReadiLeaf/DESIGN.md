@@ -33,13 +33,16 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
 - **The room.** Warm paper (`ptPage`) with the seal pooled faintly in its top corner and the pour on the far side
   (`PTRoom`, behind `ptPage()`, `PTList` and `PTForm`) — the web's `body::before` wash.
 - **The hero — one per screen at most** (the Read tab's two books, read and listened to, excepted). `ptHero()` pours the app's leaf green (`ptHeroA` #3F7A3A → `ptHeroB`
-  #1C3D1D) with a glow in its top corner, a shade in the bottom one, a faint ring off its
-  edge, a lit top rim and a long soft shadow. Everything on it is white: `PTEyebrow(_, colour: .white.opacity(0.92))`,
+  #1C3D1D) with a glow in its top corner, a shade in the bottom one, its trim (`PTPourTrim`: a bough hanging in over
+  the top corner and a frond rising from the bottom one — no rings, no circles of light), a lit top rim and a long soft
+  shadow. Everything on it is white: `PTEyebrow(_, colour: .white.opacity(0.92))`,
   `PTVineBar(onHero: true)`, `PTHeroButtonStyle` (a white pill with the label in `ptHeroB`). Heroes: the book you are in
   (Read — with the latest book of the other kind, read or listened to, as a second one, the same, under it), the week (Reading
   Stats), the pitch (BookMaster before linking).
-- **Cards.** `ptCard()` — 24 pt corners (16–30), a hairline edge, and a deep soft shadow cast by a copy behind it (so
-  nothing on the card casts one and nothing clips it); a whisper of a book's colour when it is about one book.
+- **Cards.** `ptCard()` — 24 pt corners (16–30), a hairline edge, its corners tooled with the plant (`PTCardTrim`, below),
+  and a deep soft shadow cast by a copy behind it (so nothing on the card casts one and nothing clips it); a whisper of a
+  book's colour when it is about one book. A card that is a field to type in, or one of many in a list or a row of
+  figures, passes `trim: false`.
 - **Gems.** The one button that matters is `ptButtonStyle(prominent: true)` = `PTGemButtonStyle`: the seal poured top
   to bottom (`ptGemTop` → `ptGemBottom`), lit along its top edge, a soft shadow; `ptOnAccent` ink, 5:1 or better in
   both rooms. The shelf being shown is a gem chip (`ptChip(true)`); the play button is a gem. (Progress is never a gem bar: it is the plant, `PTVineBar`.)
@@ -140,8 +143,20 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   and author, on the year book's cover, under an empty screen's title (`PTSprig`); and leaves fly with the confetti.
   Each is one `Canvas`, so a wall of covers draws a vine per cover in one pass. Add a growing thing with the pen and
   its inks, never a new leaf or a bar.
+- **Trim is the plant too** (`TrimGeometry`, Linux-checked; drawn by `PlantPen.spray`). Nothing is decorated with
+  circles. A poured surface wears a bough hanging in over its top-trailing corner — a branch arching in from beyond the
+  edge, two twigs hanging off it, its leaves hanging by turns, two young ones and a tendril at its tip — and a frond
+  rising from its bottom-leading corner, its leaves in pairs (`PTPourTrim`): white, faint (about a sixth), lifted off the
+  pour by the soft shadow they cast down and away from the light, each swaying a degree or two about its corner
+  (`ptSway`; still under Reduce Motion and in Low Power Mode). Each keeps to its corner's reach, so the other side is the
+  card's. A card wears two cornerpieces, as a binder tools a board's corners (`PTCardTrim`): a spray along a line a few
+  points in from the edge, round the top-leading corner and out along both edges, thinning to a curl at each end, its
+  leaves leaning toward the ends (the larger on the card's side, small ones in the margin), three leaves and a bud
+  pointing in at the corner — and the same turned round the bottom-trailing corner; in the seal's green, faint, in the
+  card's margin and under what it holds, the two never meeting however small the card. Add trim with the spray and its
+  geometry, never a ring, a blob of light or a shape drawn for its own sake.
 - **The player is a pour of the book's own colour.** Now Playing is the one screen poured edge to edge: `PTPour` (the
-  hero's gradient, glow, shade and light, straight down) in the cover's average colour — or its jacket's — deepened by
+  hero's gradient, glow, shade and trim, straight down) in the cover's average colour — or its jacket's — deepened by
   `PlayerPour` (`Audio/PlayerPour.swift`, Linux-checked) until white small text keeps 4.5:1 under the glow, hue kept,
   saturation held between mud and neon. Everything on it is white, as on any pour; the play button is the one solid
   thing, a white disc with its symbol in the pour's deep end. Every group keeps its own room (a spacer that never
@@ -158,8 +173,8 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
     (`ptEntrance(order)`); a standing book turns in on its spine as its screen opens (`PTArrival` driving `BookSolidView`'s turn; `ptTiltIn` for a flat cover); a figure counts up to
     its value (`PTCountUp`: the day's minutes, the hero's percent, the week); a vine bar grows from nothing (`PTVineBar`) and a chart's shoots up out of the ground (`PTDayShoot`); a
     tile's symbol bounces once (`PTIconTile`); a gem catches a band of light once (`PTGemButtonStyle`).
-  - *Alive:* the hero's cover floats — rising, settling, turning a degree (`ptFloat`); the light on the pour wanders and
-    its rings breathe (`PTHeroLight`, `ptDrift`); the white Read pill gleams every few seconds; a streak's flame breathes;
+  - *Alive:* the hero's cover floats — rising, settling, turning a degree (`ptFloat`); the bough and the frond on the
+    pour sway about their corners (`PTPourTrim`, `ptSway`); the white Read pill gleams every few seconds; a streak's flame breathes;
     Now Playing's waveform lights while it plays and rings spread from behind the play button (`PTPulseRings`); the
     cover comes forward as it plays and settles back when paused.
   - *Answering:* skips, marks, ticks and stars bounce (`ptSymbolBounce`), symbols swap with `ptSymbolSwap`, numbers roll

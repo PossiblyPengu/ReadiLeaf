@@ -1374,7 +1374,7 @@ struct BookLookupSheet: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .ptCard(cornerRadius: 16)
+            .ptCard(cornerRadius: 16, trim: false)
 
             Button { search() } label: {
                 Image(systemName: "arrow.clockwise")
@@ -1406,7 +1406,7 @@ struct BookLookupSheet: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .ptCard(cornerRadius: 18)
+        .ptCard(cornerRadius: 18, trim: false)
         .submitLabel(.search)
         .onSubmit { search() }
     }

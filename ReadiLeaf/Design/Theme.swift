@@ -278,9 +278,9 @@ struct PTHeroButtonStyle: ButtonStyle {
 
 // MARK: - Surfaces
 
-/// The loud surface: the app's leaf green, poured — a glow at its top corner, a shade at the bottom one, a faint ring
-/// off its edge, a lit top rim and a long warm shadow. One per screen at most, for the thing you came for. Everything
-/// on it is white.
+/// The loud surface: the app's leaf green, poured — a glow at its top corner, a shade at the bottom one, a bough hanging
+/// in over the top corner and a frond rising from the bottom one, a lit top rim and a long warm shadow. One per screen at
+/// most, for the thing you came for. Everything on it is white.
 private struct PTHeroSurface: ViewModifier {
     let cornerRadius: CGFloat
 
@@ -306,8 +306,9 @@ private struct PTHeroSurface: ViewModifier {
 }
 
 /// The pour itself: two colours from the top corner to the bottom one (or straight down, filling a screen), a glow in
-/// the top corner, a shade in the bottom one, and the light that wanders over it. `ptHero` is this cut to a card, in
-/// the leaf green; the player pours a book's own colour this way, edge to edge (`PlayerPour` deepens it for white ink).
+/// the top corner, a shade in the bottom one, and its trim swaying over it (`PTPourTrim`). `ptHero` is this cut to a
+/// card, in the leaf green; the player pours a book's own colour this way, edge to edge (`PlayerPour` deepens it for
+/// white ink).
 struct PTPour: View {
     var top: Color = .ptHeroA
     var bottom: Color = .ptHeroB
@@ -324,41 +325,9 @@ struct PTPour: View {
                            startRadius: 0, endRadius: reach)
             RadialGradient(colors: [.black.opacity(0.24), .clear], center: .bottomLeading,
                            startRadius: 0, endRadius: reach * 0.88)
-            PTHeroLight()
+            PTPourTrim()
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// The pour's light, alive: a glow wandering about its top corner and the rings off its edges breathing in and out,
-/// slowly — the loud surface is never quite still. At rest under Reduce Motion and in Low Power Mode.
-///
-/// The rings hang in overlays on a clear base, which takes exactly the surface's size: in a ZStack of
-/// `.frame(maxWidth: .infinity, maxHeight: .infinity)` frames each frame was at least its 300-pt ring, so a hero
-/// shorter than that grew a background taller than itself — poured up under the bar and down over the next heading.
-private struct PTHeroLight: View {
-    var body: some View {
-        Color.clear
-            .overlay(alignment: .topTrailing) {
-                Circle()
-                    .fill(RadialGradient(colors: [.white.opacity(0.16), .clear], center: .center,
-                                         startRadius: 0, endRadius: 150))
-                    .frame(width: 300, height: 300)
-                    .ptDrift(from: CGSize(width: 90, height: -110), to: CGSize(width: -30, height: -30), scale: 1.2, period: 9)
-            }
-            .overlay(alignment: .topTrailing) {
-                Circle()
-                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 32)
-                    .frame(width: 300, height: 300)
-                    .ptDrift(from: CGSize(width: 84, height: -84), to: CGSize(width: 66, height: -66), scale: 1.07, period: 11)
-            }
-            .overlay(alignment: .bottomLeading) {
-                Circle()
-                    .strokeBorder(Color.white.opacity(0.05), lineWidth: 18)
-                    .frame(width: 180, height: 180)
-                    .ptDrift(from: CGSize(width: -72, height: 64), to: CGSize(width: -56, height: 48), scale: 1.1, period: 13)
-            }
-            .allowsHitTesting(false)
     }
 }
 
@@ -370,8 +339,9 @@ extension View {
     }
 
     /// A card: generous round corners, a warm surface with a hairline edge, a whisper of the book's colour when it is
-    /// about one book, and a deep soft shadow — something resting on the page.
-    func ptCard(cornerRadius: CGFloat = 24, tint: Color? = nil) -> some View {
+    /// about one book, its corners tooled with the plant (`PTCardTrim`) and a deep soft shadow — something resting on
+    /// the page. A card that is itself a field to type in, or one of many in a list, passes `trim: false`.
+    func ptCard(cornerRadius: CGFloat = 24, tint: Color? = nil, trim: Bool = true) -> some View {
         // the radius is a hint: it is brought into the app's soft range, never sharpened
         let radius = min(max(cornerRadius, 16), 30)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -381,6 +351,7 @@ extension View {
                     shape.fill(Color.ptCard)
                     // a card about one book takes a wash of that book's colour
                     if let tint { shape.fill(tint.opacity(0.10)) }
+                    if trim { PTCardTrim(cornerRadius: radius) }
                 }
             }
             .clipShape(shape)
