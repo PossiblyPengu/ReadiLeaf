@@ -114,6 +114,10 @@ day early in the US), and the update feeds are read too, so a build the source m
   signs with a certificate and installs on the phone; Sideloadly is the route that needs a computer. A copy signed one
   way is a different app to iOS from one signed the other (an empty library): the install page, the README and the
   Updates page's backup footer say to back up in the old copy and restore in the new.
+  **The bundle id is the one the certificate's App ID is registered for** (`io.github.possiblypengu.readileaf`, the
+  app's name when the FlareStore certificate was made): a new bundle id is a new app to the certificate's App ID —
+  the Lock Screen and Dynamic Island Now Playing card shows, but tapping it opens nothing, and push gets no token
+  (Dec 2026: the rename to `…vivarium.personal` did this, and the bundle id went back).
   `Settings/Updater.swift` is the app's own check of the feed (Settings → Updates): it compares the feed's newest
   `build` with `CFBundleVersion` (every build number rises; `UpdateRule`, Linux-checked) and tells the reader a newer
   release is published, with

@@ -194,7 +194,7 @@ targets:
                 - fbz
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.possiblypengu.vivarium.personal
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.possiblypengu.readileaf
         MARKETING_VERSION: "2.20.0"
         CURRENT_PROJECT_VERSION: "95"
         HARDCOVER_API: ""

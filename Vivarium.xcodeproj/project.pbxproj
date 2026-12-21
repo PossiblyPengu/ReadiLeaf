@@ -268,7 +268,7 @@
 				);
 				MARKETING_VERSION = 2.20.0;
 				OTHER_LDFLAGS = "$(inherited) -weak_framework FoundationModels";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.possiblypengu.vivarium.personal;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.possiblypengu.readileaf;
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -293,7 +293,7 @@
 				);
 				MARKETING_VERSION = 2.20.0;
 				OTHER_LDFLAGS = "$(inherited) -weak_framework FoundationModels";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.possiblypengu.vivarium.personal;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.possiblypengu.readileaf;
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
