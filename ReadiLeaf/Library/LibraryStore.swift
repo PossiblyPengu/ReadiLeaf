@@ -2612,9 +2612,10 @@ final class LibraryStore: ObservableObject {
     /// Linux checks run the same ones.
     typealias SortOrder = BookSort.Order
 
-    /// Filtered + sorted view of the catalogue for the library screen.
-    func sortedBooks(order: SortOrder, query: String) -> [Book] {
-        BookSort.sorted(BookSort.filtered(books, query: query), order: order)
+    /// Filtered + sorted view of the catalogue for the library screen; `seriesLast` puts the books outside a series
+    /// before the series in series order.
+    func sortedBooks(order: SortOrder, query: String, seriesLast: Bool = false) -> [Book] {
+        BookSort.sorted(BookSort.filtered(books, query: query), order: order, seriesLast: seriesLast)
     }
 
     /// The book after `book` in its series, when the library has it and it is not finished.

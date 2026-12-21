@@ -51,8 +51,9 @@ enum BookSort {
     }
 
     /// The visible order — ties always fall back to the title so a shelf never
-    /// shuffles between launches.
-    static func sorted(_ books: [Book], order: Order) -> [Book] {
+    /// shuffles between launches. In series order the series come first and the books outside any series after them,
+    /// unless `seriesLast` asks for those books first and the series after them.
+    static func sorted(_ books: [Book], order: Order, seriesLast: Bool = false) -> [Book] {
         let list = books
         switch order {
         case .recent:
@@ -84,10 +85,10 @@ enum BookSort {
                     : c == .orderedAscending
             }
         case .series:
-            // a series together, in reading order; books outside any series after them, by title
+            // a series together, in reading order; books outside any series after them — or before them — by title
             return list.sorted { a, b in
                 let sa = a.series ?? "", sb = b.series ?? ""
-                if sa.isEmpty != sb.isEmpty { return !sa.isEmpty }
+                if sa.isEmpty != sb.isEmpty { return seriesLast ? sa.isEmpty : !sa.isEmpty }
                 if sa != sb { return sa.localizedStandardCompare(sb) == .orderedAscending }
                 if let x = a.seriesIndex, let y = b.seriesIndex, x != y { return x < y }
                 return a.sortTitle.localizedStandardCompare(b.sortTitle) == .orderedAscending

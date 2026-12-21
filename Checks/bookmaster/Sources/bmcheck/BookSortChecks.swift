@@ -80,6 +80,19 @@ func runBookSortChecks() {
           bySeries[0].title == "Dune" && bySeries[1].title == "Dune Messiah")
     check("series sort files series before stray books",
           bySeries.last?.title == "Kitchen Confidential")
+    // with the series after the other books: those outside any series first, by title, then each series in order
+    let alone = sortBook("Bossypants", author: "Tina Fey")
+    let seriesLast = BookSort.sorted([dune2, kitchen, kkc, alone, dune1], order: .series, seriesLast: true)
+    check("series last puts the books outside a series first, by title",
+          seriesLast.prefix(2).map(\.title) == ["Bossypants", "Kitchen Confidential"], "\(seriesLast.map(\.title))")
+    check("and then each series together, in reading order",
+          Array(seriesLast.dropFirst(2).map(\.title)) == ["Dune", "Dune Messiah", "The Name of the Wind"],
+          "\(seriesLast.map(\.title))")
+    check("the series first unless asked otherwise",
+          BookSort.sorted([alone, dune1], order: .series).map(\.title) == ["Dune", "Bossypants"])
+    check("series last changes no other order",
+          BookSort.sorted(shelf, order: .rating, seriesLast: true).map(\.title)
+              == BookSort.sorted(shelf, order: .rating).map(\.title))
 
     // a shelf the reader arranged: the order names the books and the list follows it
     section("A shelf in your own order")

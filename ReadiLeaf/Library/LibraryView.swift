@@ -25,6 +25,10 @@ struct LibraryView: View {
     /// On until turned off: a library of series reads as series, and a book outside one stays in the wall.
     @AppStorage("libraryGroupSeries") private var groupSeries = true
 
+    /// Whether the series come after the other books — the books outside any series first, then each series under
+    /// its name — wherever the wall sets them apart (series order, or the series gathered). Off until turned on.
+    @AppStorage("librarySeriesLast") private var seriesLast = false
+
     /// The series folded away, kept between launches (`SeriesFolds`): a folded series keeps its heading and loses its
     /// books and the way to its next volume, so a long library reads as a list of series. Every series is open while
     /// books are being selected (`isFolded`).
@@ -224,7 +228,7 @@ struct LibraryView: View {
     private var searchingEntries: [Book] { library.shelfBooks(audioOnly: shelfAudioOnly) }
 
     private var visible: [Book] {
-        var list = library.sortedBooks(order: order, query: query)
+        var list = library.sortedBooks(order: order, query: query, seriesLast: seriesLast)
         // a shelf arranged by hand is read in that order, and in both the grid and the bookcase
         if order == .yours, let arranged = library.shelfOrder(activeShelfKey) {
             list = BookSort.inOrder(list, order: arranged)
@@ -516,6 +520,16 @@ struct LibraryView: View {
         return nil
     }
 
+    /// Whether the wall sets its series apart from the other books — in series order, or with the series gathered —
+    /// so there is a choice of which come first. Not on the Series shelf, which holds nothing else.
+    private var setsSeriesApart: Bool {
+        guard library.books.contains(where: { $0.series != nil }) else { return false }
+        switch seriesLayout {
+        case .runs, .gathered: return true
+        case .shelf, nil: return false
+        }
+    }
+
     /// Whether the wall has series headings to fold or open all at once.
     private var foldsSeries: Bool {
         library.books.contains { $0.series != nil } && seriesLayout != nil
@@ -542,24 +556,31 @@ struct LibraryView: View {
     private var away: Set<UUID> { library.awayIDs }
 
     /// The wall with its series gathered: every series of more than one volume under its own name, in reading order
-    /// — with what comes next — and the books outside such a series after them, in the order chosen. A series of a
-    /// single volume is no group to make: its book stays in the wall. A shelf put in the reader's own order is never
-    /// gathered: the order arranged is the one shown.
+    /// — with what comes next — and the books outside such a series after them, in the order chosen (or before them,
+    /// with the series last). A series of a single volume is no group to make: its book stays in the wall. A shelf put
+    /// in the reader's own order is never gathered: the order arranged is the one shown.
     private func gathered(_ books: [Book], away: Set<UUID>) -> some View {
         let split = SeriesShelf.gathered(books)
         return VStack(alignment: .leading, spacing: 24) {
+            if seriesLast { otherBooks(split.rest, named: !split.series.isEmpty) }
             ForEach(split.series) { series in seriesSection(series, away: away) }
-            if !split.rest.isEmpty {
-                if !split.series.isEmpty {
-                    Text("Other books")
-                        .font(.ptDisplay(.title3))
-                        .foregroundStyle(Color.ptMuted)
-                        .padding(.horizontal, 18)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                BookGrid(books: split.rest, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
+            if !seriesLast { otherBooks(split.rest, named: !split.series.isEmpty) }
+        }
+    }
+
+    /// The books outside a gathered series, under "Other books" when there are series beside them to tell them from.
+    @ViewBuilder
+    private func otherBooks(_ books: [Book], named: Bool) -> some View {
+        if !books.isEmpty {
+            if named {
+                Text("Other books")
+                    .font(.ptDisplay(.title3))
+                    .foregroundStyle(Color.ptMuted)
                     .padding(.horizontal, 18)
+                    .accessibilityAddTraits(.isHeader)
             }
+            BookGrid(books: books, selection: selecting ? $selected : nil, layout: layout, dragsToShelves: true)
+                .padding(.horizontal, 18)
         }
     }
 
@@ -1238,6 +1259,18 @@ struct LibraryView: View {
                             Label("Group by Series", systemImage: "checkmark")
                         } else {
                             Text("Group by Series")
+                        }
+                    }
+                    // where the series stand beside the other books, wherever the wall sets them apart
+                    if setsSeriesApart {
+                        Button {
+                            seriesLast.toggle()
+                        } label: {
+                            if seriesLast {
+                                Label("Series After Other Books", systemImage: "checkmark")
+                            } else {
+                                Text("Series After Other Books")
+                            }
                         }
                     }
                     // the series on show, all folded to their headings or all opened again
