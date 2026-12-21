@@ -38,7 +38,7 @@ plainly and briefly; they're on a phone in the Claude app and read the end of ea
 
 | Repo (local path) | Branch tip | What it holds |
 |---|---|---|
-| ReadiLeaf app (`/home/user/readileaf`, remote PossiblyPengu/ReadiLeaf, still the old name) | `1fca269` on top of `dda9338` | Full rename: 354 files, `ReadiLeaf/`→`Vivarium/`, xcodeproj regenerated, bundle/scheme/IDs, site functions, docs, CI |
+| App (`/home/user/readileaf`, GitHub repo now PossiblyPengu/Vivarium-Reader) | `0daf78e` (rename `1fca269` + the user's own doc-only commit `c5d58e1` + this handoff `a560d0e`, merged) | Full rename: 354 files, `ReadiLeaf/`→`Vivarium/`, xcodeproj regenerated, bundle/scheme/IDs, site functions, docs, CI |
 | BookMaster (`/home/user/BookMaster`) | `182241b` | Bridge/secret/route/link/embed names → vivarium, with legacy fallbacks; migration 0038; one-off `vivarium-cutover.yml` workflow; `functions/api/__migrate.js` door |
 | Kindred (`/home/user/Kindred`) | `01eedd4` | 3 wording changes; `shared.json` hashes re-recorded (identical in BookMaster) |
 | Quest Log (`/home/user/quest-log`) | `a8d4d6a` | Comment-only changes |
@@ -47,7 +47,7 @@ Gates passed locally: app `Checks/bookmaster/run.sh data` 3051/3051, `npm run li
 `swiftc -parse` on all 300 touched Swift files; BookMaster typecheck/lint/format/tests (1119 pass, 1 skipped) and
 `npm run shared`; Kindred `npm run check` + format (232 pass); Quest Log tests (153) + lint.
 
-**Build result (updated 2026-12-21 ~17:15 UTC): both finished green for `1fca269`.** Run `50824828979` (iOS IPA)
+**Build result (updated 2026-12-21 ~17:20 UTC): both finished green for `1fca269`; the later commits only add docstrings, a test comment and this file, and CI for `0daf78e` hasn't been checked.** Run `50824828979` (iOS IPA)
 succeeded, so the full Swift compile is clean with no warnings, and run `50824829658` (iOS Simulator) succeeded; its
 photos (54a reading, 54c player; 54b detail was fine on the earlier run) show the app working under the new name with
 no crash. Step 1 below is therefore done. The `publish` job is skipped on branches, as normal. The IPA build is the only full Swift compile, and warnings fail it. A background watcher
@@ -80,8 +80,11 @@ Earlier fix, already on the branch (`dda9338`): the blank book-page photo. Confi
    to run migration 0038 (renames app/source values and the `readileaf_keys` table); removes the key. It uses the
    repo's `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets. BookMaster's normal Deploy is manual-only.
    Check the run log; if the Cloudflare PATCH is refused, report it.
-2. **App repo → main** (needs user "Yes"; **first the user must rename the GitHub repo to `Vivarium-Reader`**, because
-   `_redirects`, the feed, the store source and release links point at `PossiblyPengu/Vivarium-Reader`). Main's CI
+2. **App repo → main** (needs user "Yes"). **The GitHub repo is already renamed to `PossiblyPengu/Vivarium-Reader`**
+   (a branch push on 2026-12-21 printed "This repository moved"), which `_redirects`, the feed, the store source and
+   release links need. This session's `gh api` access still works only under the OLD name (`repos/PossiblyPengu/readileaf/...`;
+   the new name returns 403 "not enabled for this session"), and the `origin` remote still uses the old URL, which
+   GitHub redirects. Don't "fix" the remote unless pushes stop working; if they do, `add_repo` for the new name. Main's CI
    builds the IPA, publishes the `ios-latest` release (IPA + `update.json` + `altstore.json`), and the Deploy workflow
    creates the Pages project if missing and deploys `docs/` + `functions/` to `vivarium-personal`.
 3. **Legacy compatibility (deliberate, temporary):** BookMaster still answers the old `/api/readileaf/*` paths,
@@ -101,7 +104,7 @@ Earlier fix, already on the branch (`dda9338`): the blank book-page photo. Confi
 
 ## Manual steps only the user can do (the API is blocked from here)
 
-- Rename the repo: Settings → General → Repository name → `Vivarium-Reader`.
+- ~~Rename the repo to `Vivarium-Reader`~~ — done by the user.
 - Turn off the old GitHub Pages: Settings → Pages → Branch: None. Optionally delete the draft release
   "Pageturner — build 38596771826".
 - Google Cloud: update the OAuth consent screen (app name, homepage/privacy URLs on vivarium-personal.pages.dev,
