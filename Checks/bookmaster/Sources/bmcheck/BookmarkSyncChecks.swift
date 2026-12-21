@@ -1,7 +1,7 @@
 import Foundation
 
 /// BookMaster's bookmarks joined to the ones this phone keeps (`BookmarkSync`): a bookmark removed on BookMaster
-/// leaves ReadiLeaf, a book that left BookMaster's shelf keeps its own, and one still there is left where it is.
+/// leaves Vivarium Reader, a book that left BookMaster's shelf keeps its own, and one still there is left where it is.
 func bookmarkSyncChecks() {
     section("BookMaster bookmarks")
 

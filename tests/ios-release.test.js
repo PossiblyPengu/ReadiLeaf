@@ -16,9 +16,9 @@ beforeEach(() => {
   const plist = `<?xml version="1.0"?><plist version="1.0"><dict>
     <key>CFBundleShortVersionString</key><string>2.7.110</string>
     <key>CFBundleVersion</key><string>110</string>
-    <key>CFBundleIdentifier</key><string>io.github.possiblypengu.readileaf</string>
+    <key>CFBundleIdentifier</key><string>io.github.possiblypengu.vivarium.personal</string>
   </dict></plist>`;
-  writeFileSync(join(dir, "ReadiLeaf.ipa"), zipSync({ "Payload/ReadiLeaf.app/Info.plist": strToU8(plist) }));
+  writeFileSync(join(dir, "Vivarium.ipa"), zipSync({ "Payload/Vivarium.app/Info.plist": strToU8(plist) }));
   writeFileSync(join(dir, "gh"), `#!/usr/bin/env node
 import fs from "node:fs";
 const args = process.argv.slice(2);
@@ -53,7 +53,7 @@ describe.skipIf(!hasPython)("safe iOS publication", () => {
     const create = commands.find((c) => c[1] === "create" && c[2] === "v2.7.110");
     expect(create).toBeDefined();
     expect(create).not.toContain("--prerelease");
-    expect(create).toContain("ReadiLeaf 2.7.110");
+    expect(create).toContain("Vivarium Reader 2.7.110");
     const publish = commands.findIndex((c) => c[1] === "edit" && c[2] === "v2.7.110");
     expect(commands[publish]).toContain("--latest");
     const rolling = commands.findIndex((c) => c[1] === "upload" && c[2] === "ios-latest");
@@ -63,13 +63,13 @@ describe.skipIf(!hasPython)("safe iOS publication", () => {
     const feed = JSON.parse(readFileSync(join(dir, "update.json")));
     // what Settings → Updates reads: the newest build first, its own IPA (never the rolling alias), read off the IPA
     expect(feed.channel).toBeUndefined();
-    expect(feed.bundleIdentifier).toBe("io.github.possiblypengu.readileaf");
+    expect(feed.bundleIdentifier).toBe("io.github.possiblypengu.vivarium.personal");
     expect(feed.builds[0]).toMatchObject({
       version: "2.7.110",
       build: 110,
-      ipa: "https://github.com/owner/repo/releases/download/v2.7.110/ReadiLeaf.ipa",
+      ipa: "https://github.com/owner/repo/releases/download/v2.7.110/Vivarium.ipa",
     });
-    expect(feed.builds[0].notes).toContain("ReadiLeaf 2.7.110");
+    expect(feed.builds[0].notes).toContain("Vivarium Reader 2.7.110");
     // the one store source FlareStore adds goes out with the app's own feed: this build, its own IPA
     const source = JSON.parse(readFileSync(join(dir, "altstore.json")));
     // FlareStore lists `version`, compares it to choose the newest, and compares it with the installed app's: the
@@ -77,14 +77,14 @@ describe.skipIf(!hasPython)("safe iOS publication", () => {
     expect(source.apps[0].versions[0]).toMatchObject({
       version: "2.7.110",
       buildVersion: "110",
-      downloadURL: "https://github.com/owner/repo/releases/download/v2.7.110/ReadiLeaf.ipa",
+      downloadURL: "https://github.com/owner/repo/releases/download/v2.7.110/Vivarium.ipa",
     });
     expect(source.apps[0].version).toBe("2.7.110");
-    // not "ReadiLeaf": FlareStore links that name to another developer's App Store app
-    expect(source.apps[0].name).toBe("ReadiLeaf Reader");
+    // not "Vivarium Reader": FlareStore links that name to another developer's App Store app
+    expect(source.apps[0].name).toBe("Vivarium Reader");
     // a full UTC timestamp: a bare date reads as midnight UTC, a day early west of Greenwich
     expect(source.apps[0].versions[0].date).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
-    expect(source.apps[0].versions[0].localizedDescription).toMatch(/^ReadiLeaf 2\.7\.110/);
+    expect(source.apps[0].versions[0].localizedDescription).toMatch(/^Vivarium Reader 2\.7\.110/);
     expect(commands.some((c) => c.some((a) => String(a).includes("altstore.json")))).toBe(true);
   });
 
@@ -109,11 +109,11 @@ describe.skipIf(!hasPython)("safe iOS publication", () => {
 while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done
 case "$out" in
   *altstore*) cat > "$out" <<'JSON'
-{"apps":[{"downloadURL":"https://github.com/owner/repo/releases/download/ios-latest/ReadiLeaf.ipa","versions":[
-  {"version":"2.7.0 nightly 109","buildVersion":"109","date":"2026-12-12T10:00:00Z","localizedDescription":"Nightly · Build 109.","downloadURL":"https://github.com/owner/repo/releases/download/ios-build-41/ReadiLeaf.ipa"},
-  {"version":"2.7.0.108 nightly","buildVersion":"108","date":"2026-12-11T10:00:00Z","localizedDescription":"Nightly · Build 108.","downloadURL":"https://github.com/owner/repo/releases/download/ios-build-40/ReadiLeaf.ipa"},
-  {"version":"2.7.0 stable","buildVersion":"13","date":"2026-10-22","localizedDescription":"Stable · Released.","downloadURL":"https://github.com/owner/repo/releases/download/v2.7.0/ReadiLeaf.ipa"},
-  {"version":"2.6.0","buildVersion":"100","localizedDescription":"Nightly · Build 100.","downloadURL":"https://github.com/owner/repo/releases/download/ios-latest/ReadiLeaf.ipa"}
+{"apps":[{"downloadURL":"https://github.com/owner/repo/releases/download/ios-latest/Vivarium.ipa","versions":[
+  {"version":"2.7.0 nightly 109","buildVersion":"109","date":"2026-12-12T10:00:00Z","localizedDescription":"Nightly · Build 109.","downloadURL":"https://github.com/owner/repo/releases/download/ios-build-41/Vivarium.ipa"},
+  {"version":"2.7.0.108 nightly","buildVersion":"108","date":"2026-12-11T10:00:00Z","localizedDescription":"Nightly · Build 108.","downloadURL":"https://github.com/owner/repo/releases/download/ios-build-40/Vivarium.ipa"},
+  {"version":"2.7.0 stable","buildVersion":"13","date":"2026-10-22","localizedDescription":"Stable · Released.","downloadURL":"https://github.com/owner/repo/releases/download/v2.7.0/Vivarium.ipa"},
+  {"version":"2.6.0","buildVersion":"100","localizedDescription":"Nightly · Build 100.","downloadURL":"https://github.com/owner/repo/releases/download/ios-latest/Vivarium.ipa"}
 ]}]}
 JSON
   ;;
@@ -137,15 +137,15 @@ while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done
 case "$out" in
   *altstore*) cat > "$out" <<'JSON'
 {"apps":[{"versions":[
-  {"version":"2.7.0.105 nightly","buildVersion":"105","date":"2026-12-10","localizedDescription":"Nightly · Build 105.","downloadURL":"https://github.com/owner/repo/releases/download/ios-build-30/ReadiLeaf.ipa"}
+  {"version":"2.7.0.105 nightly","buildVersion":"105","date":"2026-12-10","localizedDescription":"Nightly · Build 105.","downloadURL":"https://github.com/owner/repo/releases/download/ios-build-30/Vivarium.ipa"}
 ]}]}
 JSON
   ;;
   *) cat > "$out" <<'JSON'
 {"channel":"nightly","builds":[
-  {"version":"2.7.109","build":109,"date":"2026-12-13","notes":"ReadiLeaf 2.7.109.","ipa":"https://github.com/owner/repo/releases/download/v2.7.109/ReadiLeaf.ipa","size":7},
-  {"version":"2.7.0","build":107,"date":"2026-12-12","notes":"Build 107.","ipa":"https://github.com/owner/repo/releases/download/ios-build-40/ReadiLeaf.ipa","size":7},
-  {"version":"2.7.0","build":105,"date":"2026-12-10","notes":"Build 105.","ipa":"https://github.com/owner/repo/releases/download/ios-build-30/ReadiLeaf.ipa","size":7}
+  {"version":"2.7.109","build":109,"date":"2026-12-13","notes":"Vivarium Reader 2.7.109.","ipa":"https://github.com/owner/repo/releases/download/v2.7.109/Vivarium.ipa","size":7},
+  {"version":"2.7.0","build":107,"date":"2026-12-12","notes":"Build 107.","ipa":"https://github.com/owner/repo/releases/download/ios-build-40/Vivarium.ipa","size":7},
+  {"version":"2.7.0","build":105,"date":"2026-12-10","notes":"Build 105.","ipa":"https://github.com/owner/repo/releases/download/ios-build-30/Vivarium.ipa","size":7}
 ]}
 JSON
   ;;
@@ -165,9 +165,9 @@ esac
 # stands in for the published feed: write it where -o says
 while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done
 cat > "$out" <<'JSON'
-{"builds":[{"version":"2.6.0","build":100,"ipa":"https://github.com/owner/repo/releases/download/ios-build-41/ReadiLeaf.ipa"},
-           {"version":"2.6.0","build":99,"ipa":"https://github.com/owner/repo/releases/download/ios-latest/ReadiLeaf.ipa"},
-           {"version":"2.7.0","build":110,"ipa":"https://github.com/owner/repo/releases/download/ios-build-40/ReadiLeaf.ipa"}]}
+{"builds":[{"version":"2.6.0","build":100,"ipa":"https://github.com/owner/repo/releases/download/ios-build-41/Vivarium.ipa"},
+           {"version":"2.6.0","build":99,"ipa":"https://github.com/owner/repo/releases/download/ios-latest/Vivarium.ipa"},
+           {"version":"2.7.0","build":110,"ipa":"https://github.com/owner/repo/releases/download/ios-build-40/Vivarium.ipa"}]}
 JSON
 `, { mode: 0o755 });
     const result = run();
@@ -185,7 +185,7 @@ case "$out" in
   *) cat > "$out" <<'JSON'
 {"builds":[
   {"version":"2.6.0","build":100,"date":"2026-12-10","notes":"Turnleaf 2.6.0 · abc","ipa":"https://github.com/owner/Turnleaf/releases/download/v2.6.0/Turnleaf.ipa","size":7},
-  {"version":"2.7.108","build":108,"date":"2026-12-11","notes":"Turnleaf 2.7.108 · ghi","ipa":"https://github.com/owner/Turnleaf/releases/download/v2.7.108/ReadiLeaf.ipa","size":7}
+  {"version":"2.7.108","build":108,"date":"2026-12-11","notes":"Turnleaf 2.7.108 · ghi","ipa":"https://github.com/owner/Turnleaf/releases/download/v2.7.108/Vivarium.ipa","size":7}
 ]}
 JSON
   ;;
@@ -194,14 +194,14 @@ esac
     const result = run();
     expect(result.status, result.stderr).toBe(0);
     const feed = JSON.parse(readFileSync(join(dir, "update.json")));
-    // a Turnleaf IPA is another install and is dropped; a ReadiLeaf build published under the old
+    // a Turnleaf IPA is another install and is dropped; a Vivarium Reader build published under the old
     // repository name stays, pointed at this repository
     expect(feed.builds.map((b) => b.build)).toEqual([110, 108]);
-    expect(feed.builds[1].ipa).toBe("https://github.com/owner/repo/releases/download/v2.7.108/ReadiLeaf.ipa");
-    expect(feed.builds[1].notes).toContain("ReadiLeaf 2.7.108");
+    expect(feed.builds[1].ipa).toBe("https://github.com/owner/repo/releases/download/v2.7.108/Vivarium.ipa");
+    expect(feed.builds[1].notes).toContain("Vivarium Reader 2.7.108");
   });
 
-  it("drops the app's earlier names from the store source, pointing everything else at ReadiLeaf", () => {
+  it("drops the app's earlier names from the store source, pointing everything else at Vivarium Reader", () => {
     writeFileSync(join(dir, "curl"), `#!/usr/bin/env bash
 while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done
 case "$out" in
@@ -209,11 +209,11 @@ case "$out" in
 {"apps":[{"versions":[
   {"version":"2.6.0","buildVersion":"100","date":"2026-12-10T10:00:00Z","localizedDescription":"Turnleaf 2.6.0 · abc","downloadURL":"https://github.com/owner/Turnleaf/releases/download/v2.6.0/Turnleaf.ipa"},
   {"version":"2.5.0","buildVersion":"99","date":"2026-12-09T10:00:00Z","localizedDescription":"Pageturner 2.5.0 · def","downloadURL":"https://github.com/owner/PageTurner/releases/download/v2.5.0/Pageturner.ipa"},
-  {"version":"2.7.108","buildVersion":"108","date":"2026-12-11T10:00:00Z","localizedDescription":"ReadiLeaf 2.7.108 · ghi","downloadURL":"https://github.com/owner/Turnleaf/releases/download/v2.7.108/ReadiLeaf.ipa"}
+  {"version":"2.7.108","buildVersion":"108","date":"2026-12-11T10:00:00Z","localizedDescription":"Vivarium Reader 2.7.108 · ghi","downloadURL":"https://github.com/owner/Turnleaf/releases/download/v2.7.108/Vivarium.ipa"}
 ]}],
  "news":[
   {"title":"Turnleaf 2.6.0","identifier":"release-100","date":"2026-12-10T10:00:00Z","url":"https://github.com/owner/Turnleaf/releases","appID":"io.github.possiblypengu.turnleaf"},
-  {"title":"ReadiLeaf 2.7.108","identifier":"release-108","date":"2026-12-11T10:00:00Z","url":"https://github.com/owner/Turnleaf/releases","appID":"io.github.possiblypengu.readileaf"}
+  {"title":"Vivarium Reader 2.7.108","identifier":"release-108","date":"2026-12-11T10:00:00Z","url":"https://github.com/owner/Turnleaf/releases","appID":"io.github.possiblypengu.vivarium.personal"}
  ]}
 JSON
   ;;
@@ -225,8 +225,8 @@ esac
     const source = JSON.parse(readFileSync(join(dir, "altstore.json")));
     const { versions } = source.apps[0];
     expect(versions.map((v) => v.version)).toEqual(["2.7.110", "2.7.108"]);
-    expect(versions[1].downloadURL).toBe("https://github.com/owner/repo/releases/download/v2.7.108/ReadiLeaf.ipa");
-    expect(source.news.map((n) => n.title)).toEqual(["ReadiLeaf 2.7.110", "ReadiLeaf 2.7.108"]);
+    expect(versions[1].downloadURL).toBe("https://github.com/owner/repo/releases/download/v2.7.108/Vivarium.ipa");
+    expect(source.news.map((n) => n.title)).toEqual(["Vivarium Reader 2.7.110", "Vivarium Reader 2.7.108"]);
     expect(source.news[1].url).toBe("https://github.com/owner/repo/releases");
   });
 
@@ -251,15 +251,15 @@ esac
     const plist = `<?xml version="1.0"?><plist version="1.0"><dict>
     <key>CFBundleShortVersionString</key><string>2.7.0 beta</string>
     <key>CFBundleVersion</key><string>110</string>
-    <key>CFBundleIdentifier</key><string>io.github.possiblypengu.readileaf</string>
+    <key>CFBundleIdentifier</key><string>io.github.possiblypengu.vivarium.personal</string>
   </dict></plist>`;
-    writeFileSync(join(dir, "ReadiLeaf.ipa"), zipSync({ "Payload/ReadiLeaf.app/Info.plist": strToU8(plist) }));
+    writeFileSync(join(dir, "Vivarium.ipa"), zipSync({ "Payload/Vivarium.app/Info.plist": strToU8(plist) }));
     expect(run().status).not.toBe(0);
     expect(() => calls()).toThrow();
   });
 
   it("rejects a damaged IPA before making release requests", () => {
-    writeFileSync(join(dir, "ReadiLeaf.ipa"), "not a zip");
+    writeFileSync(join(dir, "Vivarium.ipa"), "not a zip");
     expect(run().status).not.toBe(0);
     expect(() => calls()).toThrow();
   });

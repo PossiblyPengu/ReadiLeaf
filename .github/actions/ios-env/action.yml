@@ -44,16 +44,16 @@ runs:
         # the key had changed it was never replaced. Each image keeps its own entry, so a rollout's mix of old and new
         # runners each find theirs. With no ImageVersion, the toolchain's date stands in for it.
         image="${ImageVersion:-$(stat -f %m "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift" 2>/dev/null || echo unknown)}"
-        prefix="ios-packages-v2-${RUNNER_ARCH}-xcode${xcode}-image${image}-${PRODUCTS}-"
+        prefix="ios-packages-v3-${RUNNER_ARCH}-xcode${xcode}-image${image}-${PRODUCTS}-"
         # A pattern naming a folder takes all of it, so the build folders are listed entry by entry (the `*`) and
         # the app's own entries struck out after them.
         paths=$(printf '%s\n' \
           "$DD/SourcePackages" \
           "$DD/ModuleCache.noindex" \
           "$DD/Build/Intermediates.noindex/*" \
-          "!$DD/Build/Intermediates.noindex/ReadiLeaf.build" \
+          "!$DD/Build/Intermediates.noindex/Vivarium.build" \
           "$DD/Build/Products/$PRODUCTS/*" \
-          "!$DD/Build/Products/$PRODUCTS/ReadiLeaf*" \
+          "!$DD/Build/Products/$PRODUCTS/Vivarium*" \
           "!$DD/Build/Products/$PRODUCTS/Payload")
         # the step's outputs for the restore below, the job's environment for ios-keep-packages after the build
         printf 'prefix=%s\npaths<<PATHS_EOF\n%s\nPATHS_EOF\n' "$prefix" "$paths" >> "$GITHUB_OUTPUT"

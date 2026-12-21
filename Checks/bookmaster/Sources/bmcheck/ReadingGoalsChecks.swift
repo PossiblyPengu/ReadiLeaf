@@ -24,7 +24,7 @@ func readingGoalsChecks() {
     check("the month goal is the one for its month",
           ReadingGoals.monthGoal(in: [month, otherMonth], year: year, month: 3)?.id == "m"
               && ReadingGoals.monthGoal(in: [otherMonth], year: year, month: 3) == nil)
-    check("BookMaster's year goal is ReadiLeaf's year goal",
+    check("BookMaster's year goal is Vivarium Reader's year goal",
           ReadingGoals.goal(from: hours) == ReadingYear.Goal(kind: .hours, amount: 100))
 
     let fromRemote = ReadingGoals.mirrorYear(

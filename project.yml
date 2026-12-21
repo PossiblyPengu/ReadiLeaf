@@ -1,9 +1,9 @@
-# XcodeGen spec — `ReadiLeaf.xcodeproj` is generated from this and committed (Run and Xcode need a project).
+# XcodeGen spec — `Vivarium.xcodeproj` is generated from this and committed (Run and Xcode need a project).
 # CI regenerates it before every build with XcodeGen at the exact version pinned in .github/actions/ios-env, builds
 # that one, and warns when the committed project differs; it then uploads the project it made (artifact
 # xcodeproj-generated) to commit, so Run and Xcode open what CI builds.
 #   xcodegen generate     # with that same XcodeGen version, or the project comes out different
-name: ReadiLeaf
+name: Vivarium
 options:
   bundleIdPrefix: io.github.possiblypengu
   deploymentTarget:
@@ -26,12 +26,12 @@ packages:
     url: https://github.com/k2-fsa/sherpa-onnx
     exactVersion: 1.13.8
 targets:
-  ReadiLeaf:
+  Vivarium:
     type: application
     platform: iOS
     sources:
-      # a synchronized folder (Xcode 16): a file added under ReadiLeaf/ joins the target with no project change
-      - path: ReadiLeaf
+      # a synchronized folder (Xcode 16): a file added under Vivarium/ joins the target with no project change
+      - path: Vivarium
         type: syncedFolder
         excludes:
           - Info.plist
@@ -53,9 +53,9 @@ targets:
       - package: SherpaOnnx
         product: sherpa-onnx
     info:
-      path: ReadiLeaf/Info.plist
+      path: Vivarium/Info.plist
       properties:
-        CFBundleDisplayName: ReadiLeaf
+        CFBundleDisplayName: Vivarium Reader
         # Hardcover's API token, put in by the build from the repository secret of the same name (blank when absent)
         HardcoverToken: $(HARDCOVER_API)
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -76,16 +76,16 @@ targets:
         # online catalogues: a Calibre server on the home network speaks plain http
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: ReadiLeaf connects to a book catalogue on your network when you add one.
+        NSLocalNetworkUsageDescription: Vivarium Reader connects to a book catalogue on your network when you add one.
         # the camera reads a cover's barcode to find the book on BookMaster
-        NSCameraUsageDescription: ReadiLeaf uses the camera to scan a book's barcode, to find the book or its details.
+        NSCameraUsageDescription: Vivarium Reader uses the camera to scan a book's barcode, to find the book or its details.
         # following the sun reads the phone's place to work out today's sunset and sunrise
-        NSLocationWhenInUseUsageDescription: ReadiLeaf uses your location to work out today's sunset and sunrise for Night Light.
-        # BookMaster's pair flow comes home as readileaf://link?code=…
+        NSLocationWhenInUseUsageDescription: Vivarium Reader uses your location to work out today's sunset and sunrise for Night Light.
+        # BookMaster's pair flow comes home as vivarium-personal://link?code=…
         CFBundleURLTypes:
-          - CFBundleURLName: io.github.possiblypengu.readileaf
+          - CFBundleURLName: io.github.possiblypengu.vivarium.personal
             CFBundleURLSchemes:
-              - readileaf
+              - vivarium-personal
         # read-aloud keeps playing with the screen locked; "fetch" lets iOS wake
         # the app now and then to look for new BookMaster suggestions; "processing"
         # lets the scheduled library backup run overnight while charging;
@@ -96,9 +96,9 @@ targets:
           - processing
           - remote-notification
         BGTaskSchedulerPermittedIdentifiers:
-          - io.github.possiblypengu.readileaf.refresh
-          - io.github.possiblypengu.readileaf.backup
-        # "Open in ReadiLeaf" from Files hands the app a copy (in Documents/Inbox), not the file where it sits: in place,
+          - io.github.possiblypengu.vivarium.personal.refresh
+          - io.github.possiblypengu.vivarium.personal.backup
+        # "Open in Vivarium Reader" from Files hands the app a copy (in Documents/Inbox), not the file where it sits: in place,
         # the FlareStore install was never given the file (Dec 2026: the app came up and nothing happened), as the
         # book picker in place wasn't (`BookFilePicker`). The cost: the app's own folder no longer shows in the Files
         # app (it holds the books under their ids and the logs, which Settings → Diagnostics shares). File sharing stays
@@ -125,7 +125,7 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
-              - io.github.possiblypengu.readileaf.cbz
+              - io.github.possiblypengu.vivarium.personal.cbz
           - CFBundleTypeName: Text
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
@@ -150,12 +150,12 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
-              - io.github.possiblypengu.readileaf.fb2
-              - io.github.possiblypengu.readileaf.fbz
+              - io.github.possiblypengu.vivarium.personal.fb2
+              - io.github.possiblypengu.vivarium.personal.fbz
         # CBZ, Markdown and FictionBook have no system type on every iOS — declare
-        # them so "Open in ReadiLeaf" is offered for those files
+        # them so "Open in Vivarium Reader" is offered for those files
         UTImportedTypeDeclarations:
-          - UTTypeIdentifier: io.github.possiblypengu.readileaf.cbz
+          - UTTypeIdentifier: io.github.possiblypengu.vivarium.personal.cbz
             UTTypeDescription: Comic Book Archive
             UTTypeConformsTo:
               - public.zip-archive
@@ -174,7 +174,7 @@ targets:
                 - md
                 - markdown
                 - mdown
-          - UTTypeIdentifier: io.github.possiblypengu.readileaf.fb2
+          - UTTypeIdentifier: io.github.possiblypengu.vivarium.personal.fb2
             UTTypeDescription: FictionBook
             UTTypeConformsTo:
               - public.xml
@@ -184,7 +184,7 @@ targets:
                 - fb2
               public.mime-type:
                 - application/x-fictionbook+xml
-          - UTTypeIdentifier: io.github.possiblypengu.readileaf.fbz
+          - UTTypeIdentifier: io.github.possiblypengu.vivarium.personal.fbz
             UTTypeDescription: Zipped FictionBook
             UTTypeConformsTo:
               - public.zip-archive
@@ -194,7 +194,7 @@ targets:
                 - fbz
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.possiblypengu.readileaf
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.possiblypengu.vivarium.personal
         MARKETING_VERSION: "2.20.0"
         CURRENT_PROJECT_VERSION: "95"
         HARDCOVER_API: ""
@@ -210,10 +210,10 @@ targets:
         CODE_SIGN_STYLE: Automatic
         SWIFT_EMIT_LOC_STRINGS: YES
 schemes:
-  ReadiLeaf:
+  Vivarium:
     build:
       targets:
-        ReadiLeaf: all
+        Vivarium: all
     run:
       # Run launches into the sample library (Debug/DebugScenario.swift). One entry per "-key value" pair: xcodegen
       # sorts the entries, so a key and its value given apart came out as "-PTDebugScreen -PTDebugSeed 1 library"

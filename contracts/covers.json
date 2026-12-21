@@ -1,5 +1,5 @@
 {
-  "about": "Which cover a book wears, when BookMaster and ReadiLeaf both set one. `beats` is coverBeats (shared/covers.ts, CoverRule.swift): does the offer replace the current cover? `moves` is coverMove: what ReadiLeaf does with one book's cover, from its own (`local`) and BookMaster's (`remote`). `push` is the body ReadiLeaf sends to POST /api/readileaf/cover and `reply` what BookMaster answers; `row` is the cover part of a shelf row (GET /api/readileaf/library). Times are ms.",
+  "about": "Which cover a book wears, when BookMaster and Vivarium Reader both set one. `beats` is coverBeats (shared/covers.ts, CoverRule.swift): does the offer replace the current cover? `moves` is coverMove: what Vivarium Reader does with one book's cover, from its own (`local`) and BookMaster's (`remote`). `push` is the body Vivarium Reader sends to POST /api/vivarium/cover and `reply` what BookMaster answers; `row` is the cover part of a shelf row (GET /api/vivarium/library). Times are ms.",
   "beats": [
     {
       "case": "any cover beats none",

@@ -8,9 +8,9 @@ on:
       # there: main publishes the same IPA when the commit reaches it, below)
       - "claude/**"
     paths:
-      - "ReadiLeaf/**"
-      - "!ReadiLeaf/**/*.md"   # its notes (AGENTS.md, DESIGN.md): nothing to build or photograph
-      - "ReadiLeaf.xcodeproj/**"
+      - "Vivarium/**"
+      - "!Vivarium/**/*.md"   # its notes (AGENTS.md, DESIGN.md): nothing to build or photograph
+      - "Vivarium.xcodeproj/**"
       - "Resources/**"
       - "project.yml"
       - ".github/workflows/ios.yml"
@@ -23,9 +23,9 @@ on:
   # a pull request is built too (never published), unless it comes from an agent's branch, built on each push already
   pull_request:
     paths:
-      - "ReadiLeaf/**"
-      - "!ReadiLeaf/**/*.md"   # its notes (AGENTS.md, DESIGN.md): nothing to build or photograph
-      - "ReadiLeaf.xcodeproj/**"
+      - "Vivarium/**"
+      - "!Vivarium/**/*.md"   # its notes (AGENTS.md, DESIGN.md): nothing to build or photograph
+      - "Vivarium.xcodeproj/**"
       - "Resources/**"
       - "project.yml"
       - ".github/workflows/ios.yml"
@@ -68,7 +68,7 @@ jobs:
           RUN: ${{ github.run_id }}
         run: |
           # what the build reads: the push paths above (tests/workflows.test.js holds the three lists to each other)
-          reads=(ReadiLeaf ':(exclude,glob)ReadiLeaf/**/*.md' ReadiLeaf.xcodeproj Resources project.yml
+          reads=(Vivarium ':(exclude,glob)Vivarium/**/*.md' Vivarium.xcodeproj Resources project.yml
                  .github/workflows/ios.yml .github/workflows/ios-build.yml .github/actions/ios-env .github/actions/ios-keep-packages
                  Tools/check-actor-constants.py)
           # builds_as <commit>: an ancestor of this commit, with nothing the build reads changed since
@@ -92,7 +92,7 @@ jobs:
               [ "$number" -gt "$published" ] || continue
               builds_as "$sha" || continue
               if [ "$conclusion" = success ]; then
-                ipa=$(gh api "repos/$REPO/actions/runs/$id/artifacts?name=ReadiLeaf-ipa" \
+                ipa=$(gh api "repos/$REPO/actions/runs/$id/artifacts?name=Vivarium-ipa" \
                   --jq '[.artifacts[] | select(.expired | not)] | length' 2>/dev/null || echo 0)
                 if [ "$ipa" -gt 0 ]; then
                   echo "run=$id" >> "$GITHUB_OUTPUT"
@@ -149,14 +149,14 @@ jobs:
         if: needs.built.outputs.run == ''
         uses: actions/download-artifact@v7
         with:
-          name: ReadiLeaf-ipa
+          name: Vivarium-ipa
           path: out
 
       - name: Fetch the IPA the branch built
         if: needs.built.outputs.run != ''
         uses: actions/download-artifact@v7
         with:
-          name: ReadiLeaf-ipa
+          name: Vivarium-ipa
           path: out
           run-id: ${{ needs.built.outputs.run }}
           github-token: ${{ github.token }}

@@ -1,8 +1,8 @@
 {
-  "name": "readileaf",
+  "name": "vivarium",
   "version": "2.20.0",
   "build": 95,
-  "description": "ReadiLeaf — an e-reader and audiobook player for iOS, linked to BookMaster",
+  "description": "Vivarium Reader — an e-reader and audiobook player for iOS, linked to BookMaster",
   "directories": {
     "doc": "docs"
   },
@@ -22,7 +22,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/PossiblyPengu/ReadiLeaf.git"
+    "url": "git+https://github.com/PossiblyPengu/Vivarium-Reader.git"
   },
   "keywords": [
     "ebook",
@@ -35,9 +35,9 @@
   "author": "",
   "license": "UNLICENSED",
   "bugs": {
-    "url": "https://github.com/PossiblyPengu/ReadiLeaf/issues"
+    "url": "https://github.com/PossiblyPengu/Vivarium-Reader/issues"
   },
-  "homepage": "https://readileaf.pages.dev",
+  "homepage": "https://vivarium-personal.pages.dev",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@resvg/resvg-js": "^2.6.2",

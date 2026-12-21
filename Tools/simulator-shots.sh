@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run the Debug build in the iOS Simulator and photograph every screen.
-#   simulator-shots.sh <udid> <path to ReadiLeaf.app> <output dir>
+#   simulator-shots.sh <udid> <path to Vivarium.app> <output dir>
 # Each screen is a launch of the app with -PTDebugScreen (see Debug/DebugScenario.swift,
 # compiled in Debug builds only). Also the first time the app is executed anywhere, so
 # it reports whether it stayed alive and collects crash reports and the app's log.
@@ -9,7 +9,7 @@ UDID=$1; APP=$2; OUT=$3
 # which half of the run this is: "screens" (every screen, the page turns, large text), "voices" (the neural voice
 # download, read-aloud on the page and its probes — the slow part), or "all" (the default)
 SET=${4:-all}
-BUNDLE=io.github.possiblypengu.readileaf
+BUNDLE=io.github.possiblypengu.vivarium.personal
 mkdir -p "$OUT/logs"
 FAILED=0
 
@@ -225,7 +225,7 @@ shot 19c-library-select-end 12 -PTDebugScreen library -PTDebugLibraryMode select
 # sends the web view to the return address with a made-up code, so the app should close the sheet,
 # try to spend the code and report that BookMaster refused it
 shot 50-link-sheet 20 -PTDebugScreen link
-shot 51-link-intercept 18 -PTDebugScreen link -PTDebugLinkStart "data:text/html,%3Cscript%3Elocation.replace('https://readileaf.pages.dev/?bm-link=0123456789abcdef0123456789abcdef')%3C/script%3E"
+shot 51-link-intercept 18 -PTDebugScreen link -PTDebugLinkStart "data:text/html,%3Cscript%3Elocation.replace('https://vivarium-personal.pages.dev/?bm-link=0123456789abcdef0123456789abcdef')%3C/script%3E"
 # read-aloud voices: the voice list pushed from Settings → Read Aloud, and the reader's voice sheet
 shot 52-voices 12 -PTDebugScreen settings -PTDebugSettingsPush voices
 shot 53-reader-voices 16 -PTDebugScreen reader -PTDebugKeepChrome 1 -PTDebugReaderSheet voices
@@ -361,7 +361,7 @@ else
 fi
 
 # read aloud in the neural voice, the app sent behind another one and a book file handed to it on the way back, as
-# "Open in ReadiLeaf" from Files does (-PTDebugOpenInOnReturn): the reader in front must still know its voice (its
+# "Open in Vivarium Reader" from Files does (-PTDebugOpenInOnReturn): the reader in front must still know its voice (its
 # own, and speaking) and the marks must go on. 96 again with the background keep-alive's silent loop playing behind
 # the other app, as on a phone linked to BookMaster.
 openin() {
@@ -436,7 +436,7 @@ fi
 
 # crash reports from the host (the simulator writes them there)
 mkdir -p "$OUT/crashes"
-find ~/Library/Logs/DiagnosticReports -name 'ReadiLeaf*' -newer "$APP" -exec cp {} "$OUT/crashes/" \; 2>/dev/null || true
+find ~/Library/Logs/DiagnosticReports -name 'Vivarium*' -newer "$APP" -exec cp {} "$OUT/crashes/" \; 2>/dev/null || true
 if ls "$OUT/crashes"/* >/dev/null 2>&1; then echo "::error::crash reports found"; FAILED=1; fi
 
 if [[ $SET != screens ]]; then
@@ -449,7 +449,7 @@ MARK=$(mktemp)
 UNTIL="PTSpeechProbe done" probe 58-speech-probe 100 -PTDebugSpeechProbe 1
 applog "$SHOT_MARK" PTSpeechProbe > "$OUT/speech-probe.txt"
 UNTIL="PTNeuralProbe (played|failed)" SETTLE=3 probe 59-neural-play 60 -PTDebugNeuralProbe en_US-lessac-low -PTDebugNeuralPlay 1
-find ~/Library/Logs/DiagnosticReports -name 'ReadiLeaf*' -newer "$MARK" -exec cp {} "$OUT/probe-crashes/" \; 2>/dev/null || true
+find ~/Library/Logs/DiagnosticReports -name 'Vivarium*' -newer "$MARK" -exec cp {} "$OUT/probe-crashes/" \; 2>/dev/null || true
 if ls "$OUT/probe-crashes"/* >/dev/null 2>&1; then echo "::warning::a probe crashed the app (see probe-crashes)"; fi
 fi
 

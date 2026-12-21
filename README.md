@@ -1,4 +1,4 @@
-# ReadiLeaf
+# Vivarium Reader
 
 An e-reader and audiobook player for iOS, linked to [BookMaster](https://bookmaster.pages.dev).
 Everything runs on the device — books, covers, positions and the library live in the app.
@@ -38,12 +38,12 @@ A native SwiftUI app (iOS 17+) built on the [Readium](https://readium.org) toolk
   Reading Stats adds today and the week, the streak, the books behind them, a calendar of the last year whose days open for their sittings (a sitting swiped away is taken back out of the log, with Undo), and a year in books — the books and authors a year went into, its month read most, and the year before — shared as one picture (and **Share This Month…** in its ⋯ menu draws the month so far the same way). A daily, weekly or year's goal, set from the Reading tab's card or Settings, is counted against each.
 - **Library:** All / Books / Audiobooks, a status filter, **shelves** (named collections, and a cover dragged onto one is filed there; a shelf can be **arranged by hand** — Arrange Shelf… from its menu, **Your Order** in the sort menu, kept between launches and read the same in every layout), an **Up next** shelf from BookMaster, search, sort, **series gathered by themselves** — a series of more than one volume under its own name with what is next, the books outside one after it under **Other books** (turned off and on by **Group by Series** in the sort menu; a tap on a series' name **folds** it to its heading, **Collapse All Series** and **Expand All Series** do every one, and the folds are kept between launches), **three layouts** in the sort menu's **Layout** menu — a wall of covers, one book per line, or a **bookcase** of spines bound in each cover's colour on paper shelves, each wearing its book's small marks — headphones, a Drive cloud, an archive box, set aside — and a white bloom when finished, where a tapped spine pulls out to show the cover, title and Read; tapping a book — a cover, a row or a spine — opens its **Book Info** page, where Read opens the actual 3D standing book, which opens and fills the screen, and where an ebook and its audiobook live under one entry — the page and the hold menu open the other edition from the same place — a **select mode** for
   bulk shelves / find details / remove, covers (designed jackets when there's no art), book details with description, genres, year and ISBN, a book's own reading history (its sittings, newest first, from this phone's log), metadata lookup
-  (Hardcover first, then Open Library, Google Books and Apple Books for what it lacks — a hit already on the BookMaster shelf is pinned, never duplicated), mark as finished (with **Undo** on the note at the top, which puts the book back where it was) / start over, or **set a book aside** (stopped reading it, with its place kept: a closed-book badge on its cover, a Set Aside shelf in the strip, and **Pick It Up Again** to clear it — a book set aside is left out of the book you are reading until it is picked up again or read on); search (titles, passages in the books, and **highlights and notes** whose words match — a tap opens the book there); import from Files, a **zip of books**, **a link** (an EPUB, a PDF, a zip of books or an audiobook, with its progress on the library's bar and Cancel in Downloads; an `.opds` link opens the online catalogues), or "Open in ReadiLeaf";
+  (Hardcover first, then Open Library, Google Books and Apple Books for what it lacks — a hit already on the BookMaster shelf is pinned, never duplicated), mark as finished (with **Undo** on the note at the top, which puts the book back where it was) / start over, or **set a book aside** (stopped reading it, with its place kept: a closed-book badge on its cover, a Set Aside shelf in the strip, and **Pick It Up Again** to clear it — a book set aside is left out of the book you are reading until it is picked up again or read on); search (titles, passages in the books, and **highlights and notes** whose words match — a tap opens the book there); import from Files, a **zip of books**, **a link** (an EPUB, a PDF, a zip of books or an audiobook, with its progress on the library's bar and Cancel in Downloads; an `.opds` link opens the online catalogues), or "Open in Vivarium Reader";
   **Watch a Folder…** in Settings auto-imports whatever lands in a Files folder; **Google Drive** (Settings → Google Drive: one tap to sign in) browses My Drive and Shared with me and adds files or whole folders to the library *without downloading them* — each book shows a cloud badge and downloads on its own, in the background and resumably, when you tap Download (or tick **Download Too** in the browser to bring them down as they are added); a couple come down at a time in the order you asked, the rest wait their turn, and a bar at the top of the library shows each one's progress, with Cancel and Try Again — watches a Drive folder the same way, and backs the library up to a Drive folder of its own
 - **Liquid Glass:** built for iOS 26 — a tab bar that shrinks as you scroll, a mini player docked above it, floating glass controls in the reader and the player.
   Earlier versions (iOS 17+) get plain materials.
 - **BookMaster:** link once and your progress and finished sessions go to BookMaster as you read or listen (with a switch to pause that without unlinking); see the other reader, accept their suggestions, comment on a book, send a passage as a quote, bookmark a page or a moment (BookMaster lists them on the book's page, and one removed there comes back here), and see your streaks, goals and badges (the BookMaster tab, below). When BookMaster has you further on
-  than this phone, opening the book asks whether to jump there. Everything the other apps tell you — a suggestion, a chat message, news from Kindred or Quest Log — comes as a **banner** while ReadiLeaf is open and is kept in a **notification list** (the bell at the top of the BookMaster tab); with it closed, ReadiLeaf posts its own notification (with its own icon), and **Stay connected** (off by default) keeps it running quietly in the background so that happens within about a minute. Books are matched by ISBN / Open Library id as well as title. A book's blurb and genres are shared: an edit here goes to BookMaster's catalogue row, and what BookMaster has comes down with its shelf. Quotes and bookmarks are shared too: a highlight sent as a quote or a bookmark made here shows on BookMaster, and one taken back there goes here. Reading goals are one set: the year's goal (books, pages or hours) and the month's books goal are BookMaster's, edited in either app and brought here on the next pull; the day's and week's reading-time goals stay this phone's own.
+  than this phone, opening the book asks whether to jump there. Everything the other apps tell you — a suggestion, a chat message, news from Kindred or Quest Log — comes as a **banner** while Vivarium Reader is open and is kept in a **notification list** (the bell at the top of the BookMaster tab); with it closed, Vivarium Reader posts its own notification (with its own icon), and **Stay connected** (off by default) keeps it running quietly in the background so that happens within about a minute. Books are matched by ISBN / Open Library id as well as title. A book's blurb and genres are shared: an edit here goes to BookMaster's catalogue row, and what BookMaster has comes down with its shelf. Quotes and bookmarks are shared too: a highlight sent as a quote or a bookmark made here shows on BookMaster, and one taken back there goes here. Reading goals are one set: the year's goal (books, pages or hours) and the month's books goal are BookMaster's, edited in either app and brought here on the next pull; the day's and week's reading-time goals stay this phone's own.
   Pushes made offline are queued and replayed in order; quotes, bookmarks and their removals still go while automatic sync is paused.
 - **Notifications of its own:** each with a switch in Settings → Notifications — a **reminder to read** at an hour you pick (never on a day you have already read, or while a book is open), a **plan running out** (two mornings before a **Finish By** date you set on a book, with what a day holds), a **book that has come down** from Google Drive, a **download that stopped**, with why, and **Goal Reached** (“20 min today — goal met”) when a sitting takes the day to its daily goal — never over an open book, where the Reading tab’s confetti says it. Every one opens what it is about; a tap on a reminder or a plan goes to that book, a reminder with no book in progress to the library, and Goal Reached to the Reading tab. The reminder starts off; the rest start on. The page is in Settings whether or not BookMaster is linked.
 - **BookMaster tab — all of BookMaster, native:** with BookMaster linked, every page of it is drawn by the app from one menu —
@@ -54,7 +54,7 @@ A native SwiftUI app (iOS 17+) built on the [Readium](https://readium.org) toolk
   goals you set and remove, the last 30 days, badges, and this phone's own reading time), **Find a Book** (the catalogues, a
   barcode, the other reader's favourites), **Series**, **Wrapped** and **Profile** (your name, all your quotes and bookmarks, CSV/JSON export).
   Only the chat is still BookMaster's own page, because Quest Log's encrypted room lives inside it. Unlinked, the tab offers the link.
-- **Siri, Shortcuts and Spotlight:** "Continue reading in ReadiLeaf", "Open *Dune* in ReadiLeaf"; every book is a Spotlight result (switch it off in Settings)
+- **Siri, Shortcuts and Spotlight:** "Continue reading in Vivarium Reader", "Open *Dune* in Vivarium Reader"; every book is a Spotlight result (switch it off in Settings)
 - **Home Screen quick actions:** press and hold the app icon — continue the book you're in, open one of the others you have going, or add books
 - **Backup:** export the whole library to one zip and restore it here — also restores a backup made by the old web app (the format is in `docs/backup-format.md`)
 
@@ -64,23 +64,23 @@ entitlement — FlareStore's distribution plans do — but nothing sends to it y
 
 ### Install (sideload)
 
-The app isn't on the App Store. **Every green build on `main` is a release**: GitHub's [latest release](https://github.com/PossiblyPengu/ReadiLeaf/releases/latest) is the newest, and each carries an unsigned `ReadiLeaf.ipa`. Its version is the project's major.minor and the build number — 2.20.495 — so it only rises.
+The app isn't on the App Store. **Every green build on `main` is a release**: GitHub's [latest release](https://github.com/PossiblyPengu/Vivarium-Reader/releases/latest) is the newest, and each carries an unsigned `Vivarium.ipa`. Its version is the project's major.minor and the build number — 2.20.495 — so it only rises.
 
-Install it on the phone with [FlareStore](https://flarestore.app), which needs no computer: add ReadiLeaf's source once (**App Repositories** → `https://readileaf.pages.dev/flarestore.json`, or the **Add to FlareStore** button on [readileaf.pages.dev](https://readileaf.pages.dev/about.html)) and pick a build. FlareStore signs it with your certificate, so it doesn't lapse after 7 days.
+Install it on the phone with [FlareStore](https://flarestore.app), which needs no computer: add Vivarium Reader's source once (**App Repositories** → `https://vivarium-personal.pages.dev/flarestore.json`, or the **Add to FlareStore** button on [vivarium-personal.pages.dev](https://vivarium-personal.pages.dev/about.html)) and pick a build. FlareStore signs it with your certificate, so it doesn't lapse after 7 days.
 
 Moving from Sideloadly: a copy signed another way is a different app to iOS, with an empty library. Back up first (**Settings → Updates → Back Up Everything First**, with **Settings → Backup → Include book files** on if the books aren't in Files or Google Drive too), install from FlareStore, then **Restore a Backup…** in the new copy.
 
-[Sideloadly](https://sideloadly.io) on a Mac or PC still works: download the IPA (`readileaf.pages.dev/ReadiLeaf.ipa`, the latest release), plug the iPhone in, and sign it with your Apple ID. A free Apple ID's signature lasts 7 days.
+[Sideloadly](https://sideloadly.io) on a Mac or PC still works: download the IPA (`vivarium-personal.pages.dev/Vivarium.ipa`, the latest release), plug the iPhone in, and sign it with your Apple ID. A free Apple ID's signature lasts 7 days.
 
 To link BookMaster, tap the gear in the library → **Link BookMaster** (or the button on the BookMaster tab).
 
 ### Updates
 
-**Settings → Updates** says whether a newer release is published and what changed. **Install with FlareStore** opens ReadiLeaf's source in FlareStore (or, where FlareStore doesn't take the link, copies the source's address); **Copy the Download Link** gives that build's own IPA, which FlareStore can sign from a URL; **Send the IPA to Your Computer** is for Sideloadly. A build you skip is not offered again. The app can't install the update itself (a sideloaded app can't replace itself); FlareStore installs it over the app, which keeps your library when it is signed with the same certificate.
+**Settings → Updates** says whether a newer release is published and what changed. **Install with FlareStore** opens Vivarium Reader's source in FlareStore (or, where FlareStore doesn't take the link, copies the source's address); **Copy the Download Link** gives that build's own IPA, which FlareStore can sign from a URL; **Send the IPA to Your Computer** is for Sideloadly. A build you skip is not offered again. The app can't install the update itself (a sideloaded app can't replace itself); FlareStore installs it over the app, which keeps your library when it is signed with the same certificate.
 
-It reads one small feed, `readileaf.pages.dev/update.json`, which redirects to `update.json` on the rolling `ios-latest` release. It lists the newest releases first — version, build, date, notes and that release's own IPA — written out of the IPA itself by `Tools/make-update-feed.py`. Only ReadiLeaf's own builds are listed: a build of one of the app's earlier names is another install and is left out, and every link points at this repository.
+It reads one small feed, `vivarium-personal.pages.dev/update.json`, which redirects to `update.json` on the rolling `ios-latest` release. It lists the newest releases first — version, build, date, notes and that release's own IPA — written out of the IPA itself by `Tools/make-update-feed.py`. Only Vivarium Reader's own builds are listed: a build of one of the app's earlier names is another install and is left out, and every link points at this repository.
 
-FlareStore updates the app from one source added once (**App Repositories**) at `https://readileaf.pages.dev/flarestore.json`, which redirects to `altstore.json` on the rolling `ios-latest` release. It lists **every release, newest first** (fifteen kept), each under its own version — the one FlareStore compares to choose the newest, and the one the installed app reports, so FlareStore can tell whether you have the latest — with the permissions the IPA declares beside them. Only ReadiLeaf's own builds and news are listed — a build of one of the app's earlier names is another install and is left out — and every link points at this repository and calls the app ReadiLeaf. Builds from before every build was a release are listed as 2.20.0.490 (they all said 2.20.0, and a nightly's "2.20.0 nightly 490" read to FlareStore as a pre-release, below October's 2.20.0). `Tools/make-altstore-source.py` writes it out of the IPA, and every release rewrites it in `Tools/publish-release.sh`, so the one link always has the newest. [readileaf.pages.dev](https://readileaf.pages.dev/about.html) has the tap-to-add button, and FlareStore signs with a certificate, so a build signed there does not lapse after 7 days.
+FlareStore updates the app from one source added once (**App Repositories**) at `https://vivarium-personal.pages.dev/flarestore.json`, which redirects to `altstore.json` on the rolling `ios-latest` release. It lists **every release, newest first** (fifteen kept), each under its own version — the one FlareStore compares to choose the newest, and the one the installed app reports, so FlareStore can tell whether you have the latest — with the permissions the IPA declares beside them. Only Vivarium Reader's own builds and news are listed — a build of one of the app's earlier names is another install and is left out — and every link points at this repository and calls the app Vivarium Reader. Builds from before every build was a release are listed as 2.20.0.490 (they all said 2.20.0, and a nightly's "2.20.0 nightly 490" read to FlareStore as a pre-release, below October's 2.20.0). `Tools/make-altstore-source.py` writes it out of the IPA, and every release rewrites it in `Tools/publish-release.sh`, so the one link always has the newest. [vivarium-personal.pages.dev](https://vivarium-personal.pages.dev/about.html) has the tap-to-add button, and FlareStore signs with a certificate, so a build signed there does not lapse after 7 days.
 
 Before updating, **Settings → Updates → Back Up Everything First** saves the whole app — books, covers, reading log, goals and settings — to Files or iCloud Drive and says what went into it, and **Restore a Backup…** shows what an archive holds before it puts it back on any install. The book files are left out (they are the big part, and they stay in Files or Google Drive) unless **Settings → Backup → Include book files** is on; a book restored without its file can be given it again.
 
@@ -88,14 +88,14 @@ Every green build on `main` is published as a release (`v2.20.495`, marked Lates
 
 ### Build
 
-`ReadiLeaf.xcodeproj` is in the repo — open it, or build it with `xcodebuild -scheme ReadiLeaf`.
-It uses Xcode 16's synchronized folders, so a Swift file added under `ReadiLeaf/` joins the target
+`Vivarium.xcodeproj` is in the repo — open it, or build it with `xcodebuild -scheme Vivarium`.
+It uses Xcode 16's synchronized folders, so a Swift file added under `Vivarium/` joins the target
 with no project file change. `project.yml` is the XcodeGen spec the same project is generated from
 (CI regenerates it before every build; `brew install xcodegen && xcodegen` if you would rather
 rebuild it from there):
 
 ```bash
-xcodegen   # optional: regenerates ReadiLeaf.xcodeproj from project.yml
+xcodegen   # optional: regenerates Vivarium.xcodeproj from project.yml
 ```
 
 On a Mac without signing set up, the CI workflow (`.github/workflows/ios.yml`) is the reference build.
@@ -103,20 +103,20 @@ On a Mac without signing set up, the CI workflow (`.github/workflows/ios.yml`) i
 ### How BookMaster is reached
 
 The app never holds BookMaster's bridge secret. Its calls go to a Pages Function at
-`https://readileaf.pages.dev/api/bookmaster/*` (`functions/api/bookmaster/[path].js`),
+`https://vivarium-personal.pages.dev/api/bookmaster/*` (`functions/api/bookmaster/[path].js`),
 which adds the secret and forwards to BookMaster. Linking opens BookMaster's own sign-in page
-(`/link/readileaf`) in a sheet inside the app; when BookMaster sends the browser home to
-`https://readileaf.pages.dev/?bm-link=<code>` the app catches that address before it loads, closes the
+(`/link/vivarium`) in a sheet inside the app; when BookMaster sends the browser home to
+`https://vivarium-personal.pages.dev/?bm-link=<code>` the app catches that address before it loads, closes the
 sheet and trades the code for a link — so the web site doesn't have to be deployed for it to work.
 
-## What is at readileaf.pages.dev
+## What is at vivarium-personal.pages.dev
 
-ReadiLeaf used to ship a web app too, a PWA in `docs/`. It is gone: ReadiLeaf is an iPhone app and nothing
+Vivarium Reader used to ship a web app too, a PWA in `docs/`. It is gone: Vivarium Reader is an iPhone app and nothing
 else. The old web app is in git history (the last commit that has it is `f251bbf`). What still deploys to
 Cloudflare Pages, because the app or its installs depend on it:
 
 - **The backend** — `functions/`: the BookMaster bridge (`/api/bookmaster/*`) and `/api/story`. See **The iOS app** above.
-- **Stable addresses** — `docs/_redirects`: the IPA (`/ReadiLeaf.ipa`), the update feed the app reads (`/update.json`)
+- **Stable addresses** — `docs/_redirects`: the IPA (`/Vivarium.ipa`), the update feed the app reads (`/update.json`)
   and the one store source FlareStore adds (`/flarestore.json`, every release). They redirect to the rolling
   `ios-latest` release.
 - **Two pages** — `docs/about.html` (the install page, also served at `/`) and `docs/privacy.html` (the privacy policy).
@@ -138,7 +138,7 @@ CI runs `npm run lint`, `npm run version:check` and `npm test`, plus the Linux S
 need a Swift 6 toolchain and are not part of it. Pushes to `main` deploy the Pages project once CI is green.
 
 Dependabot proposes security updates only. Readium upgrades stay manual: the 3.x API has changed between
-releases, and every call is checked against the toolkit source (see `ReadiLeaf/AGENTS.md`).
+releases, and every call is checked against the toolkit source (see `Vivarium/AGENTS.md`).
 
 ### Releasing
 
@@ -148,7 +148,7 @@ releases, and every call is checked against the toolkit source (see `ReadiLeaf/A
 | Written to | What it sets |
 | --- | --- |
 | `project.yml` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` |
-| `ReadiLeaf.xcodeproj/project.pbxproj` | the same pair, for the project Run and Xcode open |
+| `Vivarium.xcodeproj/project.pbxproj` | the same pair, for the project Run and Xcode open |
 | `package-lock.json` | the root package's own version (nothing else in the lockfile) |
 
 ```bash

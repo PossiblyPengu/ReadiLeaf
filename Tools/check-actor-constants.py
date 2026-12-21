@@ -7,7 +7,7 @@ warning in the app's own code — after ten minutes of building. Such a constant
 `Notification.Name`, a set of strings) is safe anywhere: `nonisolated static let` says so, and this check, which runs
 in seconds on Linux, asks for it before the build does.
 
-Usage: Tools/check-actor-constants.py [folder]   (default: ReadiLeaf)
+Usage: Tools/check-actor-constants.py [folder]   (default: Vivarium)
 """
 import glob
 import re
@@ -77,7 +77,7 @@ def check(path):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else 'ReadiLeaf'
+    root = sys.argv[1] if len(sys.argv) > 1 else 'Vivarium'
     problems = [p for path in sorted(glob.glob(f'{root}/**/*.swift', recursive=True)) for p in check(path)]
     for problem in problems:
         print(problem)

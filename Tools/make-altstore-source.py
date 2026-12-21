@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Write the store source (altstore.json) for a built ReadiLeaf.ipa — the feed FlareStore adds. Every green build on
+"""Write the store source (altstore.json) for a built Vivarium.ipa — the feed FlareStore adds. Every green build on
 main is a release, and this is their one list: newest first, each row the build's own version, so one source added
 once is every build. The app's own Settings → Updates reads `update.json` instead (`make-update-feed.py`); this is only
 the source a signing store browses.
 
-usage: make-altstore-source.py <ReadiLeaf.ipa> <owner/repo> <download-url> <out.json>
+usage: make-altstore-source.py <Vivarium.ipa> <owner/repo> <download-url> <out.json>
                                [--alias-url URL] [--notes FILE] [--previous FILE]... [--news-url URL]
                                [--source-url URL]
 
 `download-url` is the immutable URL of *this* build's IPA (its release tag) — it is what the new `versions` row keeps.
 `--alias-url` is the rolling alias (ios-latest) the app-level fields point at, so the store's own button always fetches
 the newest build. `--previous` names a published source to carry rows forward from — newest first, fifteen at most. A row
-left on a rolling alias is dropped, since under an old build's name it would install today's IPA. Only ReadiLeaf's own
+left on a rolling alias is dropped, since under an old build's name it would install today's IPA. Only Vivarium Reader's own
 builds are carried: a row of the app before it (its IPA named Turnleaf.ipa or Pageturner.ipa) is another install and
-is dropped too, and every row and news item kept points at this repository and calls the app ReadiLeaf. `--notes` is the
+is dropped too, and every row and news item kept points at this repository and calls the app Vivarium Reader. `--notes` is the
 "what's new" text for this build and its news item. `--news-url` is where a tap on the news item goes. `--source-url`
 is the feed's own canonical address. A `--previous` may also be an update feed (`make-update-feed.py`'s update.json):
 its rows fill in builds a source missed.
@@ -30,9 +30,9 @@ The version, build number, minimum iOS and bundle id are read from the IPA itsel
 disagree with the file it points at — and the `privacy` map is every NS*UsageDescription key in its Info.plist.
 Readers that take only the app-level fields get the newest build; the rest read the `versions` list.
 
-The app is listed as "ReadiLeaf Reader", not "ReadiLeaf": FlareStore's "On the App Store" section matches an
-app to the App Store by name, and the App Store's "ReadiLeaf" is another developer's app. No App Store app is
-called "ReadiLeaf Reader". The installed app's name on the home screen is unchanged.
+The app is listed as "Vivarium Reader", its home-screen name. FlareStore's "On the App Store" section matches an app
+to the App Store by name: no App Store app is called that today, but should one be (the App Store version of the app
+included), give this listing a name of its own (as "ReadiLeaf Reader" once was, beside another developer's ReadiLeaf).
 """
 import json
 import plistlib
@@ -42,11 +42,11 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-APP_NAME = "ReadiLeaf Reader"   # the name FlareStore lists the app under; see the docstring
+APP_NAME = "Vivarium Reader"   # the name FlareStore lists the app under; see the docstring
 
-# ReadiLeaf's own IPA in every release: the app's earlier names built other installs, so their rows and
-# news are dropped; what is kept points at this repository and calls the app ReadiLeaf.
-ASSET = "ReadiLeaf.ipa"
+# Vivarium Reader's own IPA in every release: the app's earlier names built other installs, so their rows and
+# news are dropped; what is kept points at this repository and calls the app Vivarium Reader.
+ASSET = "Vivarium.ipa"
 REPO_PREFIX = re.compile(r"^https://github\.com/[^/]+/[^/]+/")
 
 
@@ -57,7 +57,7 @@ def moved(url, repo):
 
 def named(text):
     """A text that opens under one of the app's earlier names, opening under this one."""
-    return re.sub(r"^(Turnleaf|Pageturner)\b", "ReadiLeaf", str(text))
+    return re.sub(r"^(ReadiLeaf|Turnleaf|Pageturner)\b", "Vivarium Reader", str(text))
 
 
 # what a row from before every build was a release says it was: a tagged release, or a green build between them
@@ -148,13 +148,13 @@ description = (
     "A reader and audiobook player for your own book files — EPUB, PDF, comics and audiobooks — with neural and "
     "device read-aloud voices and word, line and sentence highlighting. BookMaster tracks your reading."
 )
-notes = f"ReadiLeaf {version}. See the repository for what changed."
+notes = f"Vivarium Reader {version}. See the repository for what changed."
 if notes_file:
     text = Path(notes_file).read_text().strip()
     if text:
         notes = text[:1200]
 first_line = next((l for l in notes.splitlines() if l.strip() and not l.startswith("#")), "")
-caption = (first_line or f"ReadiLeaf {version}")[:140]
+caption = (first_line or f"Vivarium Reader {version}")[:140]
 
 entry = {
     "version": version,
@@ -167,7 +167,7 @@ entry = {
 }
 versions = [entry]
 news = [{
-    "title": f"ReadiLeaf {version}",
+    "title": f"Vivarium Reader {version}",
     "identifier": f"release-{build}",
     "caption": caption,
     "date": date,
@@ -229,14 +229,13 @@ versions += sorted(rows.values(), key=lambda r: (str(r.get("date", ""))[:10], nu
 news = sorted(news, key=lambda n: n.get("date", ""), reverse=True)[:10]
 
 app = {
-    # not plain "ReadiLeaf": FlareStore links an app to the App Store listing of the same name, and another
-    # developer's app there is called that. The home screen still says ReadiLeaf (CFBundleDisplayName).
+    # the home-screen name; FlareStore links an app to the App Store listing of the same name (see the docstring)
     "name": APP_NAME,
     "bundleIdentifier": bundle,
     "developerName": repo.split("/")[0],
     "subtitle": "Read and listen to your own books",
     "localizedDescription": description,
-    "iconURL": f"{raw}/ReadiLeaf/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "iconURL": f"{raw}/Vivarium/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
     "tintColor": "A0532A",
     "category": "entertainment",
     # no "screenshots": every URL the feed listed pointed at a page the site does not serve
@@ -251,11 +250,11 @@ app = {
     "appPermissions": {"entitlements": [], "privacy": privacy},
 }
 source = {
-    "name": "ReadiLeaf",
+    "name": "Vivarium Reader",
     "identifier": f"{bundle}.source",
     "subtitle": "Every build is a release",
-    "description": "Every green build of ReadiLeaf is a release with a version of its own, newest first.",
-    "iconURL": f"{raw}/ReadiLeaf/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "description": "Every green build of Vivarium Reader is a release with a version of its own, newest first.",
+    "iconURL": f"{raw}/Vivarium/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
     "tintColor": "A0532A",
     "website": f"https://github.com/{repo}",
     "apps": [app],

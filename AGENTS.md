@@ -1,15 +1,15 @@
 # AGENTS.md
 
-ReadiLeaf is an iPhone app. Read this file first, then the reference for the tree being changed.
+Vivarium Reader is an iPhone app. Read this file first, then the reference for the tree being changed.
 
 | Tree | What it is |
 |---|---|
-| `ReadiLeaf/`, `ReadiLeaf.xcodeproj/`, `project.yml`, `Resources/` | **ReadiLeaf**, the native SwiftUI reader and audiobook player, built on Readium 3.11.0 and linked to BookMaster. This is where features go — the Xcode project is at the top of the repository. |
+| `Vivarium/`, `Vivarium.xcodeproj/`, `project.yml`, `Resources/` | **Vivarium Reader**, the native SwiftUI reader and audiobook player, built on Readium 3.11.0 and linked to BookMaster. This is where features go — the Xcode project is at the top of the repository. |
 | `Checks/`, `Tools/`, `screens-baseline/` | Its logic checks (run on Linux), its build, screenshot and publishing scripts (`publish-release.sh` publishes every green build on main as a release, with its IPA and the `update.json` feed the app's Settings → Updates reads (`make-update-feed.py`); `make-altstore-source.py` writes the one `altstore.json` store source FlareStore adds, every release newest first), and the pinned screenshots. |
 | `docs/` | What the Cloudflare Pages site serves besides the functions: the install page (`about.html`, also at `/`), the privacy policy, the stable redirects to the IPAs (installed with FlareStore, or Sideloadly from a computer), the `update*.json` feeds the app reads, the `/flarestore*.json` store source and a `sw.js` that only retires the old web app. **There is no web app.** The PWA that lived here was removed (the last commit with it is `f251bbf`); do not rebuild it. |
 | `functions/` + `wrangler.toml` | Cloudflare Pages Functions: the BookMaster bridge (`/api/bookmaster/*`) and `/api/story` (the server fallback for “The Story So Far” / “Who’s This?”). Both are needed by the app. |
 
-**Always read `ReadiLeaf/AGENTS.md` before changing anything under `ReadiLeaf/`.** It holds the build and
+**Always read `Vivarium/AGENTS.md` before changing anything under `Vivarium/`.** It holds the build and
 release pipeline, the Readium gotchas, the Liquid Glass UI rules, the BookMaster link, and the
 read-aloud / audio internals.
 
@@ -39,5 +39,5 @@ so a release is never numbered below the one before.
 ## Where to read more
 
 - `README.md` — features, install, development commands and the release flow.
-- `ReadiLeaf/DESIGN.md` — the Liquid Glass and poured leaf-green design rules.
-- `ReadiLeaf/AGENTS.md` — the full iOS reference (start here for any `ReadiLeaf/` change).
+- `Vivarium/DESIGN.md` — the Liquid Glass and poured leaf-green design rules.
+- `Vivarium/AGENTS.md` — the full iOS reference (start here for any `Vivarium/` change).

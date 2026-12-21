@@ -1,9 +1,9 @@
 /**
  * /api/bookmaster/<path> — generic bridge to BookMaster.
  *
- * Pages Function: the READILEAF_SECRET bridge credential lives only in this
+ * Pages Function: the VIVARIUM_SECRET bridge credential lives only in this
  * deployment's environment — client JS never sees it. Proxies verbatim to
- * BookMaster's /api/readileaf/<path> so status and body reach the page
+ * BookMaster's /api/vivarium/<path> so status and body reach the page
  * unchanged. The whitelist names the routes the bridge may reach — a new
  * BookMaster endpoint joins it deliberately, not by URL shape.
  */
@@ -67,8 +67,8 @@ const json = (status, body) =>
 export const onRequest = async ({ request, env, params }) => {
   const path = Array.isArray(params.path) ? params.path.join("/") : params.path || "";
   if (!ROUTES.has(path)) return json(404, { error: "Unknown bridge route" });
-  // The bridge secret, set on this deployment (READILEAF_SECRET).
-  const secret = env.READILEAF_SECRET;
+  // The bridge secret, set on this deployment (VIVARIUM_SECRET).
+  const secret = env.VIVARIUM_SECRET;
   if (!secret)
     return json(503, { error: "BookMaster sync isn't configured on this deployment" });
 
@@ -78,13 +78,13 @@ export const onRequest = async ({ request, env, params }) => {
   const isGet = method === "GET";
 
   // A few bridge names hide a different upstream path: redeeming a link code
-  // lives at readileaf/redeem, and the push helpers are BookMaster's
-  // endpoint-keyed routes, not readileaf ones. Everything else maps
+  // lives at vivarium/redeem, and the push helpers are BookMaster's
+  // endpoint-keyed routes, not vivarium ones. Everything else maps
   // straight into the bridge namespace.
   const upstreamPath = {
-    link: "readileaf/redeem",
+    link: "vivarium/redeem",
     "push-key": "push/key",
-  }[path] || `readileaf/${path}`;
+  }[path] || `vivarium/${path}`;
 
   const url = new URL(`${BM(env)}/api/${upstreamPath}`);
   if (isGet) new URL(request.url).searchParams.forEach((v, k) => url.searchParams.set(k, v));
@@ -98,7 +98,7 @@ export const onRequest = async ({ request, env, params }) => {
         authorization: `Bearer ${secret}`,
         ...(isGet ? {} : { "content-type": "application/json" }),
         // The linking device's own credential — BookMaster demands it once
-        // READILEAF_REQUIRE_KEY flips on upstream.
+        // VIVARIUM_REQUIRE_KEY flips on upstream.
         ...(request.headers.get("x-tl-key")
           ? { "x-tl-key": request.headers.get("x-tl-key") }
           : {}),
