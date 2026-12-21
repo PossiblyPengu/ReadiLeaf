@@ -11,10 +11,10 @@ usage: make-altstore-source.py <Vivarium.ipa> <owner/repo> <download-url> <out.j
 `download-url` is the immutable URL of *this* build's IPA (its release tag) — it is what the new `versions` row keeps.
 `--alias-url` is the rolling alias (ios-latest) the app-level fields point at, so the store's own button always fetches
 the newest build. `--previous` names a published source to carry rows forward from — newest first, fifteen at most. A row
-left on a rolling alias is dropped, since under an old build's name it would install today's IPA. Only Vivarium Reader's own
-builds are carried: a row of the app before it (its IPA named Turnleaf.ipa or Pageturner.ipa) is another install and
-is dropped too, and every row and news item kept points at this repository and calls the app Vivarium Reader. `--notes` is the
-"what's new" text for this build and its news item. `--news-url` is where a tap on the news item goes. `--source-url`
+left on a rolling alias is dropped, since under an old build's name it would install today's IPA. Only Vivarium Reader's
+own builds are carried: a row of the app before it (its IPA named ReadiLeaf.ipa, Turnleaf.ipa or Pageturner.ipa) is
+another install and is dropped too, and every row and news item kept points at this repository and calls the app
+Vivarium Reader. `--notes` is the "what's new" text for this build and its news item. `--news-url` is where a tap on the news item goes. `--source-url`
 is the feed's own canonical address. A `--previous` may also be an update feed (`make-update-feed.py`'s update.json):
 its rows fill in builds a source missed.
 
