@@ -105,7 +105,7 @@ design rules.
 day early in the US), and the update feeds are read too, so a build the source missed is filled in. Only Vivarium Reader's
   own builds and news are carried: a row whose IPA is not `Vivarium.ipa`, and news of the app's earlier names, are
   another install and are dropped; every link points at this repository and calls the app Vivarium Reader. The app is
-  listed as "Vivarium Reader", its home-screen name: FlareStore links an app to the App Store listing of the same name,
+  listed as "Vivarium Reader" (the home screen says "Vivarium"): FlareStore links an app to the App Store listing of the same name,
   and none is called that today — should one be (the App Store version of the app included), this listing needs a
   name of its own. Its
   `appPermissions.privacy` is the IPA's own `NS*UsageDescription` keys. Every release rewrites it, on its own tag and
@@ -424,7 +424,15 @@ day early in the US), and the update feeds are read too, so a build the source m
   reorders by drag, swipes to remove and clears. The line is kept between launches in `audio-queue`; a book added twice
   moves instead of doubling, and the book on stage never queues behind itself. A book removed or set aside is dropped
   (`AppRouter.putAway`, `LibraryStore.setAside`), and the line is pruned against the library as it changes
-  (`RootView`). **Queue the Series**: a series heading in the Library, held, offers it (`LibraryView.seriesSection`,
+  (`RootView`). **The line and BookMaster's Up next are one list**: while linked, every change to the line here —
+  Play Next, Add to Queue, Queue the Series, a drag, a swipe, Clear, or a book played, removed or set aside — writes
+  BookMaster's Up next in the same order through its up-next route (`RootView` → `BookMaster.syncQueue` →
+  `BMShelf.upNextWrite`): the audiobooks in the line, then any row BookMaster still has on Up next that is not an
+  audiobook (it stays on the shelf's Up next line and never enters the queue). A shelf pull sets the line from
+  BookMaster's Up next (`BookMaster.pullShelf` → `BMShelf.queueOrder`), so a book moved, taken off or cleared on
+  BookMaster's page, Today or the web reorders or removes it here. The Library's Up next shelf shows the line's
+  audiobooks in that same order (`LibraryView.upNextShelf`), the same as the Reading tab's queue, then any book
+  BookMaster has on Up next that is not an audiobook. **Queue the Series**: a series heading in the Library, held, offers it (`LibraryView.seriesSection`,
   `runHeading`) when two or more of the series' audiobooks are on the phone (`SeriesShelf.audiobooks(…, away:)`, Linux-checked
   — `away` is every book in Google Drive or without a file). It puts the series' audiobooks not yet finished
   (`SeriesShelf.queueable`) on the line, in reading order, after anything already waiting (`AudioQueueOrder.addingSeries`):

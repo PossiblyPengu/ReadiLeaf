@@ -140,8 +140,28 @@ struct LibraryView: View {
         return orders
     }
 
+    /// The Library's Up next shelf: the audiobooks waiting in the audio queue, in its order — the same line the
+    /// Reading tab's queue shows — then any book BookMaster has on Up next that is not an audiobook, which stays on
+    /// the shelf's line and never enters the queue. An edition stands for its book's entry (`LibraryStore.editions`).
+    private var upNextShelf: [Book] {
+        let all = entries
+        let index = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($1.id, $0) })
+        let booksByID = Dictionary(uniqueKeysWithValues: library.books.map { ($0.id, $0) })
+        var lined: [Int] = []
+        for id in AudioQueue.shared.items {
+            var at = index[id]
+            if at == nil, let book = booksByID[id], let other = library.companion(of: book) {
+                at = index[other.id]
+            }
+            if let at, !lined.contains(at) { lined.append(at) }
+        }
+        let taken = Set(lined)
+        let others = all.indices.filter { !taken.contains($0) && all[$0].bmUpNext == true && !all[$0].isAudio }
+        return (lined + others).map { all[$0] }
+    }
+
     private var shelfKeys: [String] {
-        let upNext = entries.contains { $0.bmUpNext == true }
+        let upNext = !upNextShelf.isEmpty
         let series = entries.contains { $0.series != nil }
         func useful(_ shelves: [(key: String, label: String, includes: (Book) -> Bool)]) -> [String] {
             shelves.filter { shelf in
@@ -180,7 +200,7 @@ struct LibraryView: View {
     private func shelfCount(_ key: String) -> Int {
         switch key {
         case Self.allKey: return entries.count
-        case Self.upNextKey: return entries.filter { $0.bmUpNext == true }.count
+        case Self.upNextKey: return upNextShelf.count
         // how many series, not books
         case Self.seriesKey: return Set(entries.compactMap { $0.series.map(SeriesShelf.key) }).count
         default:
@@ -241,7 +261,11 @@ struct LibraryView: View {
         if let authorFilter { return list.filter { BMShelf.sameAuthor(authorFilter, $0.author) } }
         switch activeShelfKey {
         case Self.allKey: break
-        case Self.upNextKey: list = list.filter { $0.bmUpNext == true }
+        case Self.upNextKey:
+            // the audio queue's order: the Reading tab's queue and this shelf are one line
+            let ranked = Dictionary(uniqueKeysWithValues: upNextShelf.enumerated().map { ($1.id, $0) })
+            list = list.filter { ranked[$0.id] != nil }
+                .sorted { a, b in (ranked[a.id] ?? 0) < (ranked[b.id] ?? 0) }
         case Self.seriesKey: list = list.filter { $0.series != nil }
         default:
             if let smart = Self.allSmart.first(where: { $0.key == activeShelfKey }) {
@@ -515,6 +539,8 @@ struct LibraryView: View {
     private var seriesLayout: SeriesLayout? {
         guard !searching else { return nil }
         if activeShelfKey == Self.seriesKey, authorFilter == nil { return .shelf }
+        // the Up next shelf is one line in the audio queue's order: series are not gathered over it
+        if activeShelfKey == Self.upNextKey, authorFilter == nil { return nil }
         if order == .series { return .runs }
         if groupSeries, order != .yours, authorFilter == nil { return .gathered }
         return nil

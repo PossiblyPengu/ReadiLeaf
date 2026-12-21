@@ -184,6 +184,14 @@ import Foundation
 /// How many shelf pulls started the bookmark pull (`BookMasterBookmarks.swift` is app-only: it reads the library);
 /// the checks count that a pull starts it and weigh the merge rules (`BookmarkSync`) directly.
 @MainActor var bookmarkPullsStarted = 0
+/// Just enough of the audio queue for the shelf pull: the line it applied is kept so the checks can weigh it
+/// (`AudioQueue.swift` holds the real one, on the phone).
+@MainActor final class AudioQueue {
+    static let shared = AudioQueue()
+    /// The line the last pull applied.
+    private(set) var applied: [UUID] = []
+    func apply(_ ids: [UUID]) { applied = ids }
+}
 /// The real one needs UIKit; the checks use only the match type's extension (`dedupe`).
 enum MetadataLookup {}
 extension BookMaster {
