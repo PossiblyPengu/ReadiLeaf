@@ -321,6 +321,7 @@ func runVineGeometryChecks() {
     check("and its wave within the amplitude", bar.points.allSatisfy { abs($0.y - 10) <= 0.9 + 1e-9 })
     check("a bar too narrow for its insets still has a stem", VineGeometry.barTrack(width: 2, midY: 10, inset: 3,
                                                                                     amplitude: 1, wavelength: 60).total > 0)
+    runBarLayoutChecks()
 
     // the leaf
     let leaf = VineGeometry.leafOutline(length: 10)
@@ -332,4 +333,109 @@ func runVineGeometryChecks() {
     check("veins in pairs from the midrib", leaf.veins.count == 6)
     check("each vein reaches forward", leaf.veins.allSatisfy { $0.to.x > $0.from.x })
     check("a leaf of no length is a point", VineGeometry.leafOutline(length: 0).tip == P(0, 0))
+}
+
+/// A bar's vine (`VineGeometry.BarLayout`): a strip it keeps to, leaves and flowers and all, at every place; leaves only
+/// where it has grown, no two alike, the youngest at the tip; a bud at each mark ahead that blossoms once passed, the
+/// marks clear of the ends and of each other; seeds and the thread only ahead; the player's bar under a finger.
+private func runBarLayoutChecks() {
+    section("Vine: a bar's vine")
+    typealias P = VineGeometry.Point
+    typealias Bar = VineGeometry.BarLayout
+    func near(_ a: Double, _ b: Double, _ tolerance: Double = 1e-6) -> Bool { abs(a - b) <= tolerance }
+    func sample(_ c: VineGeometry.Cubic) -> [P] { (0 ... 12).map { c.point(Double($0) / 12) } }
+    /// Every point of a leaf's blade, as it is drawn: turned, narrowed by its breadth, at its stalk.
+    func blade(_ l: VineGeometry.BarLeaf) -> [P] {
+        let o = VineGeometry.leafOutline(length: l.length)
+        return (sample(o.upper) + sample(o.lower)).map { q in
+            let y = q.y * max(l.breadth, 0.3)
+            return l.point + P(q.x * cos(l.angle) - y * sin(l.angle), q.x * sin(l.angle) + y * cos(l.angle))
+        }
+    }
+    /// Everything a bar grown to `p` draws, but its light.
+    func everything(_ bar: Bar, _ p: Double) -> [P] {
+        var points = bar.leaves(progress: p).flatMap(blade) + bar.tendrils(progress: p).flatMap { $0 }
+            + bar.feeler(progress: p) + bar.seeds(progress: p) + bar.track.grown(to: p)
+        for b in bar.blossoms(progress: p) + (bar.done(p) ? [VineGeometry.Blossom(centre: bar.bloom.centre,
+                                                                                    size: bar.bloom.size, open: 1)] : []) {
+            // a blossom's petals reach half its size from its heart; a bud stands up from its sepals
+            points += b.open > 0 ? [b.centre + P(0, -b.size * 0.5), b.centre + P(0, b.size * 0.5)]
+                : [b.centre + P(0, -b.size * 1.25 * 0.65), b.centre + P(0, b.size * 1.25 * 0.35)]
+        }
+        return points
+    }
+    let places = [0, 0.004, 0.1, 0.26, 0.42, 0.5, 0.74, 0.85, 0.999, 1]
+
+    // the bar every screen draws: 28 high round its 6-point slot, its leaves clear of what is above and below
+    for width in [96.0, 200, 314, 361] {
+        let bar = Bar(width: width, height: 28)
+        let mid = 14.0
+        for p in places {
+            let all = everything(bar, p)
+            let up = mid - (all.map(\.y).min() ?? mid), down = (all.map(\.y).max() ?? mid) - mid
+            check("\(Int(width)) wide at \(p): it keeps to its strip", all.allSatisfy { $0.y >= 0.5 && $0.y <= 27.5 && $0.x >= -1 && $0.x <= width + 1 },
+                  "up \(up) down \(down)")
+            check("\(Int(width)) wide at \(p): no higher than a little over the old bar, nor lower", up <= 11.2 && down <= 9.5,
+                  "up \(up) down \(down)")
+        }
+        let leaves = (0 ... 20).map { bar.leaves(progress: Double($0) / 20).count }
+        check("\(Int(width)) wide: no leaves before it has grown, more as it grows",
+              leaves[0] == 0 && zip(leaves, leaves.dropFirst()).allSatisfy { $0 <= $1 } && leaves[20] > leaves[10], "\(leaves)")
+    }
+    let bar = Bar(width: 314, height: 28)
+    let grown = bar.leaves(progress: 1)
+    check("leaves no two alike", Set(grown.map { Int(($0.length * 100).rounded()) }).count >= grown.count - 2,
+          "\(grown.map(\.length))")
+    check("some turned half from the eye", grown.contains { $0.breadth < 0.7 } && grown.contains { $0.breadth > 0.85 })
+    check("above the stem and below it", grown.contains { sin($0.angle) < -0.3 } && grown.contains { sin($0.angle) > 0.3 })
+    check("with small leaflets among them", grown.contains { $0.length < bar.leafLength * 0.6 })
+    let half = bar.leaves(progress: 0.5)
+    let tipX = bar.tip(progress: 0.5).point.x
+    check("the leaves just behind the tip are the young ones, those well behind full grown",
+          half.filter { tipX - $0.point.x < 4 }.allSatisfy(\.young) && half.filter { tipX - $0.point.x > 60 }.allSatisfy { !$0.young })
+    check("leaves only where it has grown", half.allSatisfy { $0.point.x <= tipX + 1e-6 })
+    check("tendrils, curling", !bar.tendrils(progress: 1).isEmpty && bar.tendrils(progress: 0).isEmpty)
+    check("laid out the same every time", Bar(width: 314, height: 28) == bar && Bar(width: 314, height: 28).leaves(progress: 0.7) == bar.leaves(progress: 0.7))
+
+    // its marks: a bud ahead, a blossom once passed
+    check("a quarter, a half and three quarters by default", bar.marks == [0.25, 0.5, 0.75])
+    let ahead = bar.blossoms(progress: 0.1)
+    check("buds wait at each mark ahead, closed, on the stem's line",
+          ahead.count == 3 && ahead.allSatisfy { $0.open == 0 } && near(ahead[0].centre.y, bar.track.point(at: 0.25).y))
+    let passing = (0 ... 10).map { bar.blossoms(progress: 0.25 + Double($0) * 0.015)[0].open }
+    check("a mark passed blossoms by degrees", passing[0] == 0 && zip(passing, passing.dropFirst()).allSatisfy { $0 <= $1 } && passing[10] == 1,
+          "\(passing)")
+    let open = bar.blossoms(progress: 0.6)[0]
+    check("and stands on the stem's upper side, full size", open.centre.y < bar.track.point(at: 0.25).y && near(open.size, bar.blossomSize))
+    let crowd = Bar(width: 300, height: 28, marks: [0.001, 0.3, 0.301, 0.31, 0.5, 0.999])
+    check("marks at the very ends, or crowding another, are left out", crowd.marks == [0.3, 0.5], "\(crowd.marks)")
+    let chapters = Bar(width: 337, height: 30, marks: (1 ..< 60).map { Double($0) / 60 })
+    let gaps = zip(chapters.marks, chapters.marks.dropFirst()).map { ($1 - $0) * chapters.track.total }
+    check("a crowd of chapters keeps a blossom's room between each", !chapters.marks.isEmpty && gaps.allSatisfy { $0 >= 9 * 1.5 - 1e-9 },
+          "\(gaps.min() ?? 0)")
+    check("none when asked for none", Bar(width: 300, height: 28, marks: []).blossoms(progress: 0.5).isEmpty)
+
+    // the way still to go
+    let seeds = bar.seeds(progress: 0.1)
+    check("seeds only ahead of the tip", !seeds.isEmpty && seeds.allSatisfy { $0.x > bar.tip(progress: 0.1).point.x })
+    check("clear of the buds", seeds.allSatisfy { s in bar.blossoms(progress: 0.1).allSatisfy { s.distance(to: $0.centre) > bar.blossomSize * 0.5 } })
+    check("none once it is grown, nor with no spacing", bar.seeds(progress: 1).isEmpty
+          && Bar(width: 300, height: 28, seedSpacing: 0).seeds(progress: 0.2).isEmpty)
+    let thread = bar.thread(progress: 0.3)
+    check("the thread runs from the tip to the end", thread.first == bar.tip(progress: 0.3).point && thread.last == bar.track.point(at: 1))
+    check("and is gone once it is grown", bar.thread(progress: 1).isEmpty)
+    check("the tip feels ahead with a tendril once it has grown a little, and stops at the end",
+          bar.feeler(progress: 0).isEmpty && bar.feeler(progress: 1).isEmpty && bar.feeler(progress: 0.4).first == bar.tip(progress: 0.4).point)
+
+    // the player's bar, under a finger
+    let player = Bar(width: 337, height: 30, inset: 4, leafLength: 11, spacing: 19, marks: [0.2, 0.45, 0.7], blossomSize: 9,
+                     stemBase: 4.6, stemTip: 3, amplitude: 0.7, seedSpacing: 0)
+    check("the player's bar keeps to its 30 points, stouter and leafier", places.allSatisfy { p in
+        everything(player, p).allSatisfy { $0.y >= 0.5 && $0.y <= 29.5 }
+    })
+    check("a finger's place is the share under it", [0.1, 0.5, 0.9].allSatisfy { s in
+        abs(player.share(atX: player.track.point(at: s).x) - s) < 0.005
+    })
+    check("held to the ends", player.share(atX: -40) == 0 && player.share(atX: 999) == 1)
+    check("a bar too narrow to grow on draws nothing amiss", Bar(width: 8, height: 28).leaves(progress: 1).allSatisfy { $0.length.isFinite })
 }

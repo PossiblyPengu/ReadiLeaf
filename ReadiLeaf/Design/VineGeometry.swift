@@ -337,6 +337,191 @@ enum VineGeometry {
         return Track(points: points)
     }
 
+    /// A leaf of a bar's vine, as it is drawn: where its stalk meets the stem, the way its blade points, its length,
+    /// how broad it shows (under 1, turned a little from the eye), and whether it has only just opened.
+    struct BarLeaf: Equatable {
+        let point: Point
+        let angle: Double
+        let length: Double
+        let breadth: Double
+        let young: Bool
+    }
+
+    /// A flower on a bar's vine at one of its marks: where its heart is, how big it is open, and how far open, 0 a
+    /// closed bud still ahead of the tip to 1 full blown.
+    struct Blossom: Equatable {
+        let centre: Point
+        let size: Double
+        let open: Double
+    }
+
+    /// A bar's vine, laid out (`PTVineBar`, the player's bar): one stem along the middle of a strip `width` by
+    /// `height`, rising and falling a little; a leaf at every node it has passed, by turns above it and below, and no
+    /// two alike — each a little longer or shorter, leaning a little more or less, now and then one turned half from
+    /// the eye — with a small leaflet opposite every third; a tendril curling off between two leaves every third gap;
+    /// a bud at each of its `marks` still to come that opens into a blossom once the stem has grown past it (a
+    /// quarter of the way; a chapter's start); its young tip and the tendril it feels ahead with; and the seeds of the
+    /// way still to go, on the fine thread it will climb. All of it keeps to the strip.
+    struct BarLayout: Equatable {
+        let width: Double
+        let height: Double
+        let track: Track
+        /// Where the leaves grow, as shares of the track.
+        let nodes: [Double]
+        /// Where the stem puts out a tendril, as shares.
+        let curls: [Double]
+        /// Where a bud waits and a blossom opens, as shares: never two nearer than a blossom is wide.
+        let marks: [Double]
+        /// A full-grown leaf's length, before its own variation.
+        let leafLength: Double
+        let stemBase: Double
+        let stemTip: Double
+        /// A full-blown blossom's size.
+        let blossomSize: Double
+        /// How far on past its node the tip is before a leaf is full grown, as a share.
+        let maturity: Double
+        /// How far apart the seeds are.
+        let seedSpacing: Double
+
+        init(width: Double, height: Double, inset: Double = 3, leafLength: Double = 10, spacing: Double = 16,
+             marks: [Double] = [0.25, 0.5, 0.75], blossomSize: Double = 10, stemBase: Double = 3.2,
+             stemTip: Double = 1.3, amplitude: Double = 1.0, seedSpacing: Double = 5.2) {
+            self.width = width
+            self.height = height
+            self.leafLength = leafLength
+            self.stemBase = stemBase
+            self.stemTip = stemTip
+            self.blossomSize = blossomSize
+            self.seedSpacing = seedSpacing
+            let track = VineGeometry.barTrack(width: width, midY: height / 2, inset: inset, amplitude: amplitude,
+                                              wavelength: 64)
+            self.track = track
+            let total = max(track.total, 1)
+            let nodes = stride(from: 9.0, to: max(total - 6, 9), by: max(spacing, 4)).map { $0 / total }
+            self.nodes = nodes
+            // between two leaves, every third gap
+            curls = nodes.indices.filter { $0 % 3 == 1 && $0 + 1 < nodes.count }.map { (nodes[$0] + nodes[$0 + 1]) / 2 }
+            maturity = min(0.3, 40 / total)
+            // clear of both ends, and of each other: a crowd of chapters keeps one blossom to each blossom's room
+            var kept: [Double] = []
+            for m in marks.filter({ $0.isFinite }).sorted() where m * total > blossomSize && (1 - m) * total > blossomSize {
+                if let last = kept.last, (m - last) * total < blossomSize * 1.5 { continue }
+                kept.append(m)
+            }
+            self.marks = kept
+        }
+
+        private static func clamp(_ p: Double) -> Double { min(max(p.isFinite ? p : 0, 0), 1) }
+
+        /// Whether the stem has grown all the way.
+        func done(_ progress: Double) -> Bool { Self.clamp(progress) >= 0.999 }
+
+        /// The leaves a stem grown to `progress` wears: opened small as the tip passes each node and full grown
+        /// `maturity` further on, so those just behind the tip are the young ones.
+        func leaves(progress: Double) -> [BarLeaf] {
+            let p = Self.clamp(progress)
+            var out: [BarLeaf] = []
+            for (i, at) in nodes.enumerated() where at <= p {
+                let side: Double = i.isMultiple(of: 2) ? 1 : -1
+                let age = min(max((p - at) / max(maturity, 1e-6), 0), 1)
+                let grown = 0.38 + 0.62 * age
+                let length = leafLength * grown * (1 + 0.12 * TrimGeometry.wobble(i, 31)) * (side < 0 ? 0.85 : 1)
+                let lean = (side > 0 ? 0.72 : 0.55) + 0.1 * TrimGeometry.wobble(i, 32)
+                let breadth = i % 5 == 3 ? 0.62 : 0.88 + 0.1 * TrimGeometry.wobble(i, 33)
+                out.append(leaf(at: at, side: side, lean: lean, length: length, breadth: breadth, young: grown < 0.72))
+                // every third wears a small leaflet opposite, once it has opened out a little
+                if i % 3 == 1, age > 0.3 {
+                    out.append(leaf(at: at, side: -side, lean: 0.78, length: length * 0.55 * (0.4 + 0.6 * age),
+                                    breadth: 0.8, young: age < 0.6))
+                }
+            }
+            return out
+        }
+
+        private func leaf(at: Double, side: Double, lean: Double, length: Double, breadth: Double,
+                          young: Bool) -> BarLeaf {
+            let t = track.tangent(at: at)
+            let axis = t * cos(lean) + t.upward * (side * sin(lean))
+            return BarLeaf(point: track.point(at: at), angle: atan2(axis.y, axis.x), length: length, breadth: breadth,
+                           young: young)
+        }
+
+        /// The tendrils a stem grown to `progress` has put out: each a little after the tip passes it, longer as it
+        /// ages, up and down by turns, curling back over the stem.
+        func tendrils(progress: Double) -> [[Point]] {
+            let p = Self.clamp(progress)
+            return curls.enumerated().compactMap { k, at in
+                let age = min(max((p - at) / max(maturity, 1e-6) - 0.15, 0), 1)
+                guard age > 0 else { return nil }
+                let side: Double = k.isMultiple(of: 2) ? 1 : -1
+                let t = track.tangent(at: at)
+                let out = t * cos(0.75) + t.upward * (side * sin(0.75))
+                return VineGeometry.tendril(from: track.point(at: at), direction: out, curlSide: side,
+                                            length: leafLength * (0.7 + 0.6 * age), turns: 0.8, samples: 24)
+            }
+        }
+
+        /// A bud at each mark still to come, and a blossom at each the stem has grown past, opening as it grows on.
+        /// It stands on the stem's upper side, on a stalk too short to see.
+        func blossoms(progress: Double) -> [Blossom] {
+            let p = Self.clamp(progress)
+            return marks.map { m in
+                let base = track.point(at: m)
+                guard p >= m else { return Blossom(centre: base, size: blossomSize * 0.42, open: 0) }
+                let open = min(max((p - m) / max(maturity * 0.8, 1e-6), 0), 1)
+                let up = track.tangent(at: m).upward
+                let size = blossomSize * (0.5 + 0.5 * open)
+                return Blossom(centre: base + up * (stemBase * 0.5 + size * 0.22), size: size, open: open)
+            }
+        }
+
+        /// The share of the way along at `x` across the strip: where a finger on it is, held to the ends.
+        func share(atX x: Double) -> Double {
+            let a = track.points.first?.x ?? 0, b = track.points.last?.x ?? 1
+            return Self.clamp((x - a) / max(b - a, 1e-9))
+        }
+
+        /// The growing tip of a stem grown to `progress` and the way it runs there.
+        func tip(progress: Double) -> (point: Point, heading: Point) {
+            let p = Self.clamp(progress)
+            return (track.point(at: p), track.tangent(at: p))
+        }
+
+        /// The young tendril the tip feels ahead with: forward and a little up, curling down, as long as the tip has
+        /// grown for, up to half a leaf.
+        func feeler(progress: Double) -> [Point] {
+            let p = Self.clamp(progress)
+            let reach = min(p * track.total / 30, 1) * leafLength * 0.75
+            guard reach > 1.5, !done(p) else { return [] }
+            let (from, t) = tip(progress: p)
+            let out = t * cos(0.32) + t.upward * sin(0.32)
+            return VineGeometry.tendril(from: from, direction: out, curlSide: 1, length: reach, turns: 0.9, samples: 16)
+        }
+
+        /// The seeds of the way still to go, clear of the buds waiting on it; none with no spacing.
+        func seeds(progress: Double) -> [Point] {
+            let p = Self.clamp(progress)
+            guard seedSpacing > 0 else { return [] }
+            let buds = marks.filter { $0 > p }.map { track.point(at: $0) }
+            return VineGeometry.trail(on: track, from: p, spacing: seedSpacing).filter { s in
+                buds.allSatisfy { s.distance(to: $0) > blossomSize * 0.5 }
+            }
+        }
+
+        /// The thread the stem will climb, from its tip on to the end.
+        func thread(progress: Double) -> [Point] {
+            let p = Self.clamp(progress)
+            guard !done(p) else { return [] }
+            let from = p * track.total
+            return [track.point(atLength: from)] + zip(track.points, track.lengths).filter { $0.1 > from }.map(\.0)
+        }
+
+        /// A finished stem's bloom: at its end.
+        var bloom: (centre: Point, size: Double) {
+            (track.point(at: 1) - Point(blossomSize * 0.4, 0), blossomSize * 1.55)
+        }
+    }
+
     /// The outline of a stem grown to `share` of its track: down one side from the root to the tip and back up the
     /// other, `base` wide at the root and narrowing to `tip` where it is still growing — an older stem is a thicker one.
     static func stemOutline(_ track: Track, to share: Double, base: Double, tip: Double) -> [Point] {

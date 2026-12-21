@@ -746,9 +746,11 @@ struct NowPlayingView: View {
     }
 }
 
-/// The player's bar: a track of white on a veil of white, filled to the place, with a knob that grows under a finger
-/// and, across the whole book, a tick where each chapter starts. Drawn rather than a `Slider`, which can't be made to
-/// sit on a pour or to span a chapter.
+/// The player's bar: the same vine every bar in the app grows (`PTVineBar`), white on the pour and a little stouter —
+/// grown as far as the place, on a veil of white the rest of the way, with its knob for a growing tip: a white bud
+/// with a leaf cut through it, that swells under a finger as the stem thickens. Across the whole book a bud waits
+/// where each chapter starts and blossoms once the place has passed it. Drawn rather than a `Slider`, which can't be
+/// made to sit on a pour or to span a chapter.
 private struct PlayerBar: View {
     let fraction: Double
     let ticks: [Double]
@@ -756,41 +758,79 @@ private struct PlayerBar: View {
     let onChange: (Double) -> Void
     let onEnd: () -> Void
 
+    /// The vine across a bar `width` by `height`, `lift` of the way to how it stands under a finger.
+    static func plan(width: Double, height: Double, ticks: [Double], lift: Double) -> VineGeometry.BarLayout {
+        VineGeometry.BarLayout(width: width, height: height, inset: 4, leafLength: 11, spacing: 19, marks: ticks,
+                               blossomSize: 9, stemBase: 3.6 + lift, stemTip: 2.3 + 0.7 * lift, amplitude: 0.7,
+                               seedSpacing: 0)
+    }
+
     var body: some View {
         GeometryReader { geo in
-            let width = max(geo.size.width, 1)
             let f = min(max(fraction.isFinite ? fraction : 0, 0), 1)
-            let thick: CGFloat = active ? 10 : 6
-            let knob: CGFloat = active ? 24 : 14
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.white.opacity(0.24))
-                    .frame(height: thick)
-                Capsule()
-                    .fill(Color.white)
-                    .frame(width: max(width * f, thick), height: thick)
-                ForEach(ticks.indices, id: \.self) { i in
-                    Capsule()
-                        .fill(Color.white.opacity(ticks[i] <= f ? 0 : 0.55))
-                        .frame(width: 2, height: thick + 6)
-                        .offset(x: width * ticks[i] - 1)
-                }
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: knob, height: knob)
-                    .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
-                    .offset(x: min(max(width * f - knob / 2, -knob / 4), width - knob * 3 / 4))
+            let plan = Self.plan(width: max(Double(geo.size.width), 1), height: Double(geo.size.height), ticks: ticks,
+                                 lift: 0)
+            let at = plan.track.point(at: f)
+            ZStack(alignment: .topLeading) {
+                PlayerVine(fraction: f, ticks: ticks, lift: active ? 1 : 0)
+                PlayerKnob()
+                    .frame(width: active ? 24 : 14, height: active ? 24 : 14)
+                    .position(x: at.x, y: at.y)
             }
-            .frame(width: width, height: geo.size.height)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { onChange(Double($0.location.x / width)) }
+                    .onChanged { onChange(plan.share(atX: Double($0.location.x))) }
                     .onEnded { _ in onEnd() }
             )
         }
         .frame(height: 30)
         .ptAnimation(.spring(duration: 0.25, bounce: 0.2), value: active)
+    }
+}
+
+/// The player's bar's vine, drawn for each step as a finger lands or lifts: how far it has thickened is what
+/// animates.
+private struct PlayerVine: View, Animatable {
+    let fraction: Double
+    let ticks: [Double]
+    /// 0 at rest, 1 under a finger.
+    var lift: Double
+
+    var animatableData: Double {
+        get { lift }
+        set { lift = newValue }
+    }
+
+    var body: some View {
+        let f = fraction, ticks = ticks, lift = lift
+        Canvas { context, size in
+            let plan = PlayerBar.plan(width: Double(size.width), height: Double(size.height), ticks: ticks, lift: lift)
+            PlantPen.barVine(context, plan: plan, fraction: f, ink: .pour,
+                             thread: (width: 3 + 2 * lift, colour: Color.white.opacity(0.24)), tip: false)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The bar's knob: a white bud with a leaf cut through it, its midrib left standing, so the pour shows in the leaf.
+private struct PlayerKnob: View {
+    var body: some View {
+        Canvas { context, size in
+            let r = Double(min(size.width, size.height)) / 2, length = r * 1.4
+            context.drawLayer { layer in
+                layer.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: r * 2, height: r * 2)), with: .color(.white))
+                var leaf = layer
+                leaf.translateBy(x: r - length * 0.36, y: r + length * 0.3)
+                leaf.rotate(by: .degrees(-38))
+                leaf.blendMode = .destinationOut
+                leaf.fill(PlantPen.blade(VineGeometry.leafOutline(length: length)), with: .color(.black))
+                leaf.blendMode = .normal
+                leaf.fill(PlantPen.line(TrimGeometry.midribGroove(length: length), closed: true), with: .color(.white))
+            }
+        }
+        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        .allowsHitTesting(false)
     }
 }
 

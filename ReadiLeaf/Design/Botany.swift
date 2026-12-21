@@ -278,10 +278,12 @@ enum PlantPen {
 
     /// The small white flower a finished vine ends in: five petals, each with a faint vein, round a gold heart; with
     /// `depth`, each petal lit as it faces the light and cupped, shaded toward the heart, and the heart a lit dome.
-    static func bloom(_ context: GraphicsContext, at centre: Point, size: Double, edged: Bool, depth: Double = 0) {
+    /// Less than fully `open`, its petals are still narrow, as a flower just out of the bud.
+    static func bloom(_ context: GraphicsContext, at centre: Point, size: Double, edged: Bool, depth: Double = 0,
+                      open: Double = 1) {
         var c = context
         c.translateBy(x: centre.x, y: centre.y)
-        let w = size * 0.42, h = size * 0.5
+        let w = size * 0.42 * (0.55 + 0.45 * min(max(open, 0), 1)), h = size * 0.5
         var petal = Path()
         petal.move(to: .zero)
         petal.addCurve(to: CGPoint(x: 0, y: -h), control1: CGPoint(x: -w * 0.58, y: -h * 0.38),
@@ -319,6 +321,31 @@ enum PlantPen {
                                                 startPoint: CGPoint(x: -r, y: -r), endPoint: CGPoint(x: r, y: r)))
         }
         c.stroke(heart, with: .color(Color(rgb: 0xA87F22)), lineWidth: 0.5)
+    }
+
+    /// A closed bud standing up from its two sepals: where a bar's vine will flower once it has grown that far. Pale,
+    /// rimmed as the plant is where the ink has a rim; on a pour, white held a little to the light.
+    static func bud(_ context: GraphicsContext, at centre: Point, size: Double, ink: PlantInk) {
+        var c = context
+        c.translateBy(x: centre.x, y: centre.y)
+        let h = size * 1.25, w = size * 0.62
+        let foot = CGPoint(x: 0, y: h * 0.35)
+        var body = Path()
+        body.move(to: foot)
+        body.addCurve(to: CGPoint(x: 0, y: -h * 0.65), control1: CGPoint(x: -w, y: h * 0.2),
+                      control2: CGPoint(x: -w * 0.5, y: -h * 0.55))
+        body.addCurve(to: foot, control1: CGPoint(x: w * 0.5, y: -h * 0.55), control2: CGPoint(x: w, y: h * 0.2))
+        body.closeSubpath()
+        c.fill(body, with: .color(ink.edge == nil ? .white.opacity(0.75) : Color(rgb: 0xF4F1E6)))
+        if let edge = ink.edge { c.stroke(body, with: .color(edge), lineWidth: 0.55) }
+        var sepals = Path()
+        for side in [-1.0, 1.0] {
+            sepals.move(to: foot)
+            sepals.addQuadCurve(to: CGPoint(x: side * w * 0.9, y: -h * 0.1), control: CGPoint(x: side * w * 1.1, y: h * 0.25))
+            sepals.addQuadCurve(to: foot, control: CGPoint(x: side * w * 0.3, y: h * 0.1))
+            sepals.closeSubpath()
+        }
+        c.fill(sepals, with: .color(ink.stemYoung.opacity(0.85)))
     }
 
     /// Everything drawn in `draw` as one layer under one soft shadow, so leaves over the stem cast none on it. The
@@ -422,26 +449,53 @@ enum PlantPen {
         }
     }
 
-    /// The vine across a bar (`PTVineBar`), `height` tall with its stem along the middle.
-    static func barVine(_ context: GraphicsContext, width: Double, height: Double, fraction: Double, ink: PlantInk) {
-        guard width > 12 else { return }
-        let track = VineGeometry.barTrack(width: width, midY: height / 2, inset: 3, amplitude: 0.9, wavelength: 62)
-        let nodes = stride(from: 9.0, to: max(track.total - 6, 9), by: 19).map { $0 / max(track.total, 1) }
-        let f = min(max(fraction.isFinite ? fraction : 0, 0), 1)
-        let done = f >= 0.999
-        shadowed(context, ink: ink, radius: 0.6, y: 0.5) { c in
-            if !done { seeds(c, VineGeometry.trail(on: track, from: f, spacing: 4.6), radius: 0.85, ink: ink) }
-            guard f > 0.002 else { return }
-            stem(c, track: track, to: f, base: 2.6, tip: 1.3, ink: ink)
-            for leafAt in VineGeometry.leaves(on: track, nodes: nodes, progress: f,
-                                              maturity: min(0.3, 40 / max(track.total, 1)),
-                                              spread: 0.85, lowerSpread: 0.85, lowerScale: 1) {
-                leaf(c, at: leafAt.point, angle: leafAt.angle, length: 8 * leafAt.size, young: leafAt.size < 0.72, ink: ink)
+    /// The vine across a bar (`PTVineBar`, the player's bar), laid out by `VineGeometry.BarLayout`: a soft light
+    /// where it is growing; the thread it will climb, with the seeds and the closed buds along it; its tendrils and
+    /// stem; then, standing off it and casting their shadow further, its leaves, the blossoms it has opened at the
+    /// marks it has passed, and its young tip — or, grown all the way, its bloom. The player's bar brings its own
+    /// thread, and its knob is the tip.
+    static func barVine(_ context: GraphicsContext, plan: VineGeometry.BarLayout, fraction: Double, ink: PlantInk,
+                        thread: (width: Double, colour: Color)? = nil, tip: Bool = true) {
+        guard plan.width > 12 else { return }
+        let p = min(max(fraction.isFinite ? fraction : 0, 0), 1)
+        let done = plan.done(p), head = plan.tip(progress: p)
+        if tip, !done, p > 0.01 {
+            let r = plan.leafLength * 1.3
+            context.fill(Path(ellipseIn: CGRect(x: head.point.x - r, y: head.point.y - r, width: r * 2, height: r * 2)),
+                         with: .radialGradient(Gradient(colors: [ink.youngTip.opacity(0.5), ink.youngTip.opacity(0)]),
+                                               center: cg(head.point), startRadius: 0, endRadius: r))
+        }
+        let strand = thread ?? (width: 0.6, colour: ink.seed.opacity(0.4))
+        shadowed(context, ink: ink, radius: 0.7, y: 0.9) { c in
+            let ahead = plan.thread(progress: p)
+            if ahead.count > 1 {
+                c.stroke(line(ahead), with: .color(strand.colour),
+                         style: StrokeStyle(lineWidth: strand.width, lineCap: .round, lineJoin: .round))
+            }
+            seeds(c, plan.seeds(progress: p), radius: 0.85, ink: ink)
+            for blossom in plan.blossoms(progress: p) where blossom.open == 0 {
+                bud(c, at: blossom.centre, size: blossom.size, ink: ink)
+            }
+            guard p > 0.002 else { return }
+            for curl in plan.tendrils(progress: p) { tendril(c, curl, width: 0.95, ink: ink) }
+            stem(c, track: plan.track, to: p, base: plan.stemBase, tip: plan.stemTip, ink: ink)
+            let feeler = tip ? plan.feeler(progress: p) : []
+            if feeler.count > 1 { tendril(c, feeler, width: 0.75, ink: ink) }
+        }
+        guard p > 0.002 else { return }
+        shadowed(context, colour: ink.liftShadow, radius: 1, x: 0.6, y: 1.2) { c in
+            for leafAt in plan.leaves(progress: p) {
+                leaf(c, at: leafAt.point, angle: leafAt.angle, length: leafAt.length, young: leafAt.young, ink: ink,
+                     breadth: leafAt.breadth)
+            }
+            for blossom in plan.blossoms(progress: p) where blossom.open > 0 {
+                bloom(c, at: blossom.centre, size: blossom.size, edged: ink.edge != nil, depth: ink.depth,
+                      open: blossom.open)
             }
             if done {
-                bloom(c, at: track.point(at: 1) - Point(3, 0), size: 11, edged: ink.edge != nil, depth: ink.depth)
-            } else if f > 0.01 {
-                shoot(c, at: track.point(at: f), tangent: track.tangent(at: f), length: 3.8, ink: ink)
+                bloom(c, at: plan.bloom.centre, size: plan.bloom.size, edged: ink.edge != nil, depth: ink.depth)
+            } else if tip, p > 0.01 {
+                shoot(c, at: head.point, tangent: head.heading, length: plan.leafLength * 0.48, ink: ink)
             }
         }
     }
@@ -605,10 +659,12 @@ struct BookVine: View, Animatable {
     }
 }
 
-/// How far something has come — a book, a download, a goal, a badge — as a vine growing along the line: leaves as
-/// it passes each node, two young ones at its tip, seeds the rest of the way and a bloom when it gets there. It takes
-/// the 6 points of a bar in a layout and lets its leaves reach a little above and below it. It grows from nothing the
-/// first time it shows and grows on to each new place. On a pour (`onHero`) it is white.
+/// How far something has come — a book, a download, a goal, a badge — as a vine growing along the line
+/// (`VineGeometry.BarLayout`): leaves as it passes each node, no two alike, a tendril curling off now and then, a bud
+/// at each quarter that blossoms once it is passed, two young leaves at its tip in a soft light, seeds on a fine
+/// thread the rest of the way and a bloom when it gets there. It takes the 6 points of a bar in a layout and lets its
+/// leaves and flowers reach above and below it. It grows from nothing the first time it shows and grows on to each
+/// new place. On a pour (`onHero`) it is white.
 struct PTVineBar: View {
     let fraction: Double
     var onHero = false
@@ -625,7 +681,7 @@ struct PTVineBar: View {
             .frame(height: 6)
             .overlay {
                 VineBarCanvas(fraction: f, ink: ink ?? (onHero ? .pour : .paper))
-                    .frame(height: 20)
+                    .frame(height: 28)
                     // a place that changes grows on to the new one rather than snapping to it
                     .ptAnimation(.spring(duration: 0.8, bounce: 0.05), value: f)
             }
@@ -654,7 +710,8 @@ private struct VineBarCanvas: View, Animatable {
     var body: some View {
         let f = fraction, ink = ink
         Canvas { context, size in
-            PlantPen.barVine(context, width: Double(size.width), height: Double(size.height), fraction: f, ink: ink)
+            PlantPen.barVine(context, plan: VineGeometry.BarLayout(width: Double(size.width), height: Double(size.height)),
+                             fraction: f, ink: ink)
         }
         .allowsHitTesting(false)
     }
