@@ -266,7 +266,7 @@ enum BMQuestLogChat {
         var next = map
         var onMessage = next[messageID] ?? [:]
         for emoji in Array(onMessage.keys) {
-            var roles = (onMessage[emoji] ?? []).filter { $0 != role }
+            let roles = (onMessage[emoji] ?? []).filter { $0 != role }
             if roles.isEmpty { onMessage.removeValue(forKey: emoji) } else { onMessage[emoji] = roles }
         }
         for emoji in emojis where BMChat.reactionEmoji.contains(emoji) {
