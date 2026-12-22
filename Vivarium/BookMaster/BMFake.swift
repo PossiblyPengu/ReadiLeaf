@@ -133,9 +133,25 @@ enum BMFake {
                   {"id":"bm2","user_book_id":"u4","title":"Chapter 7 · 0:42","progression":0.41,"audio_position":2220,"created_at":"2026-11-21 21:00:00"}]}
     """
 
+    /// The shared room: a message from Sam, the reader's answer and one from Kindred.
+    static let chatJSON = """
+    {"messages":[
+       {"id":41,"user_id":"sam","name":"Sam","body":"Are you reading Moby-Dick?","app":"bookmaster","at":1797854100000},
+       {"id":42,"user_id":"debug","name":"Debug Reader","body":"Yes — the whale is a machine, I think.","app":"vivarium","at":1797854220000},
+       {"id":43,"user_id":"sam","name":"Sam","body":"Ha! Keep going.","app":"kindred","at":1797854340000}
+      ],
+      "me":{"id":"debug","display_name":"Debug Reader"},
+      "partner":{"id":"sam","display_name":"Sam"},
+      "read":{"mine":43,"theirs":42},"unread":0,"complete":true,"typing":0,"questLogRole":"giver"}
+    """
+
+    /// The Goodreads layout's export: one book, for the share sheet and the steps under it.
+    static let goodreadsExport = "Title,Author,ISBN,My Rating,Average Rating,Publisher,Binding,Year Published,Original Publication Year,Date Read,Date Added,Shelves,Bookshelves,My Review,Book Id,ISBN13\r\nMoby-Dick,Herman Melville,0142437247,5,,,Print,,1851,2026-03-10,2024-01-01,read,classics,A whale of a book.,gr1,9780142437247"
+
     /// What a made-up link answers for a route the native pages read; nil for one it has no answer for.
     static func answer(_ path: String, query: [String: String], shelf: [BMShelfRow], together: BMTogether?) -> String? {
         switch path {
+        case "chat": return chatJSON
         case "overview": return overviewJSON
         case "stats": return statsJSON
         case "achievements": return badgesJSON
@@ -146,7 +162,12 @@ enum BMFake {
         case "series-detail": return query["id"] == "s1" ? seriesDetailJSON : nil
         case "quotes": return keptJSON
         case "bookmarks": return bookmarksJSON
-        case "export": return query["format"] == "csv" ? "Title,Author\nMoby-Dick,Herman Melville\n" : #"{"library":[]}"#
+        case "export":
+            switch query["format"] {
+            case "csv": return "Title,Author\nMoby-Dick,Herman Melville\n"
+            case BMGoodreadsExport.format: return goodreadsExport
+            default: return #"{"library":[]}"#
+            }
         case "book": return book(query: query, shelf: shelf)
         default: return nil
         }
@@ -222,6 +243,7 @@ enum BMFake {
     static var shelf: [BMShelfRow] { decode(shelfJSON) ?? [] }
     static var together: BMTogether? { decode(togetherJSON) }
     static var thread: BMThread? { decode(threadJSON) }
+    static var chat: BMChatView? { decode(chatJSON) }
 
     static func decode<T: Decodable>(_ json: String) -> T? {
         try? JSONDecoder().decode(T.self, from: Data(json.utf8))

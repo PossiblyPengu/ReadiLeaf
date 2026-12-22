@@ -25,31 +25,6 @@ func runWebAppsChecks() {
     check("every app has a name and a symbol",
           BMWebApp.allCases.count == 3 && BMWebApp.allCases.allSatisfy { !$0.name.isEmpty && !$0.symbol.isEmpty })
 
-    // ---- the chat, the one BookMaster page still shown as BookMaster's own
-    check("the chat is its own page, already alone, so is not asked again — only for a close button the app catches",
-          BMWebTab.chat.url.absoluteString == "https://bookmaster.pages.dev/embed/chat?close=vivarium")
-    check("the chat page is known by its address, whatever it is asked",
-          BMWebPolicy.isChat(BMWebTab.chat.url) && BMWebPolicy.isChat(u("https://bookmaster.pages.dev/embed/chat/"))
-          && !BMWebPolicy.isChat(u("https://bookmaster.pages.dev/chat"))
-          && !BMWebPolicy.isChat(u("https://bookmaster.pages.dev/login?next=/embed/chat"))
-          && !BMWebPolicy.isChat(u("https://example.com/embed/chat")))
-    check("only the chat's own word that it has a header with a close hides the app's bar",
-          BMWebPolicy.announcesOwnClose(["type": "chat-header"] as [String: Any])
-          && !BMWebPolicy.announcesOwnClose(["type": "something else"] as [String: Any])
-          && !BMWebPolicy.announcesOwnClose("chat-header")
-          && !BMWebPolicy.announcesOwnClose([String: Any]())
-          && BMWebPolicy.messageHandler == "vivarium")
-    check("the chat's close address is caught only on BookMaster's own host, over https",
-          BMWebPolicy.isChatClose(u("https://bookmaster.pages.dev/embed/chat/close"))
-          && BMWebPolicy.isChatClose(u("https://BookMaster.pages.dev/embed/chat/close/"))
-          && !BMWebPolicy.isChatClose(u("http://bookmaster.pages.dev/embed/chat/close"))
-          && !BMWebPolicy.isChatClose(u("https://example.com/embed/chat/close"))
-          && !BMWebPolicy.isChatClose(u("https://bookmaster.pages.dev/embed/chat"))
-          && !BMWebPolicy.isChatClose(BMWebTab.chat.url))
-    check("the chat is the only web page left, on BookMaster's own host and in its own part of it",
-          BMWebTab.allCases == [.chat]
-          && BMWebTab.chat.url.host == "bookmaster.pages.dev" && BMWebApp.app(for: BMWebTab.chat.url) == .bookmaster)
-
     // ---- where a notice goes
     // the paths the suite really sends: Kindred's are relative to its folder, Quest Log's already carry theirs
     check("Kindred's notice paths are under /kindred",

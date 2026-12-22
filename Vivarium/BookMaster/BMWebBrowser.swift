@@ -1,8 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// One of the suite's web apps — or one of BookMaster's pages as a tab — kept alive so switching away and back
-/// finds it where it was left.
+/// One of the suite's web apps — kept alive so switching away and back finds it where it was left.
 ///
 /// The three share one persistent website data store, so a sign-in survives closing the app. What
 /// the page may show, and where everything else goes, is `BMWebPolicy` (pure, Linux-checked).
@@ -24,14 +23,6 @@ final class BMWebPage {
     var downloadError: String?
     /// A link in this page that belongs to another app: the browser switches to it.
     @ObservationIgnored var onSwitch: ((BMWebApp, URL) -> Void)?
-    /// The page's own close button was pressed (the chat's, which leaves for `BMWebPolicy.isChatClose`): whatever
-    /// shows the page closes it. Nil where nothing does — the address is then let through, and is the chat again.
-    @ObservationIgnored var onClose: (() -> Void)?
-    /// The page has drawn its own header with a close button, and said so (BookMaster's chat posts it,
-    /// `BMWebPolicy.announcesOwnClose`). Until it has, whatever shows the page keeps a way back of its own — a page
-    /// that never says it (an older one, an error) can never leave the reader without one. Cleared when the page
-    /// goes anywhere else.
-    var hasOwnClose = false
     /// The colour the page asks to be framed in (its `<meta name="theme-color">`), nil while it names none: what a
     /// screen that hides its own bar paints the status bar's strip and the home indicator's in, so the page runs to the
     /// edges instead of stopping at a white or black band.
@@ -51,8 +42,6 @@ final class BMWebPage {
         configuration.allowsInlineMediaPlayback = true
         // sites can tell it is Vivarium Reader asking
         configuration.applicationNameForUserAgent = "Vivarium"
-        // what a page tells the app (window.webkit.messageHandlers.vivarium)
-        configuration.userContentController.add(delegate, name: BMWebPolicy.messageHandler)
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.allowsBackForwardNavigationGestures = false
         view.isOpaque = false
@@ -153,15 +142,12 @@ final class BMWebPage {
     func goForward() { webView.goForward() }
 }
 
-/// The three apps' pages for the browser, and BookMaster's pages as tabs, made as they are first wanted.
+/// The three apps' pages for the browser, made as they are first wanted.
 @Observable @MainActor
 final class BMWebPages {
     static let shared = BMWebPages()
 
     @ObservationIgnored private var pages: [BMWebApp: BMWebPage] = [:]
-    @ObservationIgnored private var tabs: [BMWebTab: BMWebPage] = [:]
-    /// What a tab does with a link into Kindred or Quest Log: open it in the browser (set by the app's root).
-    @ObservationIgnored var onLeaveTab: ((BMWebApp, URL) -> Void)?
     /// The one on screen.
     @ObservationIgnored var visible: BMWebApp?
     /// What to do with a link into another of the apps: set by the browser on screen, applied to every page.
@@ -186,38 +172,27 @@ final class BMWebPages {
         return page
     }
 
-    /// BookMaster's page for a tab: its own web view, opened on that page, which stays where it was left.
-    func tab(_ tab: BMWebTab) -> BMWebPage {
-        if let page = tabs[tab] { return page }
-        let page = BMWebPage(app: .bookmaster, home: tab.url)
-        page.onSwitch = { [weak self] target, url in self?.onLeaveTab?(target, url) }
-        tabs[tab] = page
-        return page
-    }
-
     /// Low on memory: let go of the pages nobody is looking at; they are made and loaded again when wanted.
     private func shed() {
         for (app, page) in pages where app != visible && page.webView.window == nil { pages[app] = nil }
-        for (tab, page) in tabs where page.webView.window == nil { tabs[tab] = nil }
     }
 
     /// Forget every sign-in and everything the sites stored. The pages stay — a browser on screen is
     /// still showing one — but start over: the one in view at its front door, the others when next opened.
+    /// Quest Log's unlocked room belongs to the reader who signed out: its passphrase and role go too.
     func clearSignIns() async {
         let store = WKWebsiteDataStore.default()
         await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
         for page in pages.values { page.unload() }
-        for page in tabs.values { page.unload() }
         if let visible, let page = pages[visible], page.webView.window != nil { page.open() }
-        // a tab on screen starts over at its page (BookMaster's sign-in, now)
-        for page in tabs.values where page.webView.window != nil { page.open() }
+        BMQuestLogVault.clear()
     }
 }
 
 /// What the web view asks of the app: what it may show, what to hand to iOS, the page's own
 /// dialogs, and a download it cannot display.
 @MainActor
-final class BMWebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+final class BMWebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     weak var page: BMWebPage?
     private var destinations: [ObjectIdentifier: URL] = [:]
 
@@ -230,10 +205,6 @@ final class BMWebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         let mainFrame = action.targetFrame?.isMainFrame ?? true
-        if mainFrame, BMWebPolicy.isChatClose(url), let close = page?.onClose {
-            close()
-            return .cancel
-        }
         switch BMWebPolicy.decide(url, mainFrame: mainFrame) {
         case .block:
             return .cancel
@@ -297,20 +268,6 @@ final class BMWebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         page?.failure = nil
-        // the chat again (a pull to refresh) says so again as it is drawn; anywhere else has not said it
-        if !(webView.url.map(BMWebPolicy.isChat) ?? false) { page?.hasOwnClose = false }
-    }
-
-    // MARK: What the page says
-
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        // only the page itself, on BookMaster's own host — not a frame inside it
-        let origin = message.frameInfo.securityOrigin
-        guard message.frameInfo.isMainFrame, origin.protocol == "https",
-              origin.host.lowercased() == BMLinkURL.bookMasterHost,
-              BMWebPolicy.announcesOwnClose(message.body)
-        else { return }
-        page?.hasOwnClose = true
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

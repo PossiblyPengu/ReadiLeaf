@@ -1,25 +1,28 @@
 import SwiftUI
 
 /// Find a Book — BookMaster's search and discovery, drawn as a page of the almanac: the catalogues (Hardcover first,
-/// then Open Library and Apple Books, through `CatalogueSearch`, as BookMaster's own search goes), a barcode, and
-/// before anything is typed what to look for — the other reader's loved finishes, and the authors and subjects of this
-/// shelf. A hit already on the shelf opens its page; any other goes on a shelf from here.
+/// then Open Library and Apple Books, through `CatalogueSearch`, as BookMaster's own search goes), a barcode, a
+/// Goodreads or StoryGraph export (`BMImportView`), and before anything is typed what to look for — the other
+/// reader's loved finishes, and the authors and subjects of this shelf. A hit already on the shelf opens its page;
+/// any other goes on a shelf from here.
 struct BMFindPage: View {
     @State private var query = ""
     @State private var reply: CatalogueReply?
     @State private var searching = false
     @State private var picks: BMPicks?
     @State private var scanning = false
+    @State private var importing = false
     @State private var adding: Set<String> = []
     private let bookMaster = BookMaster.shared
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        BMPageScroll(chapter: .find, title: "Find a Book", deck: "Search the catalogues, or scan a barcode.",
+        BMPageScroll(chapter: .find, title: "Find a Book", deck: "Search the catalogues, scan a barcode, or import from Goodreads.",
                      refresh: loadPicks) {
             if trimmed.isEmpty {
                 scanRow
+                importRow
                 if let picks { discover(picks) }
             } else {
                 results
@@ -31,6 +34,7 @@ struct BMFindPage: View {
         .fullScreenCover(isPresented: $scanning) {
             BMScanView { code in query = code }
         }
+        .sheet(isPresented: $importing) { BMImportView() }
     }
 
     private func loadPicks() async {
@@ -78,6 +82,32 @@ struct BMFindPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+    }
+
+    /// BookMaster's Goodreads and StoryGraph import: a whole library brought across from an export.
+    private var importRow: some View {
+        Button { importing = true } label: {
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    PTIconTile(systemImage: "tray.and.arrow.down.fill", size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Import from Goodreads").font(.ptSerif(.headline))
+                        Text("Bring a whole library across from Goodreads or StoryGraph")
+                            .font(.caption).foregroundStyle(Color.ptMuted)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.ptMuted.opacity(0.7))
+                }
+                .padding(.vertical, 10)
+                BMRule()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityHint("Choose the CSV export in Files")
     }
 
     @ViewBuilder

@@ -245,8 +245,8 @@ final class AppRouter {
             // is (a `/link/…` hand-off, a page BookMaster adds later) is BookMaster's own page over the app.
             switch BMRoute.of(url) {
             case .chat:
+                // the chat — the shared room and Quest Log's locked one — is drawn natively
                 showChat = true
-                if BMWebPolicy.isChat(url) { BMWebPages.shared.tab(.chat).open(BMWebNav.embedded(url)) }
             case let .page(page):
                 showBookMaster(page)
             case let .book(pin):

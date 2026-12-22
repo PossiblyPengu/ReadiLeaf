@@ -47,6 +47,17 @@ describe("/api/bookmaster/<path>", () => {
     expect(upstream.mock.calls[1][0].toString()).toBe("https://bookmaster.pages.dev/api/push/key");
   });
 
+  it("carries the chat's typing and reaction routes too", async () => {
+    await call("chat-typing", { body: '{"username":"reader","typing":true}' });
+    await call("chat-react", { body: '{"username":"reader","id":4,"emoji":"❤️","on":true}' });
+    expect(upstream.mock.calls[0][0].toString()).toBe(
+      "https://bookmaster.pages.dev/api/vivarium/chat-typing"
+    );
+    expect(upstream.mock.calls[1][0].toString()).toBe(
+      "https://bookmaster.pages.dev/api/vivarium/chat-react"
+    );
+  });
+
   it("refuses a route that is not on the list, without asking anyone", async () => {
     expect((await call("secrets")).status).toBe(404);
     // a second segment is not a route either, however it is shaped

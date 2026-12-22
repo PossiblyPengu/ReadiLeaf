@@ -85,8 +85,7 @@ struct RootView: View {
                 intents.request = nil
                 handle(request)
             }
-            // where a link out of a BookMaster tab goes (Kindred, Quest Log), and where presence says you are
-            .onAppear { BMWebPages.shared.onLeaveTab = { [router = self.router] app, url in router.browser = BMWebLaunch(app: app, url: url) } }
+            // where presence says you are
             .onChange(of: router.tab, initial: true) { _, _ in sayWhere() }
             .onChange(of: router.bmPage) { _, _ in sayWhere() }
             // a book opening from its page: its window goes up over everything, and goes once it is over

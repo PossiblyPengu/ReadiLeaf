@@ -55,8 +55,11 @@ A native SwiftUI app (iOS 17+) built on the [Readium](https://readium.org) toolk
   **book** (stars, status, sittings, quotes, bookmarks and the shared thread, with notes further on sealed until you ask),
   **Together** (the other reader, suggestions you accept or turn down right there, their shelf), **Progress** (level, figures,
   goals you set and remove, the last 30 days, badges, and this phone's own reading time), **Find a Book** (the catalogues, a
-  barcode, the other reader's favourites), **Series**, **Wrapped** and **Profile** (your name, all your quotes and bookmarks, CSV/JSON export).
-  Only the chat is still BookMaster's own page, because Quest Log's encrypted room lives inside it. Unlinked, the tab offers the link.
+  barcode, the other reader's favourites), **Series**, **Wrapped**, **Profile** (your name, all your quotes and bookmarks, CSV, Goodreads or JSON export)
+  and the **chat** — the shared room and Quest Log's own locked room, both drawn natively, with "Seen", typing, reactions and deleting your own messages. Quest Log's room asks for its passphrase on the phone and keeps it only until the room is locked or you sign out; its messages are opened here, never held by BookMaster.
+  Goodreads and StoryGraph exports import from Find a Book: choose the CSV file in Files — it is parsed on the phone, and the file never leaves it — see what it holds before anything is saved (the total, what is new, what is already on the shelf and on each shelf, and a few samples), then "Import N" shelves the rows through the bridge, reports what was imported, the duplicates and any new badges, refreshes the shelf and the tab, and fills in the covers, blurbs and genres the export lacked through the app's lookup.
+  The shelf goes the other way too, from Profile: Goodreads saves BookMaster's web file in the layout Goodreads' importer reads and offers it to the share sheet, with numbered steps beneath to upload it there — Open Goodreads opens its Import and Export page, and Download Again makes the file afresh; the CSV and JSON archive stay as they were.
+  Unlinked, the tab offers the link.
 - **Siri, Shortcuts and Spotlight:** "Continue reading in Vivarium Reader", "Open *Dune* in Vivarium Reader"; every book is a Spotlight result (switch it off in Settings)
 - **Home Screen quick actions:** press and hold the app icon — continue the book you're in, open one of the others you have going, or add books
 - **Backup:** export the whole library to one zip and restore it here — also restores a backup made by the old web app (the format is in `docs/backup-format.md`)

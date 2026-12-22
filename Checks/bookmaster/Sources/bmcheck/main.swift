@@ -192,6 +192,8 @@ func runData() async {
     runCatalogueEditChecks()
     runShelfChecks()
     runChatChecks()
+    runImportChecks()
+    runExportChecks()
     runWebAppsChecks()
     runDeepLinkChecks()
     runInboxChecks()

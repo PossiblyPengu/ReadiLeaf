@@ -9,8 +9,8 @@ import Foundation
 
 /// The BookMaster tab's pages, each once, in the order the tab's one menu lists them — the chapters of the reading
 /// year, as BookMaster's own five-place nav (Today, Library, Find, Progress, Together) are with Series, Wrapped and
-/// Profile beside them. Every one is drawn here; only the chat is still BookMaster's own page (`BMChatScreen`), because
-/// Quest Log's room in it is Quest Log's encrypted page and the app holds no keys.
+/// Profile beside them. Every one is drawn here; the chat is its own native screen (`BMChatScreen`) for both its
+/// rooms — the shared one, and Quest Log's locked one, which asks for its passphrase and opens its words on the phone.
 enum BMPage: String, CaseIterable, Identifiable, Hashable {
     case today, shelf, together, progress, find, series, wrapped, profile
 

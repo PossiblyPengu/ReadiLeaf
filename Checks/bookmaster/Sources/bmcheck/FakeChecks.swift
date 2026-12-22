@@ -33,6 +33,15 @@ func fakeBookMasterChecks() {
               && thread?.comments.first { $0.id == "c3" }?.userId == "debug",
           "\(thread?.comments.count ?? -1) notes")
 
+    let chat = BMFake.chat
+    check("the fake chat decodes: Sam's, the reader's and one from Kindred, with the reader's last message seen",
+          chat?.messages.count == 3 && chat?.partner?.displayName == "Sam"
+              && chat?.me.id == "debug" && chat?.messages.first?.userId == "sam"
+              && chat?.messages.last?.app == "kindred"
+              && chat?.read.theirs == 42 && chat?.complete == true && chat?.typing == 0
+              && chat?.questLogRole == "giver",
+          "\(chat?.messages.count ?? -1) messages")
+
     // the native pages' answers, as the client decodes them
     func answer<T: Decodable>(_ path: String, _ query: [String: String] = [:], as: T.Type = T.self) -> T? {
         guard let json = BMFake.answer(path, query: query, shelf: shelf, together: together) else { return nil }

@@ -461,3 +461,100 @@ enum BMShelfStatus: String, CaseIterable, Identifiable {
 // MARK: - Up next
 
 // MARK: - Goodreads import
+
+/// What `POST /import` answers before writing anything (`preview: true`): how many rows the export holds,
+/// how many are already on the shelf, how many are new, the shelf each will land on and a few samples.
+struct BMImportPreview: Decodable, Hashable {
+    struct Sample: Decodable, Hashable {
+        var title: String
+        var author: String
+        var status: String
+        var rating: Int?
+
+        init(title: String, author: String, status: String, rating: Int? = nil) {
+            self.title = title
+            self.author = author
+            self.status = status
+            self.rating = rating
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: BMKey.self)
+            title = c.string("title") ?? ""
+            author = c.string("author") ?? ""
+            status = c.string("status") ?? "want_to_read"
+            rating = c.int("rating")
+        }
+    }
+
+    var total: Int
+    var alreadyHave: Int
+    var willAdd: Int
+    var byStatus: [String: Int]
+    var sample: [Sample]
+
+    init(total: Int, alreadyHave: Int, willAdd: Int, byStatus: [String: Int] = [:],
+         sample: [Sample] = []) {
+        self.total = total
+        self.alreadyHave = alreadyHave
+        self.willAdd = willAdd
+        self.byStatus = byStatus
+        self.sample = sample
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BMKey.self)
+        total = c.int("total") ?? 0
+        alreadyHave = c.int("alreadyHave") ?? 0
+        willAdd = c.int("willAdd") ?? max(0, total - alreadyHave)
+        byStatus = c.one("byStatus", as: [String: Int].self) ?? [:]
+        sample = c.list("sample")
+    }
+
+    /// The shelves the preview counts, in BookMaster's own shelf order — each with its label and count.
+    var shelves: [(status: BMShelfStatus, count: Int)] {
+        var out: [(status: BMShelfStatus, count: Int)] = []
+        for status in BMShelfStatus.allCases {
+            let count = byStatus[status.rawValue] ?? 0
+            if count > 0 { out.append((status, count)) }
+        }
+        return out
+    }
+}
+
+/// What `POST /import` answers once the rows are shelved: what was imported, what was already on the
+/// shelf, how many rows there were, and any badges it earned — named when the bridge names them (ids from
+/// a bridge from before that does not, which the app looks up in the badge wall).
+struct BMImportReply: Decodable, Hashable {
+    var imported: Int
+    var duplicates: Int
+    var alreadyHave: Int
+    var total: Int
+    /// Badges the bridge named (its `{id, name, icon}` objects).
+    var newAchievements: [BMAchievement]
+    /// Badge ids from a bridge that names only those.
+    var achievementIDs: [String]
+
+    init(imported: Int, duplicates: Int, alreadyHave: Int, total: Int,
+         newAchievements: [BMAchievement] = [], achievementIDs: [String] = []) {
+        self.imported = imported
+        self.duplicates = duplicates
+        self.alreadyHave = alreadyHave
+        self.total = total
+        self.newAchievements = newAchievements
+        self.achievementIDs = achievementIDs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BMKey.self)
+        imported = c.int("imported") ?? 0
+        duplicates = c.int("duplicates") ?? 0
+        alreadyHave = c.int("alreadyHave") ?? 0
+        total = c.int("total") ?? 0
+        newAchievements = c.list("newAchievements", of: BMAchievement.self)
+        achievementIDs = newAchievements.isEmpty ? c.list("newAchievements", of: String.self) : []
+    }
+
+    /// How many badges the import earned, whether this bridge named them or only numbered them.
+    var badgeCount: Int { max(newAchievements.count, achievementIDs.count) }
+}

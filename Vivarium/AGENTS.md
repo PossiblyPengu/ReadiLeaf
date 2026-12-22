@@ -838,31 +838,67 @@ day early in the US), and the update feeds are read too, so a build the source m
   `BMChatScreen`; only an address none of these is (a `/link/…` hand-off, a page BookMaster adds later) opens BookMaster's own page
   over the app (`router.browser`). With `-PTDebugLinked 1`, `BMFake.answer` gives every read a fixture (`Checks` decodes each one), and
   `-PTDebugScreen today|shelf|together|progress|find|series|seriesdetail|wrapped|profile|badges|kept|bmbook` photographs them.
-  **The chat is the one page that stays BookMaster's own** (`BMWebTab.chat`, the only case left): Quest Log's room in it is Quest Log's
-  encrypted page and the app holds no keys or cipher. Unlinked, the tab shows `BMLinkPrompt`. The bar is the same on every page: the
-  bell (pushes the notifications), Kindred/Quest Log (not BookMaster — this is it), the contents and the chapters as the title (a menu, with
-  Chat at its foot), Settings.
+  **The chat is drawn natively** (`BMChatScreen.swift`; Dec 2026): the shared room's messages, the box to write in, what a
+  held message offers and "Seen" are the app's own (`BMChat.swift`, Linux-checked); Quest Log's locked room is drawn there
+  too (`BMQuestLogRoomView`, `BMQuestLogRoom.swift`). Unlinked, the chat shows `BMLinkPrompt`. The bar is the same on every page: the
+  bell (pushes the notifications), Kindred/Quest Log (not BookMaster — this is it), the contents and the chapters as the title
+  (a menu, with Chat at its foot), Settings.
   A link out of a page into Kindred or Quest Log opens that app full screen (`router.browser`, `BMWebBrowserScreen`), as do notices and
   `vivarium-personal://open`. A new BookMaster page is a `BMPage` case, its route call in `BookMasterPages.swift`, its shapes in `BMNative.swift`
   with a fixture in `BMFake` and a decode check, and its view — not a web view. `BMDot` (`BMDot.swift`) is the notification dot.
-- Chat: the suite's one shared room and Quest Log's own are BookMaster's chat page (`/embed/chat?close=vivarium`, with its two rooms), shown
-  full screen by `BMChatScreen` (`BMWebTabs.swift`) — reached from the floating chat button below, and from a chat notice. Once the page is on
-  screen and has said so — it posts `{type: "chat-header"}` to `window.webkit.messageHandlers.vivarium` (`BMWebPolicy.announcesOwnClose`,
-  `BMWebPage.hasOwnClose`) — its own header (name, status, the room switch, an X) is the only one, as in Kindred and Quest Log. Until then (loading,
-  a failure, an older page that never says it, a sign-in) the app's bar stays, so the chat can never be left without a way out. With the
-  bar hidden, the strips above and below the page (status bar, home indicator) wear the page's `theme-color` (`BMWebPage.pageColor`, KVO on
-  `WKWebView.themeColor`) — the app's paper there was a white or black band against a page of the other colour. The X leaves for `/embed/chat/close`,
-  which `BMWebDelegate` catches (`BMWebPolicy.isChatClose`, `BMWebPage.onClose`) and never loads: the screen closes. Quest Log's room inside it is Quest Log's
-  own page (`/quest-log/?embed=chat`, framed same-origin), so it asks for its passphrase itself and is the same screen as in Quest Log and
-  BookMaster; the app holds no keys and no cipher. Receipts, typing and reactions are those apps' business. `BMChat` (pure, Linux-checked) is what
-  is left here: the feed's `bookmaster:chat:<id>` notice that says a message waits (`BMChat.unreadNotice`), which the dot on the button shows and
-  opening the chat clears (`Notifier.chatUnread` / `noteChatOpened`, also called while the chat is open so a message that arrives is read as it
-  comes). Unlinking, or signing out of the web apps, clears the web sign-ins (`BMWebPages.clearSignIns`), Quest Log's unlocked room among them.
+- Chat (`BMChatScreen.swift`; pure rules in `BMChat.swift`, Linux-checked): the shared room is drawn natively — messages oldest first
+  with the newest at the foot, earlier pages loaded above (`BMChat.replaceNewest` / `prependOlder`), the box to send in, "Seen" or
+  "Sent" under the last thing you said, the typing line while the other reader types, emoji reactions (the five, from a message's hold
+  menu and under its bubble) and deleting your own message. New messages arrive while it is open (`fetchChat`, every five seconds
+  while the app is active; a look is never queued). Its rules are pure and Linux-checked: `BMChat.rows` for days, bursts and stamps,
+  `BMChat.reactions` / `toggled` for the five, `capped` for 2,000 UTF-16 units, and the feed's `bookmaster:chat:<id>` notice that says
+  a message waits (`BMChat.unreadNotice`, which the dot on the button shows and opening the chat clears — `Notifier.chatUnread` /
+  `noteChatOpened`, also called while the chat is open so a message that arrives is read as it comes). Its writes go through the
+  bridge's `chat`, `chat-read`, `chat-remove`, `chat-typing` and `chat-react` routes (`BookMasterPages.swift`). Its room switch keeps
+  Quest Log's locked room (`BMQuestLogRoomView.swift`; model and client in `BMQuestLogRoom.swift`, pure rules in `BMQuestLogChat.swift`,
+  cipher in `BMQuestLogCrypto.swift` — Linux-checked): the passphrase step when the Keychain (`BMQuestLogVault`, this device only) holds
+  none, a role step when BookMaster's chat answer (`questLogRole`) names none, then the room — its messages oldest first, opened on the
+  phone and sent sealed through Quest Log's API at `bookmaster.pages.dev/quest-log/api` (`chat`, `reactions` and `heartbeat`, every five
+  seconds while open; typing every three; "Seen" reported as the newest message read). The recipe is Quest Log's own (`src/js/chat.js`,
+  `chat-view.js`, `utils.js`): PBKDF2-HMAC-SHA256 100,000 rounds, salts `quest-log-auth-v1` (Bearer token, lower-case hex) and
+  `quest-log-chat-salt-v1` (AES-GCM 256, 12-byte IV, base64 ciphertext + tag), checked by `BMQuestLogCrypto.selfTest()`; a row this key
+  cannot open says "This one can’t be opened here", a sent message the room's answer lacks is posted again for about 90 s (the chat is
+  one read-modify-write value), and BookMaster never holds the room's words. The chat header's lock (`lock`) stops typing and forgets the
+  passphrase and role; web-app sign-out (`BMWebPages.clearSignIns`) and unlink or a dead link (`resetAccountCaches`) clear the Keychain
+  too. Reached from the floating chat button below, from a chat notice, from Profile's Chat
+  row and from a link (`AppRouter.present`, `BMRoute`). Unlinking, or signing out of the web apps, clears the web sign-ins
+  (`BMWebPages.clearSignIns`), Quest Log's passphrase among them.
   The chat is also one tap from anywhere but the reader and the audiobook's full player: `BMChatButtonLayer` (`BMChatButtonView.swift`) is a draggable round button laid
   over the whole shell in `RootView`, opening the chat as a full-screen page (`router.showChat`, `.fullScreenCover`) — a sheet read as a pop-up. When it shows and where it rests are pure
   (`BMChatButton`, Linux-checked); it steps aside over the reader (`router.readerOpen`), over the full player (`router.playerOpen`, whose tools sit where it
   rests) and over any screen marked `.hidesChatButton()`;
   Settings → Chat & web apps turns it off. Gestures and accessibility go on the small face *before* `.position`, or they stand over the whole screen.
+- Goodreads and StoryGraph import (`BookMaster/BMImportView.swift`; the pure parser in `BookMaster/BMImport.swift`, Linux-checked; the
+  bridge writes and the lookup fill in `BookMaster/BookMasterImport.swift`; the preview and import answers in `BookMasterModels.swift`):
+  Find a Book's "Import from Goodreads" row presents the flow. The CSV is picked in Files (`DocumentPicker`, a copy thrown away after
+  reading — the file never leaves the phone), decoded as UTF-8 or UTF-16 (`BMImport.text`) and parsed here with BookMaster's own rules
+  (`functions/_lib/csv.ts`: columns by header name, Goodreads' `Exclusive Shelf`/`Shelves` and StoryGraph's `Read Status` mapped to
+  BookMaster's shelves, `="…"` guards, `<br/>` reviews, Read Count, dates, ISBN and shelves/tags as genres, a row without a title or author
+  skipped with why; `BMImport.problem` says why a file cannot be read). The parsed rows go to the bridge's `import`
+  (`POST /vivarium/import`) twice: with `preview: true` for the counts (`total`, `alreadyHave` — by Goodreads id, or by title and author
+  for StoryGraph rows, `willAdd`, `byStatus`, five samples), writing nothing until "Import N" — and then to shelve them, answering
+  `imported`, `duplicates` and any badges (`checkAndAwardAchievements`' ids, hydrated through `namedAchievements`; a bridge that names
+  only ids is looked up in the badge wall by `BookMaster.badges(for:)`). The import refreshes the shelf and the tab (`pullShelf`), then
+  `BookMaster.fillImported` fills what the export lacked on the rows that landed new — three at a time through
+  `MetadataLookup.sureMatch`, pushing the blurb and genres with `pushCatalogueEdit` (`edit-book`) and the jacket (portrait only,
+  `MetadataLookup.jacketImage`) with `pushCover` (`cover`), updating the cached shelf (`noteCatalogueRow`/`noteRowCover`). A file over
+  5 MB or 5,000 rows is refused with BookMaster's own words. The made-up link answers the preview and the import against its fake shelf
+  (`BookMasterClient`'s `debugWrite`).
+- Goodreads export (`BookMaster/BMProfilePage.swift` and `BMGoodreadsExportSteps.swift`; pure `BookMaster/BMGoodreadsExport.swift`,
+  Linux-checked): Profile's "Export your library" has Goodreads beside Spreadsheet (CSV) and BookMaster archive (JSON) — the three go
+  through the bridge's `GET /vivarium/export` (`BookMaster.export(csv:)` / `exportGoodreads()` in `BookMasterPages.swift`), where
+  `format=goodreads` answers BookMaster's web file (`goodreadsExport` in `functions/_lib/goodreads-export.ts`, its headers and
+  layout) and CSV and JSON stay as they were. The Goodreads file is saved as `bookmaster-goodreads-YYYY-MM-DD.csv` (the day in UTC,
+  the web file's own name) in the app's temporary folder and offered to the share sheet (Files, AirDrop, another app); beneath the
+  buttons `BMGoodreadsExportSteps` shows the numbered steps while the file is there — "Download Again" makes it again, "Open
+  Goodreads" opens `goodreads.com/review/import` (its Import and Export page) in Safari, and the last step says how to upload it
+  there. The made-up link answers `export?format=goodreads` with a Goodreads-layout file that reads back through `BMImport`
+  (`BMFake.goodreadsExport`).
 - Settings (`Settings/SettingsView.swift`) is a short list of topics, each its own page (`SettingsDestination`), not one long form.
   At the top is the account card (`SettingsAccountRow`: who is linked and whether it syncs, or what linking gives) opening the
   BookMaster page, with Chat & web apps under it once linked. Then General (Appearance as an inline menu — no page for one
@@ -882,10 +918,11 @@ day early in the US), and the update feeds are read too, so a build the source m
   from CI with `--branch=main`; without that the deploy lands as a *preview* and the bridge in production silently stays old — the app then
   answers "Unknown bridge route" for anything newer than the last real deploy.
 - Web apps in the app (`BMWebApps.swift` is pure and Linux-checked; `BMWebBrowser.swift` is the WebKit layer): BookMaster, Kindred and Quest Log
-  open inside Vivarium Reader — BookMaster's chat as its own screen, and each app full screen from the BookMaster tab's other-apps menu, a notice or a link
-  out of a tab (`router.browser`, one `BMWebBrowserView` with a switch between the three). All three live on
+  open inside Vivarium Reader — each app full screen from the BookMaster tab's other-apps menu, a notice or a link into it
+  (`router.browser`, one `BMWebBrowserView` with a switch between the three). All three live on
   `bookmaster.pages.dev` (BookMaster at the root, `/kindred/`, `/quest-log/`), so one persistent `WKWebsiteDataStore.default()` signs in once for
-  all; Settings → Chat & web apps clears it. One `WKWebView` per app, and one for the chat, is kept alive (`BMWebPages`, shed on a memory warning). `BMWebPolicy.decide` is the
+  all; Settings → Chat & web apps clears it (and forgets Quest Log's room's passphrase). One `WKWebView` per app is kept alive
+  (`BMWebPages`, shed on a memory warning). `BMWebPolicy.decide` is the
   only rule for where a page may go: our host is shown, a link into another of the three switches the browser to that app, every other site, `mailto:`
   and `tel:` go to iOS, and `vivarium-personal://`, `file:`, `javascript:` and plain `http` are refused. The web view needs the app to supply what Safari does:
   JS alert/confirm/prompt panels (without them `confirm()` silently answers no), `target=_blank` links, and `WKDownload` for files a page saves
