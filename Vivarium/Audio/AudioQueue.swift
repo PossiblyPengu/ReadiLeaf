@@ -65,6 +65,12 @@ final class AudioQueue {
         items.removeAll { $0 == id }
     }
 
+    /// The line as BookMaster's Up next has it after a shelf pull: the shelf's audiobooks, in their order. Nothing is
+    /// written back — the line came from BookMaster (`BMShelf.upNextWrite` is what is sent the other way).
+    func apply(_ ids: [UUID]) {
+        if items != ids { items = ids }
+    }
+
     /// The book the line hands over when the finished prompt is answered, minus any that have gone from the library
     /// and the one on stage (it is not waiting behind itself).
     func nextBook(in books: [Book], playing: UUID?) -> Book? {

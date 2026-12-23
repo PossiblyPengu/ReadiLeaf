@@ -237,6 +237,52 @@ enum BMShelf {
     }
 }
 
+/// The audio queue and BookMaster's Up next as one list: the audiobooks in the line and the shelf's rows on
+/// Up next are one order, in both directions.
+extension BMShelf {
+    /// Whether a shelf row is one of the audiobooks the audio queue holds: BookMaster says it is an audiobook, or
+    /// the book on this phone it is is an audiobook.
+    private static func isAudiobook(_ row: BMShelfRow, _ book: Book?) -> Bool {
+        row.isAudio || book?.isAudio == true
+    }
+
+    /// The audio queue BookMaster's Up next asks for on a pull: the shelf's rows on Up next, in their order, as the
+    /// books here they are — the audiobooks only. A row for an ebook, or for a book not on this phone, does not
+    /// enter the queue: it stays on the shelf's Up next line.
+    static func queueOrder(rows: [BMShelfRow], books: [Book]) -> [UUID] {
+        let onPhone = BMShelfView.books(for: rows, in: books)
+        var out: [UUID] = []
+        for row in BMToday.upNext(rows) {
+            guard let book = onPhone[row.userBookId], book.isAudio, !out.contains(book.id) else { continue }
+            out.append(book.id)
+        }
+        return out
+    }
+
+    /// The ids BookMaster's Up next is written for the line here, or nil when BookMaster already holds its
+    /// audiobooks in that order. The ids are each queued book's shelf row, in the line's order, then the rows
+    /// BookMaster still has on Up next that are not audiobooks: they stay on the shelf's Up next line and never
+    /// enter the queue.
+    static func upNextWrite(queue: [UUID], books: [Book], rows: [BMShelfRow]) -> [String]? {
+        let onPhone = BMShelfView.books(for: rows, in: books)
+        var pinOf: [UUID: String] = [:]
+        for (pin, book) in onPhone where pinOf[book.id] == nil { pinOf[book.id] = pin }
+        var queued: [String] = []
+        for id in queue {
+            guard let pin = pinOf[id], !queued.contains(pin) else { continue }
+            queued.append(pin)
+        }
+        let upNext = BMToday.upNext(rows)
+        let governed = upNext.filter { isAudiobook($0, onPhone[$0.userBookId]) }.map(\.userBookId)
+        guard queued != governed else { return nil }
+        var ids = queued
+        for row in upNext where !governed.contains(row.userBookId) && !ids.contains(row.userBookId) {
+            ids.append(row.userBookId)
+        }
+        return Array(ids.prefix(BMUpNext.most))
+    }
+}
+
 /// The shelf as the Shelf screen shows it: what BookMaster has that this iPhone has no file for.
 extension BMShelf {
     struct Group: Identifiable, Equatable {
@@ -349,6 +395,9 @@ extension BookMaster {
             }))
         }
         library.applyShelf(changes)
+        // the queue here and BookMaster's Up next are one list: the line takes the shelf's audiobooks in their order
+        // (a book moved, taken off or cleared on BookMaster reorders or removes it here)
+        AudioQueue.shared.apply(BMShelf.queueOrder(rows: reply.books, books: library.books))
         // the library's own series (its file's, or its own number in a series BookMaster has) go up to BookMaster
         // where it has none for the book — after the shelf pull's own changes, not in front of them
         Task { [weak self] in await self?.pushSeries(into: library) }
@@ -362,6 +411,25 @@ extension BookMaster {
         // spinner should not wait on a string of image transfers
         syncCoversSoon(library)
         return true
+    }
+
+    /// The audio queue changed here (a book played next, queued, moved, taken off or cleared): BookMaster's Up
+    /// next is written in the same order through its up-next route — the audiobooks in the line, then any row
+    /// BookMaster still has on Up next that is not an audiobook. Nothing is sent while unlinked, nor when
+    /// BookMaster already holds the line's audiobooks in that order.
+    func syncQueue(_ items: [UUID], library: LibraryStore) async {
+        guard let account = user?.username else { return }
+        #if DEBUG
+        if isFake { return }
+        #endif
+        guard let ids = BMShelf.upNextWrite(queue: items, books: library.books, rows: shelfRows) else { return }
+        do {
+            try await setUpNext(ids)
+        } catch {
+            // a line that could not be written waits for the next change — the shelf is not spoken over
+            guard self.user?.username == account else { return }
+            Log.event("bookmaster", "up next not written: \(error.localizedDescription)")
+        }
     }
 
     /// File the library's own series into BookMaster: a shelf book BookMaster has in no series is gathered into the

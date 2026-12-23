@@ -16,6 +16,11 @@ cp "$SRC/BookMaster/BookMasterShelf.swift" "$OUT/BookMasterShelf.swift"
 cp "$SRC/BookMaster/BookMasterLinkURL.swift" "$OUT/BookMasterLinkURL.swift"
 cp "$SRC/BookMaster/BMSuite.swift" "$OUT/BMSuite.swift"
 cp "$SRC/BookMaster/BMChat.swift" "$OUT/BMChat.swift"
+cp "$SRC/BookMaster/BMImport.swift" "$OUT/BMImport.swift"
+cp "$SRC/BookMaster/BMGoodreadsExport.swift" "$OUT/BMGoodreadsExport.swift"
+cp "$SRC/BookMaster/BMQuestLogChat.swift" "$OUT/BMQuestLogChat.swift"
+cp "$SRC/BookMaster/BMQuestLogCrypto.swift" "$OUT/BMQuestLogCrypto.swift"
+cp "$SRC/BookMaster/BMQuestLogRoom.swift" "$OUT/BMQuestLogRoom.swift"
 cp "$SRC/Drive/DriveCore.swift" "$OUT/DriveCore.swift"
 cp "$SRC/Drive/DriveBooks.swift" "$OUT/DriveBooks.swift"
 cp "$SRC/BookMaster/BMChatButton.swift" "$OUT/BMChatButton.swift"
@@ -184,6 +189,14 @@ import Foundation
 /// How many shelf pulls started the bookmark pull (`BookMasterBookmarks.swift` is app-only: it reads the library);
 /// the checks count that a pull starts it and weigh the merge rules (`BookmarkSync`) directly.
 @MainActor var bookmarkPullsStarted = 0
+/// Just enough of the audio queue for the shelf pull: the line it applied is kept so the checks can weigh it
+/// (`AudioQueue.swift` holds the real one, on the phone).
+@MainActor final class AudioQueue {
+    static let shared = AudioQueue()
+    /// The line the last pull applied.
+    private(set) var applied: [UUID] = []
+    func apply(_ ids: [UUID]) { applied = ids }
+}
 /// The real one needs UIKit; the checks use only the match type's extension (`dedupe`).
 enum MetadataLookup {}
 extension BookMaster {

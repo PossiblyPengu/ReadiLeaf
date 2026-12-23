@@ -82,6 +82,99 @@ extension BookMaster {
         try await readData("export", query: csv ? ["format": "csv"] : [:])
     }
 
+    /// The shelf in Goodreads' own import layout — BookMaster's web file, which its importer reads.
+    func exportGoodreads() async throws -> Data {
+        try await readData("export", query: ["format": BMGoodreadsExport.format])
+    }
+
+    // MARK: Chat
+
+    /// The shared room: the newest page, or messages after one, or the page before one.
+    func fetchChat(after: Int? = nil, before: Int? = nil, limit: Int? = nil) async throws -> BMChatView {
+        #if DEBUG
+        if isFake {
+            guard let chat = debugChat else { throw BMError.server(404, "Not found") }
+            return chat
+        }
+        #endif
+        var query: [String: String] = [:]
+        if let after { query["after"] = String(after) }
+        if let before { query["before"] = String(before) }
+        if let limit { query["limit"] = String(limit) }
+        return try await read("chat", query: query)
+    }
+
+    /// A message sent from Vivarium Reader — tagged as written here, and answered as BookMaster stored it.
+    func sendChat(_ text: String) async throws -> BMChatMessage {
+        let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        #if DEBUG
+        if isFake {
+            guard var chat = debugChat else { throw BMError.server(404, "Not found") }
+            let id = (chat.messages.map(\.id).max() ?? 0) + 1
+            let sent = BMChatMessage(id: id, userId: chat.me.id, name: chat.me.displayName, body: message,
+                                     app: "vivarium", at: Date().timeIntervalSince1970 * 1000)
+            chat.messages.append(sent)
+            chat.read.mine = max(chat.read.mine, id)
+            debugChat = chat
+            return sent
+        }
+        #endif
+        let data = try await write("chat", ["body": message, "app": "vivarium"])
+        return try JSONDecoder().decode(BMChatSendReply.self, from: data).message
+    }
+
+    /// "I have seen everything up to here." BookMaster only ever moves it forward.
+    func markChatRead(upTo: Int) async throws {
+        #if DEBUG
+        if isFake {
+            if var chat = debugChat {
+                chat.read.mine = max(chat.read.mine, upTo)
+                debugChat = chat
+            }
+            return
+        }
+        #endif
+        _ = try await write("chat-read", ["upTo": upTo])
+    }
+
+    /// Take back one of your own messages, for both of you.
+    func removeChatMessage(_ id: Int) async throws {
+        #if DEBUG
+        if isFake {
+            if var chat = debugChat {
+                chat.messages.removeAll { $0.id == id }
+                debugChat = chat
+            }
+            return
+        }
+        #endif
+        _ = try await write("chat-remove", ["id": id])
+    }
+
+    /// "I am typing" every few seconds while words go into the box, or "I stopped".
+    func chatTyping(_ typing: Bool) async throws {
+        #if DEBUG
+        if isFake { return }
+        #endif
+        _ = try await write("chat-typing", ["typing": typing])
+    }
+
+    /// Give a message one of the five reactions, or take that one back; answers with its reactions now.
+    func reactToChatMessage(_ id: Int, emoji: String, on: Bool) async throws -> [String: [String]] {
+        #if DEBUG
+        if isFake {
+            guard var chat = debugChat, let i = chat.messages.firstIndex(where: { $0.id == id })
+            else { throw BMError.server(404, "Not found") }
+            let map = BMChat.toggled(chat.messages[i].reactions, emoji: emoji, user: chat.me.id, on: on)
+            chat.messages[i].reactions = map.isEmpty ? nil : map
+            debugChat = chat
+            return map
+        }
+        #endif
+        let data = try await write("chat-react", ["id": id, "emoji": emoji, "on": on])
+        return try JSONDecoder().decode(BMChatReactReply.self, from: data).reactions
+    }
+
     // MARK: Writes
 
     /// A suggestion answered: accepting puts the book on Want to read, dismissing clears it. The shelf is pulled

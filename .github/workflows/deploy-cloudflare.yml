@@ -1,17 +1,13 @@
 name: Deploy to Cloudflare Pages
 
-# Deploys happen when CI goes green on main — never before. A commit that
-# fails lint/tests/version-check used to ship anyway because this ran on
-# every push in parallel with CI. To redeploy without a push (e.g. to bind a
-# rotated secret), run wrangler locally: wrangler pages deploy docs --branch main,
-# then node scripts/prune-deployments.mjs vivarium-personal.
+# By hand only (Actions → Deploy to Cloudflare Pages → Run workflow). A push to main deploys this site
+# from the Cloudflare Pages Git build (project vivarium-personal ← PossiblyPengu/Vivarium-Reader), whose
+# build command runs the checks before it deploys. This workflow is for deploying again without a push
+# (e.g. to bind a rotated secret) and for pruning the old deployments the Git build leaves behind.
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
 
-# one deploy at a time, in the order CI finished: an older commit's deploy never lands after a newer one
+# one deploy at a time
 concurrency:
   group: deploy-cloudflare
   cancel-in-progress: false
@@ -19,20 +15,11 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Only CI on main's own commits. `branches: [main]` matches the branch's name alone, so a pull request from a
-    # fork's branch called main would pass it too — and this job checks out that run's commit with the Cloudflare
-    # token in hand. A push from this repository is the only thing it deploys.
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event != 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
     permissions:
       contents: read
       deployments: write
     steps:
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # A deploy to a project that does not exist is no Pages deploy at all (Wrangler may make a Workers project of
       # it), so the project is made first if it is missing. Its bridge secret comes from BookMaster's one-off

@@ -66,7 +66,7 @@ jobs:
           name: xcodeproj-generated
           path: Vivarium.xcodeproj
           include-hidden-files: true
-          retention-days: 7
+          retention-days: 2
 
       # Every build is a release with a version of its own: the project's major.minor and this run's number, as both
       # the version's last part and the build number — 2.20.495 (495). It only rises, so FlareStore offers the newest
@@ -126,7 +126,7 @@ jobs:
           name: readium-src
           path: readium-src.tgz
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 2
 
       # xcodebuild's output is not turned into annotations, so a failed build
       # otherwise shows up as a bare "exit code 65". Put the diagnostics where
@@ -177,7 +177,7 @@ jobs:
             xcodebuild.log
             app-warnings.txt
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 2
 
       # What the build actually produced, checked rather than assumed: a key missing from the
       # generated Info.plist (background modes, URL scheme, document types) fails quietly on a device.
@@ -224,5 +224,6 @@ jobs:
           path: build/Build/Products/Release-iphoneos/Vivarium.ipa
           if-no-files-found: error
           # main's builds go on as the ios-latest release and a version's as its own release; this copy is for the
-          # same run's publish step, and for trying a branch's build
-          retention-days: 14
+          # same run's publish step, and for trying a branch's build. Kept three days: artifact storage is 500 MB on
+          # the Free plan and a build's IPA is 32 MB (Dec 2026: uploads began failing when it filled)
+          retention-days: 3

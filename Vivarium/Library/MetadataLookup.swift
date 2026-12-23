@@ -172,8 +172,8 @@ extension MetadataLookup {
 /// Book metadata lookup: the same catalogues BookMaster asks — Hardcover first, then Open Library, Google Books and
 /// Apple Books (through `CatalogueSearch`) to fill what it leaves out — never BookMaster itself. A match that lands on
 /// the reader's shelf is pinned from the shelf copy the app already keeps, so applying it can never push a duplicate.
-/// Only ever called on an explicit user action — the edit sheet's "Find Details"
-/// or a bulk "Find details" on selected books — never in the background.
+/// Only ever called on an explicit user action — the edit sheet's "Find Details", a bulk "Find details" on
+/// selected books, or the fill after a Goodreads import — never on a timer.
 enum MetadataLookup {
     /// Short timeouts: a source that is down or slow (Open Library often is) must not hold up the others.
     private static let session: URLSession = {
@@ -579,14 +579,17 @@ enum MetadataLookup {
         // `portraitOnly`: the physical book's jacket and nothing else — a square (an audiobook's art, Audible's) is
         // passed over for the next link in the chain, and what lands goes through the rule (`offerCover`), so it
         // replaces square art but never a pick
-        var chosen: UIImage?
-        for url in urls where !Task.isCancelled {
-            guard let image = await CoverFetch.image(from: url) else { continue }
-            if portraitOnly, !PortraitCover.isJacket(width: Double(image.size.width), height: Double(image.size.height)) {
-                continue
+        let chosen: UIImage?
+        if portraitOnly {
+            chosen = await jacketImage(from: urls)
+        } else {
+            var first: UIImage?
+            for url in urls where !Task.isCancelled {
+                guard let image = await CoverFetch.image(from: url) else { continue }
+                first = image
+                break
             }
-            chosen = image
-            break
+            chosen = first
         }
         guard let image = chosen, let jpeg = image.jpegData(compressionQuality: 0.85)
         else { return false }
@@ -600,6 +603,18 @@ enum MetadataLookup {
             guard CoverWrite.mayWrite(to: library.coverURL(for: book).path, onlyIfMissing: onlyIfMissing) else { return false }
             return library.setCover(jpeg, on: book.id, source: source)
         }
+    }
+
+    /// The first jacket image in `urls`: the physical book's cover, never an album's square art
+    /// (`PortraitCover.isJacket`). Nil when none of them answered with a jacket.
+    static func jacketImage(from urls: [URL]) async -> UIImage? {
+        for url in urls where !Task.isCancelled {
+            guard let image = await CoverFetch.image(from: url) else { continue }
+            if PortraitCover.isJacket(width: Double(image.size.width), height: Double(image.size.height)) {
+                return image
+            }
+        }
+        return nil
     }
 
     /// Fill in what a book is missing from the first online match that really is

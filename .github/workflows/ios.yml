@@ -44,7 +44,7 @@ jobs:
   # Xcode, the same secrets, versioned by the branch run's number. The branch build may be of an earlier commit when
   # nothing the build reads (the paths above) changed after it: a commit of docs or scripts is not built on the branch.
   # A branch build still going is waited for (here, on a small Linux machine). Main builds for itself when none passed:
-  # a commit pushed straight to main, a merge commit, or a branch IPA past its 14 days.
+  # a commit pushed straight to main, a merge commit, or a branch IPA past its 3 days (the artifact's retention).
   built:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

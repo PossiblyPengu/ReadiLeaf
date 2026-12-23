@@ -1,8 +1,7 @@
 import Foundation
 
-/// The suite's three web apps, opened inside Vivarium Reader — BookMaster's pages as its tabs (`BMWebTab`), Kindred
-/// and Quest Log in the browser — and the rules for where they may go. Pure — no WebKit — so the rules can be
-/// checked off-device.
+/// The suite's three web apps, opened inside Vivarium Reader — BookMaster, Kindred and Quest Log in the browser —
+/// and the rules for where they may go. Pure — no WebKit — so the rules can be checked off-device.
 ///
 /// All three are served from BookMaster's address (BookMaster at the root, Kindred under
 /// `/kindred/`, Quest Log under `/quest-log/`), so one browser and one sign-in cover the set, and a
@@ -111,23 +110,6 @@ enum BMWebApp: String, CaseIterable, Identifiable {
     }
 }
 
-/// The one BookMaster page still shown as BookMaster's own: the chat (`BMChatScreen`), drawn alone. Every other page of
-/// the BookMaster tab is drawn natively (`BMPage`, `BMNativePages.swift`); the chat stays a web page because Quest Log's
-/// room in it is Quest Log's own encrypted page, and the app holds no keys and no cipher.
-enum BMWebTab: String, CaseIterable, Identifiable {
-    case chat
-
-    var id: String { rawValue }
-
-    var title: String { "Chat" }
-
-    /// The chat with nothing around it.
-    var path: String { "/embed/chat" }
-
-    /// Where it opens: its own close button is asked to leave for the address the app catches (`BMWebPolicy.isChatClose`).
-    var url: URL { BMWebNav.address(path, query: [URLQueryItem(name: "close", value: "vivarium")]) }
-}
-
 /// BookMaster addresses: one on its host, and one asked to be drawn alone (`?in=vivarium` — BookMaster then leaves out
 /// its own bars, bell, banners and chat button) for a page shown over the app.
 enum BMWebNav {
@@ -191,33 +173,6 @@ enum BMWebPolicy {
             // includes javascript:, file: and vivarium-personal:// — a page may not steer the app
             return .block
         }
-    }
-
-    /// The name the pages post to the app under: `window.webkit.messageHandlers.vivarium`.
-    static let messageHandler = "vivarium"
-
-    /// A page's post says it draws its own header with a close button (BookMaster's chat: `{type: "chat-header"}`).
-    static func announcesOwnClose(_ body: Any) -> Bool {
-        (body as? [String: Any])?["type"] as? String == "chat-header"
-    }
-
-    /// The chat page itself, on BookMaster's host: while it is on screen, and has said so, its own header is the only one.
-    static func isChat(_ url: URL) -> Bool {
-        onBookMaster(url) && trimmed(url.path) == "/embed/chat"
-    }
-
-    /// Where the chat's close button goes, inside Vivarium Reader (BookMaster's `CLOSE_PATH`): caught, never loaded —
-    /// the chat screen closes instead.
-    static func isChatClose(_ url: URL) -> Bool {
-        onBookMaster(url) && trimmed(url.path) == "/embed/chat/close"
-    }
-
-    private static func onBookMaster(_ url: URL) -> Bool {
-        url.scheme?.lowercased() == "https" && url.host?.lowercased() == BMLinkURL.bookMasterHost
-    }
-
-    private static func trimmed(_ path: String) -> String {
-        path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
     /// A name safe to save a download under: the file's own name, no folders, no oddities.

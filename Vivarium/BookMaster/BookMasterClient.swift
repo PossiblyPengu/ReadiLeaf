@@ -34,6 +34,8 @@ final class BookMaster {
     /// without a BookMaster account, a bridge secret or a network, and nothing here ever reaches the network.
     private(set) var isFake = false
     var debugTogether: BMTogether?
+    /// The shared chat the made-up link answers from — what a sent message, a reaction or a read moves here.
+    var debugChat: BMChatView?
     /// The thread a book's notes sheet shows — the shared chat on a book.
     var debugThread: BMThread?
 
@@ -43,6 +45,7 @@ final class BookMaster {
         shelfRows = shelf
         debugTogether = together
         debugThread = thread
+        debugChat = BMFake.chat
     }
 
     /// A fake shelf's row moved the way the server would move it — the shelf, status and rating screens work
@@ -214,6 +217,8 @@ final class BookMaster {
         defaults.removeObject(forKey: "annual-goal-shared")
         defaults.removeObject(forKey: "monthly-goal-shared")
         lastPush.removeAll()
+        // Quest Log's passphrase and chosen role belong to the reader who has left too
+        BMQuestLogVault.clear()
     }
 
     private func setUser(_ value: BMUser?) {
@@ -1040,6 +1045,61 @@ final class BookMaster {
             for i in shelfRows.indices {
                 shelfRows[i].upNext = ids.firstIndex(of: shelfRows[i].userBookId).map { $0 + 1 }
             }
+        }
+        // A made-up import: the rows counted or shelved against the fake shelf, as the bridge would.
+        if path == "import", let rows = fields["rows"] as? [[String: Any]] {
+            if fields["preview"] as? Bool == true {
+                var byStatus: [String: Int] = [:]
+                var already = 0
+                for row in rows {
+                    let status = row["status"] as? String ?? "want_to_read"
+                    byStatus[status, default: 0] += 1
+                    let title = row["title"] as? String ?? ""
+                    let author = row["author"] as? String ?? ""
+                    if shelfRows.contains(where: { $0.title == title && ($0.author ?? "") == author }) {
+                        already += 1
+                    }
+                }
+                let sample: [[String: Any]] = rows.prefix(5).map { row in
+                    var out: [String: Any] = [
+                        "title": row["title"] as? String ?? "",
+                        "author": row["author"] as? String ?? "",
+                        "status": row["status"] as? String ?? "want_to_read",
+                    ]
+                    if let rating = row["rating"] as? Int { out["rating"] = rating }
+                    return out
+                }
+                let answer: [String: Any] = [
+                    "preview": true, "total": rows.count, "alreadyHave": already,
+                    "willAdd": max(0, rows.count - already), "byStatus": byStatus, "sample": sample,
+                ]
+                return (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(#"{"ok":true}"#.utf8)
+            }
+            var imported = 0
+            var duplicates = 0
+            for row in rows {
+                let title = row["title"] as? String ?? ""
+                let author = row["author"] as? String ?? ""
+                if shelfRows.contains(where: { $0.title == title && ($0.author ?? "") == author }) {
+                    duplicates += 1
+                    continue
+                }
+                let pin = "debug-\(shelfRows.count + 1)"
+                var made = BMShelfRow(userBookId: pin, bookId: pin, title: title, author: author,
+                                       status: row["status"] as? String ?? "want_to_read")
+                made.rating = row["rating"] as? Int
+                made.isbn = row["isbn"] as? String
+                made.totalPages = row["total_pages"] as? Int
+                made.publishedYear = row["published_year"] as? Int
+                shelfRows.append(made)
+                imported += 1
+            }
+            if let data = try? JSONEncoder().encode(shelfRows) { defaults.set(data, forKey: shelfKey) }
+            let answer: [String: Any] = [
+                "imported": imported, "duplicates": duplicates, "alreadyHave": duplicates,
+                "total": rows.count, "newAchievements": [] as [Any],
+            ]
+            return (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(#"{"ok":true}"#.utf8)
         }
         return Data(#"{"ok":true}"#.utf8)
     }

@@ -27,6 +27,8 @@ const ROUTES = new Set([
   "chat",
   "chat-read",
   "chat-remove",
+  "chat-typing",
+  "chat-react",
   "nudge",
   "nudge-answer",
   "book",

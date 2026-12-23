@@ -4,9 +4,9 @@ import SwiftUI
 /// and its chapters) and, opened from there, a page for each chapter (`BMPage`), drawn natively from what the bridge
 /// answers (`BMNative.swift`, `BookMasterPages.swift`). A book, a series, the notifications, the badges and the quotes
 /// open below a chapter (`AppRouter.bmPath` of `BMDestination`). The title names the chapter on screen in a menu of the
-/// contents and the chapters; only the chat is still BookMaster's own page (`BMChatScreen`): Quest Log's room in it is
-/// Quest Log's encrypted page, and the app holds no keys. Vivarium Reader draws what is around a page: the tab bar, the
-/// notifications bell, Kindred and Quest Log, Settings.
+/// contents and the chapters. Vivarium Reader draws what is around a page: the tab bar, the notifications bell,
+/// Kindred and Quest Log, Settings. The chat is its own native screen (`BMChatScreen`, `BMChatScreen.swift`), with both
+/// of its rooms drawn there.
 struct BookMasterTabView: View {
     @Environment(AppRouter.self) private var router
     private let bookMaster = BookMaster.shared
@@ -124,88 +124,6 @@ struct BookMasterTabView: View {
         }
         .accessibilityLabel("BookMaster chapter")
         .accessibilityValue(router.bmPage?.title ?? "Contents")
-    }
-}
-
-/// A BookMaster page in a web view of its own, kept alive so a page is where it was left: a progress bar while it
-/// loads, and the way to try again when it could not.
-struct BMWebTabContent: View {
-    let page: BMWebPage
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            BMWebHost(page: page)
-            if page.isLoading, page.progress < 1 {
-                ProgressView(value: page.progress)
-                    .progressViewStyle(.linear)
-                    .tint(Color.ptAccent)
-            }
-            if let failure = page.failure {
-                failureView(failure)
-            }
-        }
-        .onAppear { page.openIfNeeded() }
-    }
-
-    private func failureView(_ message: String) -> some View {
-        PTEmpty {
-            Label("Couldn’t open BookMaster", systemImage: "wifi.exclamationmark")
-        } description: {
-            Text(message)
-        } actions: {
-            Button("Try Again") { page.reload() }
-                .ptButtonStyle(prominent: true)
-        }
-        .background(PTRoom().ignoresSafeArea())
-    }
-}
-
-/// The chat as a full page over the app, for the floating button: BookMaster's chat page — the shared room, with
-/// Quest Log's own beside it. Once the page says it has drawn its own header (who you are talking to, the rooms, an
-/// X), that is the only one, as in Kindred and Quest Log; the X leaves for an address caught here, which closes this.
-/// Until then — while it loads, when it could not, on a page that never says so, or anywhere else (a sign-in) — the
-/// app's own bar is the way back. With the page's header the only one, the strips above and below it (the status bar's
-/// and the home indicator's) wear the page's own colour, so it runs to the edges.
-struct BMChatScreen: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var cameFrom = "library"
-    private let notifier = Notifier.shared
-
-    var body: some View {
-        let page = BMWebPages.shared.tab(.chat)
-        let own = page.hasOwnClose && page.failure == nil && page.currentURL.map(BMWebPolicy.isChat) == true
-        return NavigationStack {
-            BMWebTabContent(page: page)
-                .background { edges(own ? page.pageColor : nil) }
-                .navigationTitle("Chat")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: {
-                            Label("Back", systemImage: "chevron.left")
-                        }
-                    }
-                }
-                .toolbar(own ? .hidden : .visible, for: .navigationBar)
-        }
-        .onAppear {
-            page.onClose = { dismiss() }
-            if BookMaster.shared.place != "chat" { cameFrom = BookMaster.shared.place }
-            BookMaster.shared.place = "chat"
-        }
-        .onDisappear {
-            page.onClose = nil
-            BookMaster.shared.place = cameFrom
-        }
-        // what comes in while the chat is the one in view is read as it comes: its dot stays away
-        .onChange(of: notifier.chatUnread?.id) { _, id in
-            if id != nil { notifier.noteChatOpened() }
-        }
-    }
-
-    /// Behind the page, out to the screen's edges: its own colour, or the app's paper while it names none.
-    private func edges(_ colour: UIColor?) -> some View {
-        Color(uiColor: colour ?? .systemBackground).ignoresSafeArea()
     }
 }
 

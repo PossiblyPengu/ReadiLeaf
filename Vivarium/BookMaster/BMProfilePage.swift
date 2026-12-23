@@ -1,14 +1,21 @@
 import SwiftUI
 
 /// Profile — the reader on BookMaster, drawn as a page of the almanac: the name the other reader sees (changed here),
-/// the counts, every quote and note kept, the library exported as a spreadsheet or BookMaster's archive, the chat and
-/// the other apps, and BookMaster's own site for whatever it has that is not drawn here.
+/// the counts, every quote and note kept, the library exported as a spreadsheet, in Goodreads' layout or as
+/// BookMaster's archive (with the steps to take the Goodreads file there), the chat and the other apps, and
+/// BookMaster's own site for whatever it has that is not drawn here.
 struct BMProfilePage: View {
+    /// Which export is being made, so its button says so and the others wait.
+    private enum Exported: Equatable {
+        case csv, goodreads, json
+    }
+
     @Environment(AppRouter.self) private var router
     @State private var overview: BMOverview?
     @State private var renaming = false
     @State private var newName = ""
-    @State private var exporting: Bool?
+    @State private var exporting: Exported?
+    @State private var goodreadsFile: String?
     @State private var shareItem: ShareItem?
     private let bookMaster = BookMaster.shared
 
@@ -33,16 +40,26 @@ struct BMProfilePage: View {
                 .buttonStyle(PressableStyle())
             }
             section("Export your library") {
-                Button { export(csv: true) } label: {
-                    row(exporting == true ? "Exporting…" : "Spreadsheet (CSV)", symbol: "tablecells")
+                Button { export(.csv) } label: {
+                    row(exporting == .csv ? "Exporting…" : "Spreadsheet (CSV)", symbol: "tablecells")
                 }
                 .buttonStyle(PressableStyle())
-                Button { export(csv: false) } label: {
-                    row(exporting == false ? "Exporting…" : "BookMaster archive (JSON)", symbol: "archivebox")
+                Button { export(.goodreads) } label: {
+                    row(exporting == .goodreads ? "Exporting…" : "Goodreads", symbol: "tray.and.arrow.up")
+                }
+                .buttonStyle(PressableStyle())
+                Button { export(.json) } label: {
+                    row(exporting == .json ? "Exporting…" : "BookMaster archive (JSON)", symbol: "archivebox")
                 }
                 .buttonStyle(PressableStyle())
             }
             .disabled(exporting != nil)
+            if let goodreadsFile {
+                BMSection(title: "Move it to Goodreads") {
+                    BMGoodreadsExportSteps(fileName: goodreadsFile, downloading: exporting == .goodreads,
+                                           onDownloadAgain: { export(.goodreads) })
+                }
+            }
             section("The suite") {
                 Button { router.showChat = true; Notifier.shared.noteChatOpened() } label: {
                     row("Chat", symbol: "bubble.left.and.bubble.right.fill")
@@ -116,22 +133,39 @@ struct BMProfilePage: View {
         bookMaster.attempt { try await bookMaster.rename(wanted) }
     }
 
-    /// The library as BookMaster exports it, into a file for the share sheet (Files, Numbers, AirDrop).
-    private func export(csv: Bool) {
-        exporting = csv
+    /// The library as BookMaster exports it, into a file for the share sheet (Files, Numbers, AirDrop). The
+    /// Goodreads layout is BookMaster's web file, and the steps to take it to Goodreads show beneath the buttons.
+    private func export(_ kind: Exported) {
+        exporting = kind
         Task {
             defer { exporting = nil }
             do {
-                let data = try await bookMaster.export(csv: csv)
-                let day = BMNumber.day(ISO8601DateFormatter().string(from: Date()))?.replacingOccurrences(of: " ", with: "-") ?? "export"
-                let url = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("BookMaster-\(day).\(csv ? "csv" : "json")")
+                let data: Data
+                let name: String
+                switch kind {
+                case .csv:
+                    data = try await bookMaster.export(csv: true)
+                    name = "BookMaster-\(day()).csv"
+                case .json:
+                    data = try await bookMaster.export(csv: false)
+                    name = "BookMaster-\(day()).json"
+                case .goodreads:
+                    data = try await bookMaster.exportGoodreads()
+                    name = BMGoodreadsExport.fileName()
+                }
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
                 try data.write(to: url, options: .atomic)
+                if kind == .goodreads { goodreadsFile = name }
                 shareItem = ShareItem(url: url)
             } catch {
                 bookMaster.notice = error.localizedDescription
             }
         }
+    }
+
+    /// The day the spreadsheet and the archive are named for, as the app always named them.
+    private func day() -> String {
+        BMNumber.day(ISO8601DateFormatter().string(from: Date()))?.replacingOccurrences(of: " ", with: "-") ?? "export"
     }
 }
 

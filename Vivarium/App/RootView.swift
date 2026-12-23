@@ -13,6 +13,8 @@ struct RootView: View {
     @State private var finishedID: UUID?
     /// The dock's own state: folded or open, who has asked it to step aside, how tall it stands.
     @State private var dock = DockState()
+    /// The audiobooks waiting to play — observed so a change made to the line writes BookMaster's Up next.
+    @State private var queue = AudioQueue.shared
     /// A cover and the book's page opened from it are matched in this, so the page grows out of the cover (iOS 18).
     @Namespace private var zoom
     private let playback = PlaybackCoordinator.shared
@@ -83,8 +85,7 @@ struct RootView: View {
                 intents.request = nil
                 handle(request)
             }
-            // where a link out of a BookMaster tab goes (Kindred, Quest Log), and where presence says you are
-            .onAppear { BMWebPages.shared.onLeaveTab = { [router = self.router] app, url in router.browser = BMWebLaunch(app: app, url: url) } }
+            // where presence says you are
             .onChange(of: router.tab, initial: true) { _, _ in sayWhere() }
             .onChange(of: router.bmPage) { _, _ in sayWhere() }
             // a book opening from its page: its window goes up over everything, and goes once it is over
@@ -94,6 +95,11 @@ struct RootView: View {
             // a book gone from the library (removed elsewhere) has nothing left in the queue line
             .onChange(of: library.books.map(\.id), initial: true) { _, ids in
                 AudioQueue.shared.prune(available: Set(ids))
+            }
+            // the line and BookMaster's Up next are one list: a change made here writes the line to BookMaster in
+            // the same order (a pull's own change matches what BookMaster holds, so nothing is sent back)
+            .onChange(of: queue.items) { _, items in
+                Task { await bookMaster.syncQueue(items, library: library) }
             }
             // a reminder or a plan never comes over a book that is open: the reader, or the audiobook's player
             .onChange(of: bookInFront, initial: true) { _, open in Reminders.shared.noteBookOpen(open) }

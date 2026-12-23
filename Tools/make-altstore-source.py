@@ -30,7 +30,7 @@ The version, build number, minimum iOS and bundle id are read from the IPA itsel
 disagree with the file it points at — and the `privacy` map is every NS*UsageDescription key in its Info.plist.
 Readers that take only the app-level fields get the newest build; the rest read the `versions` list.
 
-The app is listed as "Vivarium Reader", its home-screen name. FlareStore's "On the App Store" section matches an app
+The app is listed as "Vivarium Reader" (the home screen says "Vivarium"). FlareStore's "On the App Store" section matches an app
 to the App Store by name: no App Store app is called that today, but should one be (the App Store version of the app
 included), give this listing a name of its own (as "ReadiLeaf Reader" once was, beside another developer's ReadiLeaf).
 """
@@ -229,7 +229,7 @@ versions += sorted(rows.values(), key=lambda r: (str(r.get("date", ""))[:10], nu
 news = sorted(news, key=lambda n: n.get("date", ""), reverse=True)[:10]
 
 app = {
-    # the home-screen name; FlareStore links an app to the App Store listing of the same name (see the docstring)
+    # the name FlareStore lists the app under; FlareStore links an app to the App Store listing of the same name (see the docstring)
     "name": APP_NAME,
     "bundleIdentifier": bundle,
     "developerName": repo.split("/")[0],

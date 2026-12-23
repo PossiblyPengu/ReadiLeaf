@@ -5,7 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # Run workflow on main: CI by hand, and the site deploys again when it goes green (deploy-cloudflare.yml)
+  # Run workflow on main: CI by hand (a push runs it on its own; the site deploys from the Cloudflare
+  # Pages build, whose build command runs the same checks — deploy-cloudflare.yml is a redeploy by hand)
   workflow_dispatch:
 
 permissions:
