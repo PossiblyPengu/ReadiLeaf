@@ -74,11 +74,11 @@ design rules.
   them after a build that worked): Readium, sherpa-onnx and the rest compile once per Xcode build and package versions,
   not on every push, so a run compiles only the app. The app's own outputs are never cached, so the app always
   compiles and the warnings gate always reads a fresh compile. A new entry is saved only when the resolved versions or
-  `project.yml` change. Suspect a stale cache: raise `ios-packages-v3` in `ios-env` (or delete the `ios-packages-*`
+  `project.yml` change. Suspect a stale cache: raise `ios-packages-v4` in `ios-env` (or delete the `ios-packages-*`
   entries under Actions → Caches) and the next run compiles everything again. The entry holds paths under the checkout
-  folder (`/Users/runner/work/Vivarium-Reader/Vivarium-Reader`), so a rename of the repository makes it stale too — v2
-  because the entry v1 saved under the old checkout folder could not be found, v3 for the rename to Vivarium Reader
-  (the repository and the app's folder both).
+  folder (`/Users/runner/work/Vivarium-Reader/Vivarium-Reader`), so since v4 its name says which folder: a rename of the
+  repository starts a new one. A branch restores its own entries before `main`'s, so a stale one can fail a branch
+  while `main` builds.
 - `Resources/espeak-ng-data` is espeak-ng's phoneme data, pruned to the languages `NeuralVoices.json` speaks by
   `Tools/prune-espeak-data.py` (dry run without arguments, `--write` to delete; keep `phondata`, `phontab`,
   `phonindex`, `intonations` and `phondata-manifest` whatever the language, and a kept language's regional files —
