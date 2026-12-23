@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum AppTab: Hashable {
-    /// `bookmaster` holds every one of BookMaster's pages, drawn natively, behind one menu (`AppRouter.bmPage`).
+    /// `bookmaster` holds every one of Vivarium's pages, drawn natively, behind one menu (`AppRouter.bmPage`).
     case reading, library, bookmaster
 }
 
@@ -16,11 +16,11 @@ struct CoverOpening: Identifiable {
     let from: CGRect
 }
 
-/// BookMaster has a book further on than this device — asked before it opens.
+/// Vivarium has a book further on than this device — asked before it opens.
 struct ResumePrompt: Identifiable {
     let id = UUID()
     let book: Book
-    /// BookMaster's place, 0…1.
+    /// Vivarium's place, 0…1.
     let fraction: Double
 }
 
@@ -40,13 +40,13 @@ final class AppRouter {
     var showSettings = false
     /// The Google Drive browser, for adding books from the Drive.
     var showDrive = false
-    /// BookMaster's sign-in sheet (the Together and Stats prompts open it directly).
+    /// Vivarium's sign-in sheet (the Together and Stats prompts open it directly).
     var showLink = false
     var shelfTarget: ShelfTarget?
     var resumePrompt: ResumePrompt?
     /// A book just finished: the sheet that asks for a rating and what to do with its file (`FinishedBookSheet`).
     var finished: Book?
-    /// One of the web apps, full screen over the tabs: where a tapped notification, or a link out of a BookMaster
+    /// One of the web apps, full screen over the tabs: where a tapped notification, or a link out of a Vivarium
     /// page into Kindred or Quest Log, leads.
     var browser: BMWebLaunch?
     /// The chat as a full page over whatever is up — what the floating chat button opens.
@@ -75,7 +75,7 @@ final class AppRouter {
     /// edge, with its tools at the bottom: nothing floats over it either.
     var playerOpen: Bool { tab == .reading && reading == nil && PlaybackCoordinator.shared.player != nil }
 
-    /// The BookMaster tab's stack: its contents (the reading year's cover and chapters) at the root, then the chapter
+    /// The Vivarium tab's stack: its contents (the reading year's cover and chapters) at the root, then the chapter
     /// on screen and what has been opened below it (a book, a series…).
     var bmPath: [BMDestination] = []
     /// The chapter on screen: the last chapter on the tab's stack, nil while the contents is showing.
@@ -103,14 +103,14 @@ final class AppRouter {
         tab = .reading
     }
 
-    /// The BookMaster tab, at a chapter of the reading year (`page`) — and, with `then`, at what lies below it (a book's
+    /// The Vivarium tab, at a chapter of the reading year (`page`) — and, with `then`, at what lies below it (a book's
     /// page on the shelf).
     func showBookMaster(_ page: BMPage, then path: [BMDestination] = []) {
         bmPath = [.chapter(page)] + path
         tab = .bookmaster
     }
 
-    /// The BookMaster tab, at its contents — the year book's cover and the chapters.
+    /// The Vivarium tab, at its contents — the year book's cover and the chapters.
     func showBookMasterContents() {
         bmPath = []
         tab = .bookmaster
@@ -136,7 +136,7 @@ final class AppRouter {
 
     /// A book has just been finished (the reader left at its end, an audiobook played out, Mark as Finished): ask
     /// once for a rating and what to do with its file. Not when it isn't finished, was asked already, or there is
-    /// nothing to ask (no BookMaster to rate for, no file left). A sheet that is up (the book's page, after Mark as
+    /// nothing to ask (no Vivarium to rate for, no file left). A sheet that is up (the book's page, after Mark as
     /// Finished there) is let go first — two at once can't be shown.
     func offerFinished(_ id: UUID, library: LibraryStore) {
         guard let book = library.books.first(where: { $0.id == id }) else { return }
@@ -240,9 +240,9 @@ final class AppRouter {
             Notifier.shared.noteChatOpened()
             showChat = true
         case let .web(app, url) where app == .bookmaster:
-            // every BookMaster page is drawn here (`BMRoute`): a link to one shows it in the tab, a book or a series
+            // every Vivarium page is drawn here (`BMRoute`): a link to one shows it in the tab, a book or a series
             // under the page that has it. The chat is its own screen, with its own way out; an address none of these
-            // is (a `/link/…` hand-off, a page BookMaster adds later) is BookMaster's own page over the app.
+            // is (a `/link/…` hand-off, a page Vivarium adds later) is Vivarium's own page over the app.
             switch BMRoute.of(url) {
             case .chat:
                 // the chat — the shared room and Quest Log's locked one — is drawn natively
@@ -265,7 +265,7 @@ final class AppRouter {
 
     /// Open a book: an audiobook goes to the player (and keeps playing when it
     /// is left); anything else opens in the reader. Either way the Reading tab
-    /// is where the book is. When BookMaster has the book further on than this
+    /// is where the book is. When Vivarium has the book further on than this
     /// device, that is asked about first. `cover`: where the book's standing
     /// book sat on its page when Read was tapped there — an ebook that goes
     /// straight to the reader opens from it (`BookOpeningLayer`), the page
@@ -303,7 +303,7 @@ final class AppRouter {
         launch(book, library: library, cover: cover)
     }
 
-    /// BookMaster's place, when opening the book asks whether to go there: not when the book is being opened at a place
+    /// Vivarium's place, when opening the book asks whether to go there: not when the book is being opened at a place
     /// of its own (a highlight, its other edition's place — "Listen from Here" was asked over and could be overridden).
     private func resumeQuestion(for book: Book) -> Double? {
         guard AppPrefs.resumeAsk, !OpenAt.isPending(for: book.id), !AudioStartAt.isPending(for: book.id) else { return nil }
@@ -311,7 +311,7 @@ final class AppRouter {
     }
 
     /// `open` just after a sheet or menu was put away. A book that goes straight to the reader or the player goes now;
-    /// one that would put something up — its page (no file, still in the Drive) or "continue from BookMaster?" —
+    /// one that would put something up — its page (no file, still in the Drive) or "continue from Vivarium?" —
     /// waits for what is going away to go: iOS refuses, without a word, what is asked for meanwhile, and a refused
     /// question left `resumePrompt` set, so the book never opened and everything that waits for a free screen waited.
     func openAfterDismissing(_ book: Book, library: LibraryStore) {
@@ -326,7 +326,7 @@ final class AppRouter {
         }
     }
 
-    /// The answer to the resume prompt: jump to BookMaster's place or stay put —
+    /// The answer to the resume prompt: jump to Vivarium's place or stay put —
     /// either way the book then opens.
     func answer(_ prompt: ResumePrompt, jump: Bool, library: LibraryStore) {
         resumePrompt = nil
@@ -405,7 +405,7 @@ final class AppRouter {
         if editing?.id == id { editing = nil }
     }
 
-    /// "Mark as Finished" — records it and tells BookMaster; when the "clear files of finished books" setting is on,
+    /// "Mark as Finished" — records it and tells Vivarium; when the "clear files of finished books" setting is on,
     /// the files go too (the book stays).
     func markFinished(_ book: Book, library: LibraryStore) {
         library.markFinished(book.id)

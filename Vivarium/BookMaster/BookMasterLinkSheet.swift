@@ -1,9 +1,9 @@
 import SwiftUI
 import WebKit
 
-/// BookMaster's pair flow, in a web view the app owns.
+/// Vivarium's pair flow, in a web view the app owns.
 ///
-/// The reader signs in on BookMaster's own page; BookMaster then sends the
+/// The reader signs in on Vivarium's own page; Vivarium then sends the
 /// browser back to `https://vivarium-personal.pages.dev/?bm-link=<code>`. This view
 /// takes that redirect apart before it is requested and hands the one-time code
 /// to the app, so linking works whether or not the Vivarium Reader website has been
@@ -28,7 +28,7 @@ struct BookMasterLinkSheet: View {
                 }
                 if let failure {
                     PTEmpty {
-                        Label("Couldn’t reach BookMaster", systemImage: "wifi.exclamationmark")
+                        Label("Couldn’t reach Vivarium", systemImage: "wifi.exclamationmark")
                     } description: {
                         Text(failure)
                     } actions: {
@@ -42,7 +42,7 @@ struct BookMasterLinkSheet: View {
                     .background(PTRoom().ignoresSafeArea())
                 }
             }
-            .navigationTitle("Link BookMaster")
+            .navigationTitle("Link Vivarium")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -67,7 +67,7 @@ private struct LinkWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-        // the shared store, the one BookMaster's pages in the tabs use: signing in here signs them in too, once. (Unlinking,
+        // the shared store, the one Vivarium's pages in the tabs use: signing in here signs them in too, once. (Unlinking,
         // or signing out of the web apps in Settings, forgets it — `BMWebPages.clearSignIns`.)
         configuration.websiteDataStore = .default()
         let view = WKWebView(frame: .zero, configuration: configuration)
@@ -107,7 +107,7 @@ private struct LinkWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             guard let url = action.request.url else { return .cancel }
 
-            // the end of the flow: BookMaster sending the code home
+            // the end of the flow: Vivarium sending the code home
             if let code = BMLinkURL.code(from: url) {
                 if !finished {
                     finished = true
@@ -115,7 +115,7 @@ private struct LinkWebView: UIViewRepresentable {
                 }
                 return .cancel
             }
-            // only BookMaster's own pages open in the sheet (data:/about: plumbing is left alone)
+            // only Vivarium's own pages open in the sheet (data:/about: plumbing is left alone)
             if action.targetFrame?.isMainFrame ?? true,
                url.scheme == "https" || url.scheme == "http",
                !BMLinkURL.isBookMasterPage(url)

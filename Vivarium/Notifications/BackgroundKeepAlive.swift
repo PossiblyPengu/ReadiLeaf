@@ -5,7 +5,7 @@ import UIKit
 ///
 /// A sideloaded app has no push, and iOS suspends an app that is not in front within seconds — except one
 /// that is playing audio. So, when the reader has asked for it, Vivarium Reader plays a silent sound on a loop
-/// while it is in the background, and uses the time to ask BookMaster what is new every half minute
+/// while it is in the background, and uses the time to ask Vivarium what is new every half minute
 /// (`BMKeepAlive` holds the rules); anything new is posted as a notification with Vivarium Reader's own icon.
 ///
 /// What it costs: battery, and iOS can still end the app after some hours (a memory squeeze, a restart):
@@ -41,7 +41,7 @@ final class BackgroundKeepAlive {
     /// The app went to the background or came back (or the switch changed): start or stop as the rules say.
     func update(background: Bool) {
         #if DEBUG
-        // CI's Open-in run (96): the silent loop playing behind another app, as on a phone linked to BookMaster
+        // CI's Open-in run (96): the silent loop playing behind another app, as on a phone linked to Vivarium
         let forced = UserDefaults.standard.bool(forKey: "PTDebugKeepAlive")
         #else
         let forced = false

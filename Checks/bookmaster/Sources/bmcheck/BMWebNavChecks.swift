@@ -1,9 +1,9 @@
 import Foundation
 
-/// The BookMaster tab's native pages (`BMPage`), where an address leads (`BMRoute`), and the native pages' reading of
+/// The Vivarium tab's native pages (`BMPage`), where an address leads (`BMRoute`), and the native pages' reading of
 /// the bridge's answers (`BMNative.swift`).
 func runBMWebNavChecks() {
-    section("BookMaster tab: one menu of native pages")
+    section("Vivarium tab: one menu of native pages")
     let paths = BMPage.allCases.map(\.path)
     check("every page once, each named", Set(paths).count == paths.count && BMPage.allCases.count == 8
           && BMPage.allCases.allSatisfy { !$0.title.isEmpty && !$0.symbol.isEmpty }, paths.joined(separator: " "))
@@ -11,7 +11,7 @@ func runBMWebNavChecks() {
           && BMPage.at(path: "/dashboard") == .today && BMPage.at(path: "/search") == .find)
     check("…and on the page it lies under", BMPage.at(path: "/library/abc123") == .shelf
           && BMPage.at(path: "/together/suggestions") == .together)
-    check("BookMaster's folded pages land where it sends them", BMPage.at(path: "/stats") == .progress
+    check("Vivarium's folded pages land where it sends them", BMPage.at(path: "/stats") == .progress
           && BMPage.at(path: "/goals") == .progress && BMPage.at(path: "/achievements/") == .progress
           && BMPage.at(path: "/discover") == .find)
     check("not on one whose name it only starts with", BMPage.at(path: "/librarything") == nil && BMPage.at(path: "/") == nil
@@ -25,7 +25,7 @@ func runBMWebNavChecks() {
           BMPage.allCases.map(BMChapter.number(of:)) == Array(1...8)
           && BMChapter.number(of: .today) == 1 && BMChapter.number(of: .profile) == 8)
 
-    let host = "https://\(BMLinkURL.bookMasterHost)"
+    let host = "https://\(BMLinkURL.webHost)"
     func route(_ s: String) -> BMRoute { BMRoute.of(URL(string: s)!) }
     check("a notice for Together opens the Together page", route("\(host)/together?x=1") == .page(.together))
     check("a book in the library opens that row's page", route("\(host)/library/u42") == .book("u42")
@@ -41,14 +41,14 @@ func runBMWebNavChecks() {
     check("the front door is Today, an old page its new home", route("\(host)/") == .page(.today)
           && route("\(host)/goals") == .page(.progress) && route("\(host)/wrapped?year=2025") == .page(.wrapped))
     let handoff = URL(string: "\(host)/link/kindred")!
-    check("a hand-off, and anywhere else, stays BookMaster's own page", BMRoute.of(handoff) == .web(handoff)
+    check("a hand-off, and anywhere else, stays Vivarium's own page", BMRoute.of(handoff) == .web(handoff)
           && route("https://example.com/library/u1") == .web(URL(string: "https://example.com/library/u1")!))
     let asked = BMWebNav.embedded(URL(string: "\(host)/series?sort=new")!)
     check("asked to be drawn alone, keeping what it asked", asked.absoluteString == "\(host)/series?sort=new&in=vivarium", asked.absoluteString)
     let already = URL(string: "\(host)/progress?in=vivarium")!
     check("…once", BMWebNav.embedded(already) == already)
 
-    section("BookMaster tab: reading the bridge's answers")
+    section("Vivarium tab: reading the bridge's answers")
     func decode<T: Decodable>(_ json: String, as: T.Type = T.self) -> T? {
         try? JSONDecoder().decode(T.self, from: Data(json.utf8))
     }
@@ -76,7 +76,7 @@ func runBMWebNavChecks() {
         BMBadge(id: "n", name: "Nameless", icon: "🏆", category: nil, earned: false),
     ]
     let all = BMBadgeWall.shelves(wall, show: .all)
-    check("badge shelves go in BookMaster's order, a category it doesn't know after, then those with none",
+    check("badge shelves go in Vivarium's order, a category it doesn't know after, then those with none",
           all.map(\.category) == ["books", "streak", "seasonal_event", "other"]
               && all.map(\.title) == ["Books", "Streaks", "Seasonal Event", "Other"], all.map(\.category).joined(separator: ","))
     check("…earned newest first, locked closest first",
@@ -128,7 +128,7 @@ func runBMWebNavChecks() {
           && fortnight.first?.date == "2026-11-29" && fortnight[11].pages == 30 && fortnight[12].pages == 0,
           fortnight.map(\.date).joined(separator: ","))
 
-    section("BookMaster tab: the shelf, Today and Up next")
+    section("Vivarium tab: the shelf, Today and Up next")
     func row(_ id: String, _ title: String, _ author: String?, _ status: String, upNext: Int? = nil,
              rating: Int? = nil, updated: String? = nil) -> BMShelfRow {
         var r = BMShelfRow(userBookId: id, bookId: "b-\(id)", title: title, author: author, status: status)
@@ -147,7 +147,7 @@ func runBMWebNavChecks() {
     ]
     check("a filter keeps its own shelf", BMShelfView.rows(rows, filter: .reading, query: "", order: .title).map(\.title)
           == ["Hyperion", "Moby-Dick"])
-    check("set aside is BookMaster's abandoned or dnf", BMShelfView.rows(rows, filter: .abandoned, query: "", order: .recent)
+    check("set aside is Vivarium's abandoned or dnf", BMShelfView.rows(rows, filter: .abandoned, query: "", order: .recent)
           .map(\.title) == ["Walden"])
     check("up next is in its own order", BMShelfView.rows(rows, filter: .upNext, query: "", order: .recent).map(\.title)
           == ["The Dispossessed", "Piranesi"])

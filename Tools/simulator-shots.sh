@@ -165,7 +165,7 @@ shot 72-reading-now 8 -PTDebugScreen reading
 shot 70-bookmaster 8 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen together
 shot 71-bookmaster-shelf 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen shelf
 shot 73-bookmaster-progress 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen stats
-# the rest of the BookMaster tab, every page drawn natively from the made-up account's fixtures
+# the rest of the Vivarium tab, every page drawn natively from the made-up account's fixtures
 shot 73a-bookmaster-today 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen today
 shot 73b-bookmaster-book 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen bmbook
 shot 73c-bookmaster-find 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen find
@@ -179,7 +179,7 @@ shot 08-search 6 -PTDebugScreen search
 shot 08a-library-author 8 -PTDebugScreen author
 shot 08b-library-added 4 -PTDebugScreen added
 shot 09-settings 6 -PTDebugScreen settings
-# the settings list as a linked reader sees it (the BookMaster suite rows), and the pages behind it
+# the settings list as a linked reader sees it (the Vivarium suite rows), and the pages behind it
 shot 09a-settings-linked 8 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen settings
 shot 09k-settings-drive 10 -PTDebugSeed 1 -PTDebugScreen settings -PTDebugSettingsPush drive
 shot 09b-settings-bookmaster 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen settings -PTDebugSettingsPush bookmaster
@@ -223,9 +223,9 @@ shot 19-resume-prompt 8 -PTDebugScreen resume
 shot 19b-library-select 10 -PTDebugScreen library -PTDebugLibraryMode select
 # the same bar scrolled to its trailing edge: nothing is more that way, so no fade and no chevron
 shot 19c-library-select-end 12 -PTDebugScreen library -PTDebugLibraryMode select-end
-# BookMaster's sign-in sheet: the real site, and then the redirect home intercepted — a data: page
+# Vivarium's sign-in sheet: the real site, and then the redirect home intercepted — a data: page
 # sends the web view to the return address with a made-up code, so the app should close the sheet,
-# try to spend the code and report that BookMaster refused it
+# try to spend the code and report that Vivarium refused it
 shot 50-link-sheet 20 -PTDebugScreen link
 shot 51-link-intercept 18 -PTDebugScreen link -PTDebugLinkStart "data:text/html,%3Cscript%3Elocation.replace('https://vivarium-personal.pages.dev/?bm-link=0123456789abcdef0123456789abcdef')%3C/script%3E"
 # read-aloud voices: the voice list pushed from Settings → Read Aloud, and the reader's voice sheet
@@ -365,7 +365,7 @@ fi
 # read aloud in the neural voice, the app sent behind another one and a book file handed to it on the way back, as
 # "Open in Vivarium Reader" from Files does (-PTDebugOpenInOnReturn): the reader in front must still know its voice (its
 # own, and speaking) and the marks must go on. 96 again with the background keep-alive's silent loop playing behind
-# the other app, as on a phone linked to BookMaster.
+# the other app, as on a phone linked to Vivarium.
 openin() {
   local name=$1; shift
   UNTIL="PTReadAloud word" shot "$name-before" $SPEAKS -PTDebugScreen reader -PTDebugReaderSheet readaloud -PTDebugVoice neural \
@@ -427,7 +427,7 @@ openin() {
 }
 openin 95-readaloud-openin
 openin 96-readaloud-openin-keepalive -PTDebugKeepAlive 1
-# as a real "Open in" comes: an EPUB, handed over before the app is active again, with BookMaster linked (its cover
+# as a real "Open in" comes: an EPUB, handed over before the app is active again, with Vivarium linked (its cover
 # look and shelf sync run on the new book); and the book being read handed in again (the "Already in Your Library" alert)
 openin 97-readaloud-openin-epub -PTDebugOpenInKind epub -PTDebugOpenInAt inactive -PTDebugLinked 1
 openin 98-readaloud-openin-same -PTDebugOpenInKind same -PTDebugOpenInAt inactive

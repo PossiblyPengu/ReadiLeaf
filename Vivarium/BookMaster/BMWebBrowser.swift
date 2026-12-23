@@ -251,7 +251,7 @@ final class BMWebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
         return nil
     }
 
-    /// Hand `url` to the browser to show in its own app's page. A BookMaster page that only handed the
+    /// Hand `url` to the browser to show in its own app's page. A Vivarium page that only handed the
     /// reader on ("Linking Kindred…") has nothing left to show, so it goes back to its front door
     /// rather than stay on that card.
     private func switchAway(from page: BMWebPage, to url: URL) {
@@ -394,7 +394,7 @@ struct BMWebLaunch: Identifiable, Hashable {
     let id = UUID()
 }
 
-/// The suite's web apps, inside Vivarium Reader: BookMaster, Kindred and Quest Log behind a switch.
+/// The suite's web apps, inside Vivarium Reader: Vivarium, Kindred and Quest Log behind a switch.
 struct BMWebBrowserView: View {
     let launch: BMWebLaunch
     @State private var app: BMWebApp

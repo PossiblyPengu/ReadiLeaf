@@ -1,8 +1,8 @@
-# Contracts with BookMaster
+# Contracts with Vivarium
 
-Vivarium Reader's copy of the messages it exchanges with BookMaster. The files are
-BookMaster's (`BookMaster/contracts/`); a change is made there first and copied
-here byte for byte. With both repos checked out side by side, BookMaster's
+Vivarium Reader's copy of the messages it exchanges with Vivarium on the web. The files are
+the web app's (`BookMaster/contracts/`, its repository); a change is made there first and copied
+here byte for byte. With both repos checked out side by side, the web app's
 tests check the copies match.
 
 | File          | What                                                                                      |
@@ -11,6 +11,6 @@ tests check the copies match.
 
 `covers.json` is also the rule itself, as cases: which cover a book wears when
 both apps set one (`beats`) and what Vivarium Reader does with its own cover and
-BookMaster's (`moves`). `Vivarium/Library/CoverRule.swift` runs every
-case in the Linux checks (`Checks/bookmaster/run.sh data`), as BookMaster's
+Vivarium's (`moves`). `Vivarium/Library/CoverRule.swift` runs every
+case in the Linux checks (`Checks/bookmaster/run.sh data`), as the web app's
 `shared/covers.ts` does in its tests.

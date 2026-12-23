@@ -1,14 +1,14 @@
 import Foundation
 
-// The BookMaster tab's pages are drawn here, natively, from what the bridge answers (BookMaster's
+// The Vivarium tab's pages are drawn here, natively, from what the bridge answers (Vivarium's
 // `functions/_lib/routes/vivarium.ts`). This file is the pure half: the pages and where an address leads, the
 // answers' shapes and the arithmetic the pages show. Foundation only, so `Checks/bookmaster` compiles it on Linux
 // and decodes `BMFake`'s answers through it.
 
 // MARK: - The pages
 
-/// The BookMaster tab's pages, each once, in the order the tab's one menu lists them — the chapters of the reading
-/// year, as BookMaster's own five-place nav (Today, Library, Find, Progress, Together) are with Series, Wrapped and
+/// The Vivarium tab's pages, each once, in the order the tab's one menu lists them — the chapters of the reading
+/// year, as Vivarium's own five-place nav (Today, Library, Find, Progress, Together) are with Series, Wrapped and
 /// Profile beside them. Every one is drawn here; the chat is its own native screen (`BMChatScreen`) for both its
 /// rooms — the shared one, and Quest Log's locked one, which asks for its passphrase and opens its words on the phone.
 enum BMPage: String, CaseIterable, Identifiable, Hashable {
@@ -42,7 +42,7 @@ enum BMPage: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The page's address on BookMaster — what a notice or a link names it by.
+    /// The page's address on Vivarium — what a notice or a link names it by.
     var path: String {
         switch self {
         case .today: return "/dashboard"
@@ -56,7 +56,7 @@ enum BMPage: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The pages BookMaster folded into others (its `REDIRECTS`): old links still land on the page that has them.
+    /// The pages Vivarium folded into others (its `REDIRECTS`): old links still land on the page that has them.
     static let formerPaths: [String: BMPage] = [
         "/stats": .progress, "/goals": .progress, "/achievements": .progress, "/discover": .find,
     ]
@@ -92,7 +92,7 @@ enum BMChapter {
     static func number(of page: BMPage) -> Int { (BMPage.allCases.firstIndex(of: page) ?? -1) + 1 }
 }
 
-/// Where the BookMaster tab can go: a chapter of the reading year (the tab's own pages), and what lies below a chapter
+/// Where the Vivarium tab can go: a chapter of the reading year (the tab's own pages), and what lies below a chapter
 /// — a book, a series, the other reader's shelf, the notifications, the badge wall, the phone's own reading figures,
 /// the quotes kept.
 enum BMDestination: Hashable {
@@ -106,8 +106,8 @@ enum BMDestination: Hashable {
     case kept
 }
 
-/// Where a BookMaster address leads inside the app: one of the tab's pages, a book on the shelf, a series, the chat —
-/// or, for an address none of those is (a `/link/…` hand-off, a page BookMaster adds later), BookMaster's own page over
+/// Where a Vivarium address leads inside the app: one of the tab's pages, a book on the shelf, a series, the chat —
+/// or, for an address none of those is (a `/link/…` hand-off, a page Vivarium adds later), Vivarium's own page over
 /// the app.
 enum BMRoute: Equatable {
     case page(BMPage)
@@ -127,7 +127,7 @@ enum BMRoute: Equatable {
         // the address Share hands out is the same page
         if parts.count == 2, parts[0] == "book", !parts[1].isEmpty { return .book(parts[1]) }
         if parts.count == 2, parts[0] == "series", !parts[1].isEmpty { return .series(parts[1]) }
-        // a page, or somewhere under one ("/together/suggestions"): the native page is nearer than BookMaster's own
+        // a page, or somewhere under one ("/together/suggestions"): the native page is nearer than Vivarium's own
         if let page = BMPage.at(path: path) { return .page(page) }
         if path == "/" || path.isEmpty { return .page(.today) }
         return .web(url)
@@ -227,7 +227,7 @@ enum BMPercent {
 
 // MARK: - The headline figures
 
-/// BookMaster's own counts for a reader (`getUserStats`): what both apps and the web agree on.
+/// Vivarium's own counts for a reader (`getUserStats`): what both apps and the web agree on.
 struct BMHeadline: Decodable, Hashable {
     var totalBooksAdded = 0
     var booksFinished = 0
@@ -375,7 +375,7 @@ struct BMBadge: Decodable, Hashable, Identifiable {
     var percent: Int { Int((progress * 100).rounded()) }
 }
 
-/// The badge wall, arranged as BookMaster's own (`AchievementsPanel`): shelves in its category order, each leading with what
+/// The badge wall, arranged as Vivarium's own (`AchievementsPanel`): shelves in its category order, each leading with what
 /// was earned, newest first, and then what is closest — sixty-odd tiles in one grid, most of them locked, read as noise.
 /// A shelf's count is always out of the whole category, whatever is being shown.
 enum BMBadgeWall {
@@ -407,7 +407,7 @@ enum BMBadgeWall {
         var title: String { BMBadgeWall.title(category) }
     }
 
-    /// BookMaster's categories, in its order (`Achievement['category']`); anything newer follows, as it first comes.
+    /// Vivarium's categories, in its order (`Achievement['category']`); anything newer follows, as it first comes.
     static let order = ["books", "pages", "streak", "habit", "special"]
 
     static func category(_ badge: BMBadge) -> String {
@@ -680,7 +680,7 @@ struct BMKept: Decodable, Hashable, Identifiable {
     var isNote: Bool { type == "note" }
 }
 
-/// A bookmark kept on BookMaster — a page's place or an audiobook's moment, with its title, note and colour
+/// A bookmark kept on Vivarium — a page's place or an audiobook's moment, with its title, note and colour
 /// (`/vivarium/book` and `/vivarium/bookmarks`).
 struct BMBookmark: Decodable, Hashable, Identifiable {
     var id: String
@@ -725,7 +725,7 @@ struct BMBookmark: Decodable, Hashable, Identifiable {
     }
 }
 
-/// One book the way BookMaster's book page knows it (`/vivarium/book`): the catalogue, the reader's own row with
+/// One book the way Vivarium's book page knows it (`/vivarium/book`): the catalogue, the reader's own row with
 /// its sittings and quotes, the other reader's copy, and the shared thread.
 struct BMBookPage: Decodable, Hashable {
     var catalogue: BMCatalogue?
@@ -1130,7 +1130,7 @@ enum BMShelfView {
         }
     }
 
-    /// The rows a filter and a search leave, in the order asked. The search is word by word, as BookMaster's: every
+    /// The rows a filter and a search leave, in the order asked. The search is word by word, as Vivarium's: every
     /// word typed must be in the title or the author.
     static func rows(_ rows: [BMShelfRow], filter: Filter, query: String, order: Order) -> [BMShelfRow] {
         let words = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
@@ -1143,7 +1143,7 @@ enum BMShelfView {
         switch order {
         case .recent:
             if filter == .upNext { return kept.sorted { ($0.upNext ?? 0) < ($1.upNext ?? 0) } }
-            // BookMaster's own timestamps sort as text ("2026-12-01 09:30:00"); a row without one goes last
+            // Vivarium's own timestamps sort as text ("2026-12-01 09:30:00"); a row without one goes last
             return kept.enumerated().sorted { a, b in
                 let x = a.element.updatedAt ?? "", y = b.element.updatedAt ?? ""
                 return x != y ? x > y : a.offset < b.offset
@@ -1315,7 +1315,7 @@ enum BMUpNext {
 
 /// Numbers as the pages print them.
 enum BMNumber {
-    // made once: a formatter is slow to make, and the BookMaster pages print dozens of numbers and dates each time they
+    // made once: a formatter is slow to make, and the Vivarium pages print dozens of numbers and dates each time they
     // draw (formatting with one is safe from any thread)
     private static let decimal: NumberFormatter = {
         let format = NumberFormatter()
@@ -1357,7 +1357,7 @@ enum BMNumber {
         return calendar.standaloneMonthSymbols[month - 1]
     }
 
-    /// A BookMaster date ("2026-03-14" or "2026-03-14 09:30:00") as "14 Mar 2026"; anything else as it came.
+    /// A Vivarium date ("2026-03-14" or "2026-03-14 09:30:00") as "14 Mar 2026"; anything else as it came.
     static func day(_ text: String?) -> String? {
         guard let text, text.count >= 10 else { return text }
         guard let date = parseDay.date(from: String(text.prefix(10))) else { return text }

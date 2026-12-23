@@ -90,7 +90,7 @@ struct ContinueReadingIntent: AppIntent {
 
 struct FinishBookIntent: AppIntent {
     static let title: LocalizedStringResource = "Mark a Book Finished"
-    static let description = IntentDescription("Marks a book in your Vivarium Reader library as finished. BookMaster is told if it is linked.")
+    static let description = IntentDescription("Marks a book in your Vivarium Reader library as finished. Vivarium is told if it is linked.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Book")

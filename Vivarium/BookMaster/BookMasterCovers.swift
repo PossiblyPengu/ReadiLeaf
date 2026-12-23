@@ -1,14 +1,14 @@
 import UIKit
 
-/// Covers between this phone and BookMaster, by the one rule both keep (`CoverRule`; shared/covers.ts there).
+/// Covers between this phone and Vivarium, by the one rule both keep (`CoverRule`; shared/covers.ts there).
 ///
 /// After every shelf pull, and as soon as the reader picks a jacket, each book on the shelf is weighed: the phone's
-/// cover goes up where it beats BookMaster's (the reader's pick, the art in the book's own file over a lookup's), and
-/// BookMaster's comes down where it beats the phone's (a pick made there, any cover for a book with none). Between
+/// cover goes up where it beats Vivarium's (the reader's pick, the art in the book's own file over a lookup's), and
+/// Vivarium's comes down where it beats the phone's (a pick made there, any cover for a book with none). Between
 /// two of a kind each side keeps its own, so a cover moves once and then settles.
 extension BookMaster {
-    /// What was last sent up for each book, per reader — so a cover BookMaster did not take is not sent again at
-    /// every sync (a BookMaster from before the rule does not say what it kept).
+    /// What was last sent up for each book, per reader — so a cover Vivarium did not take is not sent again at
+    /// every sync (a Vivarium from before the rule does not say what it kept).
     private var coverSentKey: String { "bm-cover-sent-" + (user?.username ?? "") }
     /// The send-once list this replaced.
     private static let oldSentKey = "bm-covers-sent"
@@ -16,7 +16,7 @@ extension BookMaster {
     private static var coverRun: Task<Void, Never>?
     private static var coverRunAgain = false
 
-    /// A jacket the reader has just chosen for a book: weighed with BookMaster's now, not at the next pull.
+    /// A jacket the reader has just chosen for a book: weighed with Vivarium's now, not at the next pull.
     func coverChosen(_ id: UUID, library: LibraryStore) {
         syncCoversSoon(library)
     }
@@ -62,15 +62,15 @@ extension BookMaster {
                 keepSentCovers(sent)
                 if let cover = reply.cover { noteRowCover(step.pin, cover) }
                 Log.event("bookmaster", reply.applied == false
-                    ? "cover of “\(book.title)” sent; BookMaster kept its own"
+                    ? "cover of “\(book.title)” sent; Vivarium kept its own"
                     : "cover of “\(book.title)” sent")
             case .pull:
                 guard let source = step.remote.source else { continue }
                 if await take(step.urls, for: book, as: source, at: step.remote.at ?? 0, over: step.local, library: library) {
-                    Log.event("bookmaster", "cover of “\(book.title)” taken from BookMaster")
+                    Log.event("bookmaster", "cover of “\(book.title)” taken from Vivarium")
                 }
             case .guess:
-                // a lookup's jacket where neither side had one; it goes up at the next sync, so BookMaster has it too
+                // a lookup's jacket where neither side had one; it goes up at the next sync, so Vivarium has it too
                 _ = await take(step.urls, for: book, as: .found, at: CoverRule.now(), over: step.local, library: library)
             }
         }

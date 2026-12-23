@@ -9,7 +9,7 @@ import Foundation
 /// three-book box set and a work filed under its Spanish title, "Alas de
 /// ónix".
 ///
-/// Ported line for line from BookMaster's `shared/ranking.ts`, so a result
+/// Ported line for line from Vivarium's `shared/ranking.ts`, so a result
 /// lands in the same place whichever app made the call.
 enum BookRank {
     /// Words that carry no weight in a title or a query.
@@ -296,7 +296,7 @@ enum BookRank {
     }
 
     /// The ISBN to keep for a search hit: the one searched for, or else that of the best-matching edition when it is
-    /// an English one — BookMaster's `editionIsbn`. Never the work's own list: that holds every edition's ISBN in
+    /// an English one — Vivarium's `editionIsbn`. Never the work's own list: that holds every edition's ISBN in
     /// every language, in no useful order — There Is No Antimemetics Division's starts with the Spanish one — and the
     /// first of it put English books on Goodreads in Spanish, Italian and Dutch. Otherwise no ISBN: none is better
     /// than a translation's. A searched-for ISBN is the reader's own copy, so it stays.

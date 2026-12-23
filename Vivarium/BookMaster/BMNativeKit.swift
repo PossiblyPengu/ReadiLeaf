@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A page of the reading year — the BookMaster tab's almanac: its running head (the chapter and its numeral, or the page
+/// A page of the reading year — the Vivarium tab's almanac: its running head (the chapter and its numeral, or the page
 /// above this one, with the year at the far end), its masthead — the page's title in the display serif, one line under
 /// that says what it holds, and a figure at the far end — and its sections below, ruled rather than boxed and parted
 /// by sprigs, and a tailpiece at its end (`PTListEnd`). Pulled to refresh.
@@ -124,14 +124,14 @@ struct BMLoading: View {
     }
 }
 
-/// A read that failed: what BookMaster said, and the way to ask again — set on the page, not on a card.
+/// A read that failed: what Vivarium said, and the way to ask again — set on the page, not on a card.
 struct BMFailure: View {
     let message: String
     let retry: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Couldn’t Reach BookMaster")
+            Text("Couldn’t Reach Vivarium")
                 .font(.ptDisplay(.title3))
             Text(message)
                 .font(.footnote)
@@ -404,7 +404,7 @@ extension BookMaster {
         }
     }
 
-    /// Off the shelf on BookMaster. This iPhone's copy stays a book of the library, no longer pinned to the row.
+    /// Off the shelf on Vivarium. This iPhone's copy stays a book of the library, no longer pinned to the row.
     func unshelve(pin: String, book: Book?, library: LibraryStore) {
         attempt {
             try await self.shelve(pin: pin, unshelve: true)
@@ -515,7 +515,7 @@ struct BMRemoveDialog: ViewModifier {
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
-            "Remove “\(row.title)” from your BookMaster shelf?",
+            "Remove “\(row.title)” from your Vivarium shelf?",
             isPresented: Binding(get: { removing == row.userBookId }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible
         ) {
@@ -524,8 +524,8 @@ struct BMRemoveDialog: ViewModifier {
                 removing = nil
             }
         } message: {
-            Text(book == nil ? "It comes off your shelf on BookMaster too."
-                             : "It comes off your shelf on BookMaster; the book stays in your library on this iPhone.")
+            Text(book == nil ? "It comes off your shelf on Vivarium too."
+                             : "It comes off your shelf on Vivarium; the book stays in your library on this iPhone.")
         }
     }
 }

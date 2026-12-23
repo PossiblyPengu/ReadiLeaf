@@ -1,10 +1,10 @@
 import Foundation
 
-/// The made-up BookMaster link the simulator run uses (`BMFake`, Debug builds only): its shelf, partner and a book's
-/// notes, decoded here as the client decodes them — a fixture a real BookMaster would reject fails this instead.
+/// The made-up Vivarium link the simulator run uses (`BMFake`, Debug builds only): its shelf, partner and a book's
+/// notes, decoded here as the client decodes them — a fixture a real Vivarium would reject fails this instead.
 func fakeBookMasterChecks() {
     #if DEBUG
-    section("Made-up BookMaster link")
+    section("Made-up Vivarium link")
 
     let shelf = BMFake.shelf
     check("the fake shelf decodes, with the book the seeded library has",
@@ -80,13 +80,13 @@ func fakeBookMasterChecks() {
         init(from decoder: Decoder) throws { achievements = try decoder.container(keyedBy: BMKey.self).list("achievements") }
     }
     let badges: Badges? = answer("achievements")
-    check("the fake badge wall: nine badges in BookMaster's five categories, five earned",
+    check("the fake badge wall: nine badges in Vivarium's five categories, five earned",
           badges?.achievements.count == 9 && badges?.achievements.filter(\.earned).count == 5
               && badges?.achievements.first { !$0.earned }?.progress == 0.68
               && Set(badges?.achievements.map(BMBadgeWall.category) ?? []) == Set(BMBadgeWall.order))
     if let wall = badges?.achievements {
         let shelves = BMBadgeWall.shelves(wall, show: .all)
-        check("…shelved in BookMaster's order, each led by what was earned, newest first, then the closest",
+        check("…shelved in Vivarium's order, each led by what was earned, newest first, then the closest",
               shelves.map(\.category) == BMBadgeWall.order
                   && shelves.first?.badges.map(\.name) == ["Bookworm", "First Chapter", "Bibliophile"]
                   && shelves.first.map { "\($0.earned) of \($0.total)" } == "2 of 3",

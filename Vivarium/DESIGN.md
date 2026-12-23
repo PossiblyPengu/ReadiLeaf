@@ -27,7 +27,7 @@ it: floating reader chrome, the mini player, the library's hero card.
 
 ## The look (Dec 2026): poured — the suite's language
 
-Vivarium Reader speaks the language BookMaster, Kindred and Quest Log speak on the web (BookMaster's `src/styles/suite.css`
+Vivarium Reader speaks the language Vivarium, Kindred and Quest Log speak on the web (Vivarium's `src/styles/suite.css`
 is the reference). `Design/Theme.swift` holds it and every screen draws through it.
 
 - **The room.** Warm paper (`ptPage`) with the seal pooled faintly in its top corner and the pour on the far side
@@ -38,7 +38,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   shadow. Everything on it is white: `PTEyebrow(_, colour: .white.opacity(0.92))`,
   `PTVineBar(onHero: true)`, `PTHeroButtonStyle` (a white pill with the label in `ptHeroB`). Heroes: the book you are in
   (Read — with the latest book of the other kind, read or listened to, as a second one, the same, under it), the week (Reading
-  Stats), the pitch (BookMaster before linking).
+  Stats), the pitch (Vivarium before linking).
 - **Cards.** `ptCard()` — 24 pt corners (16–30), a hairline edge, its corners tooled with the plant (`PTCardTrim`, below),
   and a deep soft shadow cast by a copy behind it (so nothing on the card casts one and nothing clips it); a whisper of a
   book's colour when it is about one book. A card that is a field to type in, or one of many in a list or a row of
@@ -66,7 +66,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
 - **Type.** Titles are the display serif, bold (`Font.ptDisplay`, New York — the web's Fraunces), and so are the
   navigation titles (`PTAppearance.install`). Big figures are `Font.ptFigure`. A section's head and the label over a
   title are **eyebrows** — spaced capitals in the seal (`PTRunningHead`, `PTEyebrow`). Small figures are `ptFolio`.
-- **Covers stay the loudest thing** on a screen that has them, and every cover is a **book**, drawn as BookMaster draws
+- **Covers stay the loudest thing** on a screen that has them, and every cover is a **book**, drawn as Vivarium draws
   its own (`.book` in its `src/styles/app.css`): `ptBound` (`Design/BookBinding.swift`) gives it nearly square corners
   (`BookShape`, a hair softer at the fore-edge), a breath of light from the top leading corner, the spine as a strip at the
   leading edge (the cover's **most prominent colour** — the biggest family of colour in it, not the average, which is a mud on a
@@ -74,8 +74,8 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
   the page block past the fore-edge with the boards' edges in its cloth — **the art is the front board alone**: whole, never
   cropped by the spine (it keeps to its own side, narrowed 6%), with no roll or hinge groove drawn over it; art that is not
   near 2:3 (an audiobook's square) is shown whole on its own blurred colour, not filled — `BookCoverView` on the shelf, the
-  catalogue's and OPDS's covers alike. A book with no art gets a jacket from BookMaster's twelve cloths. The one big cover
-  on a screen (Book Info, the Reading tab's hero, the book's own opening) **stands**: `BookSolidView`, BookMaster's
+  catalogue's and OPDS's covers alike. A book with no art gets a jacket from Vivarium's twelve cloths. The one big cover
+  on a screen (Book Info, the Reading tab's hero, the book's own opening) **stands**: `BookSolidView`, Vivarium's
   `solid` cover — turned -30° on its spine and seen from above, so the fore-edge, the head of the pages, the boards' edges
   and its shadow on the table show (`Library/BookSolid.swift` is the geometry, Linux-checked: each face is projected and
   drawn flat through `projectionEffect`) — its front board bound exactly as a flat cover is, spine strip and groove included,
@@ -159,7 +159,7 @@ is the reference). `Design/Theme.swift` holds it and every screen draws through 
     leaves leaning out — between a jacket's title and author, on the year book's cover, under an empty screen's title;
     between a page's sections (`PTSectionBreak`: the Read tab's books you are in, what goes with them, and the others;
     Reading Stats' totals, days and books; Year in Books' figures, books and the year before; every section of a
-    BookMaster almanac page, `BMSection`; a book's particulars on Book Info); and, smaller, at the end of a list of
+    Vivarium almanac page, `BMSection`; a book's particulars on Book Info); and, smaller, at the end of a list of
     things (`PTListEnd`: `PTList(ends:)` — words, marks, sittings, shelves, the queue, Drive's files, the inbox — the
     Library wall, Also reading, every almanac page). A list ends only when it has something in it, so an empty one
     shows its empty state alone; a list of choices or settings does not end so, and a page already parted by a card's
@@ -225,7 +225,7 @@ TabView                       (its own bar hidden; the dock over it — the tabs
 │               next in a series as a half-width tile, the other reader, what you kept, and "Also reading" as a wall of covers
 ├─ Library      NavigationStack: a shelf strip across the top · the books below it in a soft grid of covers, one per
 │               line, or a bookcase of spines, named on their own art (series sections, or the wall) · search finds passages too
-├─ BookMaster   the reading year, bound as a book: its contents (the year book's cover, `BMYearCover`, and the chapters —
+├─ Vivarium   the reading year, bound as a book: its contents (the year book's cover, `BMYearCover`, and the chapters —
 │               Today, Shelf, Together, Progress, Find a Book, Series, Wrapped, Profile, numbered in Roman) · a chapter is a
 │               page of the almanac (`BMAlmanac.swift`): running head, masthead, sections ruled by hairlines, never cards
 └─ Search       role: .search — library search, books and audiobooks
@@ -238,7 +238,7 @@ Now Playing:   the book's colour poured over the screen: the book's percent and 
                and leaning under a finger, the title and author, the chapter (a tap lists them) over a bar that spans
                it — or the whole book, by its Chapter / Book switch — white skips round a white play button, and one
                glass dock: Speed, Sleep, Mark and, with the ebook in the library, Read
-Settings:  gear in the Library toolbar → sheet: the account card (BookMaster), then General (Appearance, Notifications),
+Settings:  gear in the Library toolbar → sheet: the account card (Vivarium), then General (Appearance, Notifications),
            Reading (Reading, Goals & stats, Bookmarks), Listening (Read aloud, Audiobooks), Your library (Library & import,
            Google Drive, Backup) and About — each a page, each row saying its current value
 ```
@@ -252,7 +252,7 @@ Settings:  gear in the Library toolbar → sheet: the account card (BookMaster),
 | Book detail | Large cover, the cover's colour poured from the top, an eyebrow (format · year · shelf) over a serif title, a gem Read / Listen button |
 | Reader | Content full bleed. Top: back button, title capsule, grouped actions (contents, search, bookmark) as glass. Bottom: floating glass bar — text settings, read aloud, position scrubber. Tap toggles both. The glass takes a breath of the cover's colour (`ptGlassTint`, from `BookCoverView.tint`), so the chrome belongs to the book and not to the app. |
 | Now Playing | The cover's colour poured edge to edge (`PTPour`, `PlayerPour`); the book (`BookSolidView`, the Read tab's solid) standing centred, facing you, tilting under a finger; the title in the display serif; a drawn vine spanning the chapter (across the whole book, a bud at each chapter's start that blossoms once passed); plain white skips round a white play disc; one glass dock whose tools say their setting under the symbol |
-| BookMaster | The reading year, bound as a book: its root is the year book's cover (`BMYearCover`: the poured leaf green, a ruled frame, the year in the display serif) and its **contents** — a chapter for each page, numbered in Roman; each chapter is a page of the almanac (`BMAlmanac.swift`): a running head (the chapter and its numeral, the year), a masthead (the title in the display serif, a line that says what the page is), and sections, figures and entries **ruled by hairlines, never stacked as cards** — a book's cover is the only picture, the vine the only bar |
+| Vivarium | The reading year, bound as a book: its root is the year book's cover (`BMYearCover`: the poured leaf green, a ruled frame, the year in the display serif) and its **contents** — a chapter for each page, numbered in Roman; each chapter is a page of the almanac (`BMAlmanac.swift`): a running head (the chapter and its numeral, the year), a masthead (the title in the display serif, a line that says what the page is), and sections, figures and entries **ruled by hairlines, never stacked as cards** — a book's cover is the only picture, the vine the only bar |
 | Dock | The tab bar and the mini player as one glass surface (`App/Dock.swift`): the strip (art, title, play/pause, skip, a soft bar for its place under them) rises out of the tabs when something plays; the surface takes a breath of the playing book's colour; it folds to one row as the page scrolls down and opens as it scrolls up |
 | Sheets | System detents; toolbar buttons use system glass; `PTForm` for settings |
 

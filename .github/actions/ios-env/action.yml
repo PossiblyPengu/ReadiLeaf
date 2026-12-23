@@ -44,7 +44,10 @@ runs:
         # the key had changed it was never replaced. Each image keeps its own entry, so a rollout's mix of old and new
         # runners each find theirs. With no ImageVersion, the toolchain's date stands in for it.
         image="${ImageVersion:-$(stat -f %m "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift" 2>/dev/null || echo unknown)}"
-        prefix="ios-packages-v3-${RUNNER_ARCH}-xcode${xcode}-image${image}-${PRODUCTS}-"
+        # The checkout folder too: the entry holds full paths under it, and it is named after the repository. A branch
+        # finds its own entries before main's, so after the rename from ReadiLeaf one saved under the old name kept
+        # failing that branch ("There is no XCFramework found at …/ReadiLeaf/…") while main built.
+        prefix="ios-packages-v4-${RUNNER_ARCH}-in-$(basename "$GITHUB_WORKSPACE")-xcode${xcode}-image${image}-${PRODUCTS}-"
         # A pattern naming a folder takes all of it, so the build folders are listed entry by entry (the `*`) and
         # the app's own entries struck out after them.
         paths=$(printf '%s\n' \

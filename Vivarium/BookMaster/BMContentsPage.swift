@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The BookMaster tab's opening — the reading year, bound as a book: its cover and title page, with the year's figures
+/// The Vivarium tab's opening — the reading year, bound as a book: its cover and title page, with the year's figures
 /// beside it, and its contents — a chapter for each of the tab's pages, numbered as a book's front matter numbers them
 /// and saying what lies on each. Choosing a chapter opens it.
 struct BMContentsPage: View {
@@ -50,7 +50,7 @@ struct BMContentsPage: View {
             BMYearCover(year: year, reader: name)
                 .frame(width: 104)
             VStack(alignment: .leading, spacing: 8) {
-                PTEyebrow("BookMaster")
+                PTEyebrow("Vivarium")
                 Text("The Reading Year")
                     .font(.ptDisplay(.title))
                     .fixedSize(horizontal: false, vertical: true)

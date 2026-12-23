@@ -1,21 +1,21 @@
 import Foundation
 
-/// A book's details edited in Vivarium Reader, carried on to BookMaster. The catalogue row there is one shared entry per
-/// title (an edit corrects it for both readers, as it does when made on BookMaster's own book page), and the bridge's
+/// A book's details edited in Vivarium Reader, carried on to Vivarium. The catalogue row there is one shared entry per
+/// title (an edit corrects it for both readers, as it does when made on Vivarium's own book page), and the bridge's
 /// `edit-book` writes the whole row: a field left out is cleared, the genres and the cover link among them. So what
 /// is sent is made from two things — what the reader changed here (`changes`), and the row as it stands there now
-/// (`merged`) — and a field they did not touch keeps BookMaster's own value, which may have been edited there since.
+/// (`merged`) — and a field they did not touch keeps Vivarium's own value, which may have been edited there since.
 /// That is the blurb and the genres too: a change goes over, and the row's own go back as they are so the write does
 /// not clear them.
 ///
-/// The series goes to BookMaster's own series (`BookMaster.syncSeries`, through the bridge's `series-book`).
+/// The series goes to Vivarium's own series (`BookMaster.syncSeries`, through the bridge's `series-book`).
 /// Pure, so it is checked on Linux.
 enum BMCatalogueEdit {
     /// The bridge's names for the facts both sides hold.
     static let keys = ["title", "author", "total_pages", "published_year", "isbn", "description", "genres"]
-    /// The most genres either side keeps — the bridge and BookMaster's own forms take ten.
+    /// The most genres either side keeps — the bridge and Vivarium's own forms take ten.
     static let maxGenres = 10
-    /// How long a blurb may be — BookMaster's `LIMITS.description`, past which the bridge refuses the edit.
+    /// How long a blurb may be — Vivarium's `LIMITS.description`, past which the bridge refuses the edit.
     static let maxBlurb = 5_000
 
     /// The shared catalogue's facts of a book as an edit form holds them — title, author, pages, year, ISBN,
@@ -49,8 +49,8 @@ enum BMCatalogueEdit {
     }
 
     /// What the reader changed between `before` (the book as Edit Details opened) and `after`, in the bridge's terms;
-    /// an empty answer means nothing BookMaster holds changed. A cleared pages, year, ISBN or blurb is `NSNull` —
-    /// clearing it there too. A title or author cannot be cleared (BookMaster needs both), a year that is not a number
+    /// an empty answer means nothing Vivarium holds changed. A cleared pages, year, ISBN or blurb is `NSNull` —
+    /// clearing it there too. A title or author cannot be cleared (Vivarium needs both), a year that is not a number
     /// cannot be sent, and an author is sent in display order (`sendableAuthor`). Genres are tidied the one way
     /// (`cleaned`, at most ten) and sent as the list, an empty one clearing them; a blurb is trimmed and capped to
     /// what the bridge takes, so a long EPUB blurb cannot fail the whole edit.
@@ -99,14 +99,14 @@ enum BMCatalogueEdit {
         var audioMinutes: Int?
     }
 
-    /// The copy of a BookMaster shelf row, as an edit form holds it.
+    /// The copy of a Vivarium shelf row, as an edit form holds it.
     static func copy(_ row: BMShelfRow) -> Copy {
         Copy(format: row.isAudio ? "audio" : "ebook", audioMinutes: row.audioMinutes)
     }
 
     /// What to send for the copy through the bridge's `shelf` route: the format when it changed, and an
     /// audiobook's length when the copy is an audiobook and the length changed (`.some(nil)` — `NSNull` — clears
-    /// it). A length left alone stays BookMaster's, and an ebook carries none.
+    /// it). A length left alone stays Vivarium's, and an ebook carries none.
     static func copyChanges(from before: Copy, to after: Copy) -> [String: Any] {
         var out: [String: Any] = [:]
         if after.format != before.format { out["format"] = after.format }
@@ -117,7 +117,7 @@ enum BMCatalogueEdit {
     }
 
     /// An audiobook's length as typed: "10:05", "10h 5m", or whole minutes (1 to 6,000 — the most the bridge
-    /// takes). `.some(nil)` for an empty field — no length, which clears BookMaster's — and nil when the text
+    /// takes). `.some(nil)` for an empty field — no length, which clears Vivarium's — and nil when the text
     /// cannot be read as a length.
     static func audioLength(_ text: String) -> Int?? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -132,7 +132,7 @@ enum BMCatalogueEdit {
 
     /// A book added by hand, as the bridge's `shelf` route takes it (Find a Book's by-hand form): the details the
     /// form holds, tidied the way every edit tidies them — the title and author trimmed (a blank one is refused:
-    /// BookMaster needs both), an author in display order (`sendableAuthor`), genres up to ten (`cleaned`), the
+    /// Vivarium needs both), an author in display order (`sendableAuthor`), genres up to ten (`cleaned`), the
     /// blurb capped, a year that is not a number dropped, and an ISBN that does not check out left out of the
     /// matching. Nil when the title or author is blank.
     static func handmade(_ details: Details) -> BMBookRef? {
@@ -153,7 +153,7 @@ enum BMCatalogueEdit {
                          genres: tags.isEmpty ? nil : tags)
     }
 
-    /// The `edit-book` body for `changes` laid over the catalogue row as BookMaster has it now (`catalogue` from the
+    /// The `edit-book` body for `changes` laid over the catalogue row as Vivarium has it now (`catalogue` from the
     /// `book` route): the changed facts, the row's own for the rest, and its blurb, genres and cover link sent back
     /// as they are so the write does not clear them. Nil when the row has no title or author to send.
     static func merged(_ changes: [String: Any], onto catalogue: [String: Any]) -> [String: Any]? {
@@ -223,7 +223,7 @@ enum BMCatalogueEdit {
         return out
     }
 
-    /// The genres field as the reader typed it — comma separated (a semicolon too, as BookMaster's CSV writes
+    /// The genres field as the reader typed it — comma separated (a semicolon too, as Vivarium's CSV writes
     /// them), tidied as `cleaned` does. An empty field clears the genres.
     static func typed(_ text: String) -> [String] {
         cleaned(text.split(whereSeparator: { $0 == "," || $0 == ";" }).map(String.init))
@@ -235,7 +235,7 @@ enum BMCatalogueEdit {
     }
 
     /// The cover link to send back so the write leaves the cover as it is: a provider's `https` link as it is (an
-    /// `http` one upgraded — the bridge refuses any other), nothing for none. BookMaster keeps a jacket this app
+    /// `http` one upgraded — the bridge refuses any other), nothing for none. Vivarium keeps a jacket this app
     /// pushed (`/api/covers/…`) by itself when the edit does not pick a new one, whatever is sent for it.
     static func coverLink(_ raw: Any?) -> Any {
         guard let url = (raw as? String)?.trimmingCharacters(in: .whitespaces), !url.isEmpty else { return NSNull() }

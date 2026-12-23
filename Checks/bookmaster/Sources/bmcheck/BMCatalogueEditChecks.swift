@@ -1,9 +1,9 @@
 import Foundation
 
-/// A book's details edited in Vivarium Reader, carried on to BookMaster's catalogue row (`BMCatalogueEdit`): what counts as
+/// A book's details edited in Vivarium Reader, carried on to Vivarium's catalogue row (`BMCatalogueEdit`): what counts as
 /// a change, what the write is made of, and how two parked edits become one.
 func runCatalogueEditChecks() {
-    section("Edits carried on to BookMaster")
+    section("Edits carried on to Vivarium")
     func book(_ title: String, _ author: String, pages: Int? = nil, year: String? = nil, isbn: String? = nil) -> Book {
         var b = Book(id: UUID(), title: title, author: author, fileName: "x.epub", fileNames: ["x.epub"], addedAt: Date())
         b.pages = pages
@@ -66,7 +66,7 @@ func runCatalogueEditChecks() {
     var long = before
     long.bookDescription = String(repeating: "x", count: 6_000)
     let capped = BMCatalogueEdit.changes(from: before, to: long)["description"] as? String
-    check("a blurb longer than BookMaster takes is capped, not refused", capped?.count == BMCatalogueEdit.maxBlurb, "\(capped?.count ?? -1)")
+    check("a blurb longer than Vivarium takes is capped, not refused", capped?.count == BMCatalogueEdit.maxBlurb, "\(capped?.count ?? -1)")
 
     var tagged = before
     tagged.genres = [" Science Fiction ", "Classics", "science fiction", ""]
@@ -81,19 +81,19 @@ func runCatalogueEditChecks() {
           BMCatalogueEdit.typed("Fantasy, Science Fiction; fantasy, ") == ["Fantasy", "Science Fiction"]
           && BMCatalogueEdit.typed("  ") == [])
 
-    // the write: the change laid over the row as BookMaster has it
+    // the write: the change laid over the row as Vivarium has it
     let row: [String: Any] = [
-        "id": "b1", "title": "Dune (BookMaster's own)", "author": "Frank Herbert", "total_pages": 412, "published_year": 1965,
+        "id": "b1", "title": "Dune (Vivarium's own)", "author": "Frank Herbert", "total_pages": 412, "published_year": 1965,
         "isbn": "9780441172719", "genres": "[\"Science Fiction\",\"Classics\"]",
-        "description": "BookMaster's own blurb.",
+        "description": "Vivarium's own blurb.",
         "cover_url": "https://covers.openlibrary.org/b/id/1-L.jpg",
     ]
     let w = BMCatalogueEdit.merged(["total_pages": 500], onto: row)
-    check("a field the reader did not touch keeps BookMaster's value", w?["title"] as? String == "Dune (BookMaster's own)"
+    check("a field the reader did not touch keeps Vivarium's value", w?["title"] as? String == "Dune (Vivarium's own)"
           && w?["author"] as? String == "Frank Herbert" && w?["published_year"] as? Int == 1965 && w?["isbn"] as? String == "9780441172719", "\(String(describing: w))")
     check("the change is laid over it", w?["total_pages"] as? Int == 500 && w?["book_id"] as? String == "b1")
     check("its genres are sent back, or the write would clear them", w?["genres"] as? [String] == ["Science Fiction", "Classics"], "\(String(describing: w?["genres"]))")
-    check("…and its blurb", w?["description"] as? String == "BookMaster's own blurb.", "\(String(describing: w?["description"]))")
+    check("…and its blurb", w?["description"] as? String == "Vivarium's own blurb.", "\(String(describing: w?["description"]))")
     check("…and its cover link", w?["cover_url"] as? String == "https://covers.openlibrary.org/b/id/1-L.jpg")
     let blurbed = BMCatalogueEdit.merged(["description": "A new blurb.", "genres": ["Fantasy"]], onto: row)
     check("a blurb and genres the reader changed go over",

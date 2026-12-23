@@ -35,7 +35,7 @@ struct GoalsSettingsPage: View {
             Section {
                 Button("Reset Reading Stats…", role: .destructive) { confirmReset = true }
             } footer: {
-                Text("Clears the reading time and streaks on this phone. BookMaster keeps its own.")
+                Text("Clears the reading time and streaks on this phone. Vivarium keeps its own.")
             }
         }
         .navigationTitle("Goals & stats")

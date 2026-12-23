@@ -17,7 +17,7 @@ func runInboxChecks() {
     check("a suggestion and the notices become items, unread, worded like their notifications",
           items.map(\.id) == ["nudge:n1", "notice:bookmaster:chat:42", "notice:quest-log:1"]
           && items[0].title == "Sam suggested a book" && items[0].body == "Piranesi by Susanna Clarke — “You would love it”"
-          && items[1].title == "BookMaster" && items[1].body == "Sam: how is it?"
+          && items[1].title == "Vivarium" && items[1].body == "Sam: how is it?"
           && items[2].title == "Quest Log" && items.allSatisfy { !$0.read && $0.at == t0 }, "\(items.map(\.title))")
 
     // ---- keeping the history

@@ -104,10 +104,10 @@ enum BMInbox {
 }
 
 /// Keeping Vivarium Reader running in the background so it can tell the reader at once: a silent sound the
-/// system counts as playing audio, and a look at BookMaster every half minute. Pure rules here;
+/// system counts as playing audio, and a look at Vivarium every half minute. Pure rules here;
 /// `BackgroundKeepAlive` does the playing.
 enum BMKeepAlive {
-    /// Hold the app awake only when the reader asked for it, BookMaster is linked, and the app is not in front
+    /// Hold the app awake only when the reader asked for it, Vivarium is linked, and the app is not in front
     /// (in front it is awake anyway, and looks on its own).
     static func shouldRun(enabled: Bool, linked: Bool, background: Bool) -> Bool {
         enabled && linked && background

@@ -31,7 +31,7 @@ struct StoryServerSection: View {
         #endif
         guard refused, StoryServer.key == nil else { return nil }
         return StoryServer.allowed
-            ? "Link BookMaster in Settings to summarize those parts."
+            ? "Link Vivarium in Settings to summarize those parts."
             : "Turn on Summarize What Apple Won’t in Settings → Reading."
     }
 }

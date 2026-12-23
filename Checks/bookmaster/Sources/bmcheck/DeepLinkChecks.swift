@@ -18,8 +18,8 @@ func runDeepLinkChecks() {
         check("a Quest Log notice opens Quest Log, once under /quest-log", app == .questLog && url.absoluteString == "https://vivarium-personal.pages.dev/quest-log", url.absoluteString)
     } else { check("a Quest Log notice opens Quest Log, once under /quest-log", false) }
     if case let .web(app, _)? = BMDeepLink.parse(u("vivarium-personal://open?app=bookmaster&path=%2Ftogether")) {
-        check("a BookMaster notice opens BookMaster", app == .bookmaster)
-    } else { check("a BookMaster notice opens BookMaster", false) }
+        check("a Vivarium notice opens Vivarium", app == .bookmaster)
+    } else { check("a Vivarium notice opens Vivarium", false) }
 
     // ---- what a tap may not open: anyone can make this address
     check("nothing else is an open request",

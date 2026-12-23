@@ -1,7 +1,7 @@
 # iOS app — agent reference
 
 This is the reference for the app, which sits at the top of the repository: the build and release
-pipeline, the Readium gotchas that have cost builds, the Liquid Glass UI rules, the BookMaster link,
+pipeline, the Readium gotchas that have cost builds, the Liquid Glass UI rules, the Vivarium link,
 and read-aloud / audio internals. It is the detailed half of the repository's agent instructions; the
 root `AGENTS.md` is the short index and the repo-wide gates. Read this file before changing anything
 under `Vivarium/`.
@@ -9,7 +9,7 @@ under `Vivarium/`.
 ## iOS app (`Vivarium/`)
 
 `Vivarium/` is the app and `Vivarium.xcodeproj` its project: a native SwiftUI reader and
-audiobook player built on the Readium Swift toolkit (pinned to 3.11.0), linked to BookMaster. It
+audiobook player built on the Readium Swift toolkit (pinned to 3.11.0), linked to Vivarium. It
 replaced the web app (a PWA in `docs/`), which has been removed — the last commit that has it is
 `f251bbf`. See `README.md` for the feature list and `Vivarium/DESIGN.md` for the Liquid Glass
 design rules.
@@ -74,11 +74,11 @@ design rules.
   them after a build that worked): Readium, sherpa-onnx and the rest compile once per Xcode build and package versions,
   not on every push, so a run compiles only the app. The app's own outputs are never cached, so the app always
   compiles and the warnings gate always reads a fresh compile. A new entry is saved only when the resolved versions or
-  `project.yml` change. Suspect a stale cache: raise `ios-packages-v3` in `ios-env` (or delete the `ios-packages-*`
+  `project.yml` change. Suspect a stale cache: raise `ios-packages-v4` in `ios-env` (or delete the `ios-packages-*`
   entries under Actions → Caches) and the next run compiles everything again. The entry holds paths under the checkout
-  folder (`/Users/runner/work/Vivarium-Reader/Vivarium-Reader`), so a rename of the repository makes it stale too — v2
-  because the entry v1 saved under the old checkout folder could not be found, v3 for the rename to Vivarium Reader
-  (the repository and the app's folder both).
+  folder (`/Users/runner/work/Vivarium-Reader/Vivarium-Reader`), so since v4 its name says which folder: a rename of the
+  repository starts a new one. A branch restores its own entries before `main`'s, so a stale one can fail a branch
+  while `main` builds.
 - `Resources/espeak-ng-data` is espeak-ng's phoneme data, pruned to the languages `NeuralVoices.json` speaks by
   `Tools/prune-espeak-data.py` (dry run without arguments, `--write` to delete; keep `phondata`, `phontab`,
   `phonindex`, `intonations` and `phondata-manifest` whatever the language, and a kept language's regional files —
@@ -148,17 +148,17 @@ day early in the US), and the update feeds are read too, so a build the source m
   second with `tail | grep` cost 0.7 s a look on the runner. A screenshot gets 20 s and one more try (one took 138 s).
   Each shot's `ok` line gives its times (stop · wait · alive · photo); read them before cutting more. The photographs do not hold up a push to main: the IPA build and the checks do, and the
   photographs report after (the update feed never waited for them either).
-- **A made-up BookMaster link** — `-PTDebugLinked 1`, Debug builds only: `DebugScenario.linkForPhotos` fills a fake
+- **A made-up Vivarium link** — `-PTDebugLinked 1`, Debug builds only: `DebugScenario.linkForPhotos` fills a fake
   account with a ten-row shelf (one book of which is in the seeded library), a partner with a suggestion waiting and
   notices from the rest of the suite, and a book's thread of three notes. `BookMasterClient`'s DEBUG `isFake` then answers
   every read from that and keeps every write on the phone — a status, rating or up-next change moves the fake row, a reading
-  position moves its percent, a sent quote says so — so the BookMaster tab, the shelf, the partner strip, the chat dot, the
+  position moves its percent, a sent quote says so — so the Vivarium tab, the shelf, the partner strip, the chat dot, the
   settings rows and a book's notes all work in the simulator with no account, no bridge secret and no network. Nothing is
   sent, and a launch without the flag is unlinked again.
-- `Checks/bookmaster/` compiles the app's **real** pure-logic sources (BookMaster client and
+- `Checks/bookmaster/` compiles the app's **real** pure-logic sources (Vivarium client and
   models, the `Book` model, text→EPUB converter, chapters, audiobook grouping, resume offer, notification plan, jump
   history, highlight export, reading stats, voice lists, neural voice conversion, word timings, the playhead clock, the page-curl geometry, the standing book's, the chapter cache's stamp and the update rule's) on Linux or macOS with a Swift 6 toolchain and runs them: against a
-  live local BookMaster (`run.sh`, needs a BookMaster checkout, `wrangler`, `python3`) or alone
+  live local Vivarium (`run.sh`, needs a Vivarium checkout, `wrangler`, `python3`) or alone
   (`run.sh data`, ~2,500 checks, no servers). Anything that can be written without UIKit/Readium should
   be, so it can be checked there; `assemble.sh` lists the files it copies. `run.sh` stops if the target fails to
   build (it used to run the previous binary and report green).
@@ -237,7 +237,7 @@ day early in the US), and the update feeds are read too, so a build the source m
 
 ### UI structure (Liquid Glass; see `Vivarium/DESIGN.md`)
 
-- The look is the suite's **poured** one (`Vivarium/DESIGN.md`, `Design/Theme.swift`; BookMaster's `.hero`/`.tile`/`.eyebrow`
+- The look is the suite's **poured** one (`Vivarium/DESIGN.md`, `Design/Theme.swift`; Vivarium's `.hero`/`.tile`/`.eyebrow`
   are its twin): leaf green poured into a few surfaces, warm paper and ink everywhere else, and the covers stay the loudest
   thing on a screen that has them. The pieces: `ptHero()` the poured leaf green surface (white ink, grain, two rings) for
   the one thing a screen is about; `ptCard()` a lit-rim card with round corners (12–26) for everything else; the gem
@@ -251,7 +251,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   are under 3:1 on the paper) — `.secondary` stays only on glass, a cover or the reader's chrome; and `Font.ptDisplay` (the
   display serif, bold — also the navigation titles), `ptFigure` and `ptFolio` for titles, big figures and small ones.
   `Font.ptSerif` is a book's own name. **A corner is always rounded, and text on the poured leaf green is white** — small
-  text keeps 4.5:1 (the doc comments in `Theme.swift` say how). Covers are books, as BookMaster draws them: `BookCoverView` bound by `ptBound` (`Design/BookBinding.swift`:
+  text keeps 4.5:1 (the doc comments in `Theme.swift` say how). Covers are books, as Vivarium draws them: `BookCoverView` bound by `ptBound` (`Design/BookBinding.swift`:
   near-square corners, the spine as a band at the leading edge (6% of the width, in the cover's **most prominent colour**, not
   its average — `ProminentColour` (pure, Linux-checked) sorts a 24×36 copy of the art into hue families and takes the largest,
   a pale or grey one having to lead clearly; `SpineTone` reads it once per image, and the face tells `ptBound` through `spineTone`/`SpineToneKey`
@@ -262,7 +262,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   rule in `Design/CoverFit.swift`, Linux-checked); the shape is never a `corner` of the call site's), and the one big
   cover on a screen standing turned on its spine (`BookSolidView`, geometry in `Library/BookSolid.swift`, Linux-checked) —
   with a jacket in one of twelve cloths where there is no art (`Library/BookJacket.swift`, the same
-  hash and palette as BookMaster's `src/lib/cloth.ts`, Linux-checked), and the shelf names each book **on its own art** in
+  hash and palette as Vivarium's `src/lib/cloth.ts`, Linux-checked), and the shelf names each book **on its own art** in
   white with a soft shadow, never a block over it (`BookGrid.coverName`). The standing book answers a hand: a finger
   tilts it on its spine toward the touch and holds it down slightly (`BookSolidView`'s simultaneous drag, on a
   `contentShape` because `SolidBook` itself is hit-test free). A tap still reaches whatever the book sits in, so Book
@@ -278,7 +278,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   surface bisects light and eye; `Glare` draws it, inside the front board's clip); the page block's lines are uneven and gathered
   in signatures (`LeafMarks`, seeded, so a book's edge never changes between draws); the shadow is cast from the base
   where it meets the table (`footprint`: contact, pool, throw), so it turns with the book; and the viewer stands nearer and
-  higher than BookMaster's (`BookSolidView.distance`/`eyeHeight` passed to `fitted`, so the fore-edge looms). A turn of the
+  higher than Vivarium's (`BookSolidView.distance`/`eyeHeight` passed to `fitted`, so the fore-edge looms). A turn of the
   phone sways the book the other way and it settles (`BookMotion` feeds `BookSway`, a leaky integral of the gyroscope's
   rate about the phone's long axis — no permission needed; off under Reduce Motion and Low Power Mode, and the
   simulator has no gyroscope). The sign of the sway could not be tried on a device: if the book turns *with* the phone,
@@ -287,7 +287,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   Book Info (`BookDetailSheet`'s `coverFrame`, the page's own book hidden while it opens) turns to face the reader and
   grows to fill the screen while its front board swings open on its spine (`BookSolid.open`, hinged at the spine's
   front edge) over the first page inside the book, in the reader's own colour, growing to fill the screen behind it;
-  the page then fades into the reader. The timeline is `Library/BookOpening.swift` (pure, Linux-checked; BookMaster's
+  the page then fades into the reader. The timeline is `Library/BookOpening.swift` (pure, Linux-checked; Vivarium's
   `src/lib/bookOpening.ts` is its twin, same numbers; the board's swing is taken on to 180°). The page of Book Info
   stays up under the opening until it is covered (`AppRouter.openingFilled`), which puts it away unseen;
   `AppRouter.launch` holds the reader back until the page fills the screen (`openingCovered`), and the loading reader
@@ -314,7 +314,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   Series**: the series' audiobooks on the phone, not yet finished, go on the audio queue in reading order (`SeriesShelf.queueable`,
   `AudioQueueOrder.addingSeries`), after anything already waiting — when two or more audiobooks of the series are on the phone.
 - Fewer places, not fewer things (the UX pass of Nov 2026 — keep it that way when adding): three tabs (Read, Library,
-  BookMaster), each a wall of covers. The library has three layouts in the sort menu's own **Layout** menu, named as it
+  Vivarium), each a wall of covers. The library has three layouts in the sort menu's own **Layout** menu, named as it
   stands (`Layout: Covers`; `LibraryLayout` in `Library/BookcaseView.swift`, remembered under `libraryLayout`, with the old
   `libraryListView` read until one is chosen; the choices are buttons in a submenu of their own, so the bookcase can be
   turned on from the sort menu): covers, one book per line, and a **bookcase**
@@ -331,7 +331,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   lifted off the wall and dropped on a chip is filed on that shelf (`BookGrid.dragsToShelves`; `BookDrag` carries the
   book's id, `LibraryView.file(_:on:)` puts it on) — only a shelf of the reader's own takes one, and a book already there is
   left as it is, so a drop never takes a book off a shelf. Ticking books puts those actions in the select bar for the whole selection — Shelves,
-  Status ▸ (Want to Read and Reading with BookMaster linked, Finished here, Set Aside and Pick It Up Again; the rules are `BulkStatus` and
+  Status ▸ (Want to Read and Reading with Vivarium linked, Finished here, Set Aside and Pick It Up Again; the rules are `BulkStatus` and
   `SetAside`, Linux-checked),
   Find Details, Download for the books still in Google Drive, and Remove… (one dialog). Every entry is 84 pt wide; the bar is
   centred while they fit and scrolls sideways when they do not, with the row faded into the glass at its trailing edge and a
@@ -420,7 +420,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   (`.environment(\.colorScheme, .dark)` on its content) says `ptDockDark()` as well, and `DockView` draws dark glass with light
   labels while it is on screen (without it the dock was pale glass and dark-green labels over the brown pour).
   `App/AppRouter.swift` decides what presents over
-  the tabs (reader, book sheets, settings, the "continue from BookMaster?" prompt).
+  the tabs (reader, book sheets, settings, the "continue from Vivarium?" prompt).
 - Audiobooks play through `Audio/PlaybackCoordinator.swift`; `NowPlayingView` and `MiniPlayer` observe
   it. **The queue** (`Audio/AudioQueue.swift`, its rules pure in `AudioQueueOrder.swift` and Linux-checked): another
   audiobook's hold menu offers **Play Next** (front of the line) and **Add to Queue** (end), and the same two are in
@@ -428,15 +428,15 @@ day early in the US), and the update feeds are read too, so a build the source m
   reorders by drag, swipes to remove and clears. The line is kept between launches in `audio-queue`; a book added twice
   moves instead of doubling, and the book on stage never queues behind itself. A book removed or set aside is dropped
   (`AppRouter.putAway`, `LibraryStore.setAside`), and the line is pruned against the library as it changes
-  (`RootView`). **The line and BookMaster's Up next are one list**: while linked, every change to the line here —
+  (`RootView`). **The line and Vivarium's Up next are one list**: while linked, every change to the line here —
   Play Next, Add to Queue, Queue the Series, a drag, a swipe, Clear, or a book played, removed or set aside — writes
-  BookMaster's Up next in the same order through its up-next route (`RootView` → `BookMaster.syncQueue` →
-  `BMShelf.upNextWrite`): the audiobooks in the line, then any row BookMaster still has on Up next that is not an
+  Vivarium's Up next in the same order through its up-next route (`RootView` → `BookMaster.syncQueue` →
+  `BMShelf.upNextWrite`): the audiobooks in the line, then any row Vivarium still has on Up next that is not an
   audiobook (it stays on the shelf's Up next line and never enters the queue). A shelf pull sets the line from
-  BookMaster's Up next (`BookMaster.pullShelf` → `BMShelf.queueOrder`), so a book moved, taken off or cleared on
-  BookMaster's page, Today or the web reorders or removes it here. The Library's Up next shelf shows the line's
+  Vivarium's Up next (`BookMaster.pullShelf` → `BMShelf.queueOrder`), so a book moved, taken off or cleared on
+  Vivarium's page, Today or the web reorders or removes it here. The Library's Up next shelf shows the line's
   audiobooks in that same order (`LibraryView.upNextShelf`), the same as the Reading tab's queue, then any book
-  BookMaster has on Up next that is not an audiobook. **Queue the Series**: a series heading in the Library, held, offers it (`LibraryView.seriesSection`,
+  Vivarium has on Up next that is not an audiobook. **Queue the Series**: a series heading in the Library, held, offers it (`LibraryView.seriesSection`,
   `runHeading`) when two or more of the series' audiobooks are on the phone (`SeriesShelf.audiobooks(…, away:)`, Linux-checked
   — `away` is every book in Google Drive or without a file). It puts the series' audiobooks not yet finished
   (`SeriesShelf.queueable`) on the line, in reading order, after anything already waiting (`AudioQueueOrder.addingSeries`):
@@ -464,7 +464,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   bottom-accessory slot as `MiniPlayer`, with the book, chapter, previous/play/next sentence, and Stop + sleep timer on a long press — is
   shown for `host.held`. Tapping it (`AppRouter.openNarration`) opens the book again and the same reader is taken back (`take(for:)`). While
   the reader is away `ReadAloud.onScreen` is false: nothing is followed, painted or measured per word. Whether it is away or not, each new
-  sentence is reported (`onNarrated` → `ReaderModel.narrated(to:)`) so the saved place, the BookMaster progress and the sitting move with the
+  sentence is reported (`onNarrated` → `ReaderModel.narrated(to:)`) so the saved place, the Vivarium progress and the sitting move with the
   voice: the page only follows it, so while `narrationAhead` holds, a place the navigator reports *behind* the narrated one — a page still
   catching up, or a webview reloaded to where it was when the phone locked — is ignored and never saved (`NarrationLead`, Linux-checked); a
   jump the reader asked for (`navigate`, Back) gives the page the lead back, and when the voice ends the page is taken to where it stopped.
@@ -500,7 +500,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   (given back, `setOnScreen(true)`), or two sentences said on a watched page with no mark sent (`takeUpPage`: whatever held the marks is let go). The
   simulator's Open-in runs (`openin` in `Tools/simulator-shots.sh`, 95–99) read aloud with the neural voice, go to Settings and come back as a file is
   handed in the way "Open in" does (`-PTDebugOpenInOnReturn`): a text file, with the keep-alive's silent loop, an EPUB handed over before the app is
-  active with BookMaster linked, the open book's own file again (the "Already in Your Library" alert), and the book's web page processes ended behind
+  active with Vivarium linked, the open book's own file again (the "Already in Your Library" alert), and the book's web page processes ended behind
   the app (as iOS does for memory). Each fails if a second reader or voice appears, the reader's controls disagree with the voice, the page stops being
   marked, the sleep photograph stays up, or the look ten seconds on found a mismatch. None of these reproduced the report that set them up (Dec 2026:
   after a book was added from another app, the controls acted as if nothing played and the highlights froze while the neural voice went on).
@@ -566,12 +566,12 @@ day early in the US), and the update feeds are read too, so a build the source m
   Read the cost line first when a long listen drains the battery: 50% in two hours with the screen off (an iPhone 15 Pro Max) is ~4 W, far above what
   audio playback costs. "Stay connected" (`BackgroundKeepAlive`) looks every two minutes rather than every half minute while a book of ours
   is playing (`BMKeepAlive.pollInterval(lowPower:bookPlaying:)`): the sound keeps the app running anyway, and a look every 30 s kept the radio
-  awake for the whole listen. While a voice reads, the reading place goes to BookMaster when the voice pauses (the lock screen, headphones, a
+  awake for the whole listen. While a voice reads, the reading place goes to Vivarium when the voice pauses (the lock screen, headphones, a
   call — the playing sink in `ReaderModel.readAloud`, `pushProgress(every: 0)`, sent only if it moved) and when the listening ends (`endSession`
   forces it), with a send every 15 minutes as the net for iOS ending the app mid-listen (`ReaderModel.voiceProgressEvery`,
   `BookMaster.wantsProgress/syncProgress(every:)`; page turns keep 30 s). It moves every sentence, and a push every half minute did the same to the radio.
 - Battery: presence beats run every 90s in front (120s under Low Power Mode) with one retry on a
-  miss — BookMaster holds presence for two minutes. `App/LowPower.swift` names the mode: it slows
+  miss — Vivarium holds presence for two minutes. `App/LowPower.swift` names the mode: it slows
   the neural voice's playhead ticker, throttles the curl's animated finishes to 15fps, and drops the
   marks that move per spoken word (the sentence mark stays). Grid covers come from
   `LibraryStore.coverThumbnail(for:maxPixels:)` — ImageIO-decoded at cell size and NSCache'd —
@@ -599,7 +599,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   back (washed with the page's colour) is drawn whole over the front. `SKWarpGeometryGrid` positions are
   **normalized (0…1), row-major from the bottom-left** — the page math is point space, rows top-first,
   so the overlay flips both. While a curl runs, `ReaderModel.curling` holds position saves, jump
-  history and BookMaster sync; a commit replays the landed location, a cancel restores `curlBefore`. The leaf is always the page being
+  history and Vivarium sync; a commit replays the landed location, a cancel restores `curlBefore`. The leaf is always the page being
   left, peeled from the edge the finger caught (a backward turn too: the page peels away to the right over the one before it), and the
   page beneath is the navigator moved silently to where the turn lands. A web view says it has moved before it has painted: the leaf
   stays flat until a small photograph of the navigator (`fingerprint`) differs from the cover's (`waitForNewPage`) — lifted earlier it
@@ -693,23 +693,23 @@ day early in the US), and the update feeds are read too, so a build the source m
   there (`AppRouter.stream`). Its notes, colours and swipe-to-delete are the page's own, and the moment rides in the
   catalogue and in a backup.
 
-### BookMaster link (`Vivarium/BookMaster/`)
+### Vivarium link (`Vivarium/BookMaster/`)
 
 - `BookMasterClient` pushes to
   `https://vivarium-personal.pages.dev/api/bookmaster/<route>`; the Pages Function holds `VIVARIUM_SECRET`.
-  Route names must be in that function's `ROUTES` set. Since BookMaster migration 0024,
+  Route names must be in that function's `ROUTES` set. Since Vivarium migration 0024,
   redeem also mints a per-device key (`BMUser.deviceKey`, sent as `x-tl-key` on every call);
-  once `VIVARIUM_REQUIRE_KEY = "1"` lands on BookMaster a missing or stale key answers
+  once `VIVARIUM_REQUIRE_KEY = "1"` lands on Vivarium a missing or stale key answers
   `404 "Unknown reader"` — the dead-link path already walks the reader through relinking.
-- Payloads follow BookMaster's `functions/_lib/routes/vivarium.ts`: ids are strings, `at` on a session
-  is milliseconds (a number), percents are 0–100. BookMaster is never a lookup *source*: **Hardcover leads** catalogue
+- Payloads follow Vivarium's `functions/_lib/routes/vivarium.ts`: ids are strings, `at` on a session
+  is milliseconds (a number), percents are 0–100. Vivarium is never a lookup *source*: **Hardcover leads** catalogue
   and metadata search (Dec 2026, in both apps; `HardcoverCore` pure and Linux-checked, `HardcoverClient` holds the
   token — the reader's own from the Keychain, else the build's `HARDCOVER_API` secret — and paces calls to its sixty a
-  minute; BookMaster asks it server-side with `HARDCOVER_TOKEN`). The others fill only what it lacks: Open Library +
-  Apple Books through `Library/CatalogueSearch.swift` (a port of BookMaster's `src/lib/search.ts` over
+  minute; Vivarium asks it server-side with `HARDCOVER_TOKEN`). The others fill only what it lacks: Open Library +
+  Apple Books through `Library/CatalogueSearch.swift` (a port of Vivarium's `src/lib/search.ts` over
   `BookMatching`/`BookRanking`, pure and Linux-checked) plus Google Books in `MetadataLookup`. Find a Book puts
   Hardcover's hits first with `CatalogueSearch.leadWithHardcover` (search.ts's `leadWithHardcover`: a hit the others
-  also hold folds into Hardcover's, taking Open Library's work id — what BookMaster's row is known by — and what else it
+  also hold folds into Hardcover's, taking Open Library's work id — what Vivarium's row is known by — and what else it
   lacks). `MetadataLookup.search` lists Hardcover's slots first, so `dedupe` keeps its rows; a reader watching is shown
   nothing until Hardcover answers or 2.5 s pass, and `stopWhen` waits for Hardcover, so a faster catalogue cannot take
   the card or the unattended match. A card keeps what it showed when it came (`keep`): the same book later, with a work
@@ -727,15 +727,15 @@ day early in the US), and the update feeds are read too, so a build the source m
   place while the sources answer (`BookLookupSheet.cardKey`, `keep`): a card rebuilt or moved under the finger
   was tapped for another book.
   `shelve` is still the only write for a found book.
-- Offline: progress is coalesced by book identity (BookMaster / Open Library / ISBN, then title and author).
+- Offline: progress is coalesced by book identity (Vivarium / Open Library / ISBN, then title and author).
   Sessions and quotes always queue, oldest first, a 4xx is dropped. Presence beats are never queued.
   A bookmark is its own queued event too (`kind: "bookmark"` for a new one or an edit, `kind: "remove"` for a
   removal), sent while automatic sync is paused (`BookMasterClient.explicit`), and kept when the queue trims.
   Only a push reply or a shelf pull may change a book's `bm*`
   fields (`LibraryStore.updateBookMaster` / `applyShelf`); `update()` always keeps the stored ones.
-- Bookmarks reach BookMaster and come home (`Library/BookmarkSync.swift`, Linux-checked;
-  `BookMaster/BookMasterBookmarks.swift`; BookMaster migration `0037_bookmarks.sql` and its
-  `functions/_lib/routes/vivarium.ts`): a new bookmark goes up under its own id as BookMaster's row id from the
+- Bookmarks reach Vivarium and come home (`Library/BookmarkSync.swift`, Linux-checked;
+  `BookMaster/BookMasterBookmarks.swift`; Vivarium migration `0037_bookmarks.sql` and its
+  `functions/_lib/routes/vivarium.ts`): a new bookmark goes up under its own id as Vivarium's row id from the
   start (`Bookmark.remoteBookmarkId` = 32 hex `client_id`), so an edit or removal made offline still names the
   same row. `BookMaster.syncBookmark` pushes `POST bookmark` with the title as `bookmark_title` (the book's own
   `title` stays at the top level), the locator or `audio_position` in seconds, note, colour, 0–100 percent and
@@ -743,33 +743,33 @@ day early in the US), and the update feeds are read too, so a build the source m
   (undo), while a client-id replay lands once (`INSERT OR IGNORE`). Edits push from `ReaderModel.setBookmarkNote`
   and `LibraryStore.setBookmark`; removals from `ReaderModel.toggleBookmark`/`removeBookmark` through
   `saveReading` and `BookmarksView.remove`; new ones from `ReaderModel.toggleBookmark`, `bookmarkHereForEditing`
-  and `AudioPlayer.addBookmark`. BookMaster's book page lists a book's bookmarks beside quotes and sittings and
+  and `AudioPlayer.addBookmark`. Vivarium's book page lists a book's bookmarks beside quotes and sittings and
   takes one back (`BMBookmark`, `BMBookScreen`), as does the web (`GET/DELETE /bookmarks`, `BookmarksSection`
   on BookDetail); its JSON archive export carries them; deleting a shelf row deletes its bookmarks. Every shelf pull
   runs `pullBookmarks`: after flushing the queue, a bookmark whose row is gone there leaves here while its book is
-  still on BookMaster's shelf, a book that left the shelf keeps its bookmarks as this phone's own (remote ids
+  still on Vivarium's shelf, a book that left the shelf keeps its bookmarks as this phone's own (remote ids
   cleared), and a bookmark still there is left exactly as it is here — its place, title, note and colour are never
   moved or rewritten by a pull (`BookmarkSync.pruned`, Linux-checked).
-- Details edited here reach BookMaster (`BookMaster/BMCatalogueEdit.swift`, Linux-checked; the live run in `Checks` proves the round
+- Details edited here reach Vivarium (`BookMaster/BMCatalogueEdit.swift`, Linux-checked; the live run in `Checks` proves the round
   trip and the offline path): saving Edit Details on a book that is on the shelf (pinned, and the pin not changed by the edit) sends what
   changed — title, author, pages, year, ISBN, blurb and genres — to the bridge's `edit-book`. A push (progress, session…) never did this: it
   only fills blanks in the row (`fillBookGaps`, which takes the genres and the blurb a push carries too), so an edit stopped at the phone.
-  `edit-book` writes BookMaster's **shared** catalogue row (the web's own book edit does the same, for both readers) and **clears what it
+  `edit-book` writes Vivarium's **shared** catalogue row (the web's own book edit does the same, for both readers) and **clears what it
   isn't sent** — the genres (the cover is not `edit-book`'s: it goes by its own route and rule, below; the blurb is written only when the
   edit carries one, so an older build's edit does not clear it) — so the app reads the row (`GET book?ub=<pin>`) at send time and lays the
-  change over it (`BookMaster.completeEdit`, `BMCatalogueEdit.merged`): a field the reader did not change keeps BookMaster's value (a title
+  change over it (`BookMaster.completeEdit`, `BMCatalogueEdit.merged`): a field the reader did not change keeps Vivarium's value (a title
   edited there since is not written over), and its blurb and genres are sent back as they are. What a lookup fills — Find Details, the
   review sheet and `autoApply` — goes on to the row too (`pushCatalogueEdit`), so a blurb and genres found here are not kept only here.
-  The shelf pull brings BookMaster's blurb and genres down (`BMShelfRow.genres`; the bridge sends the genres as a list, up to ten): one
-  BookMaster has comes over even when this copy had its own — an edit made on BookMaster's book page or the web reaches Book Info on the
-  next pull — and a copy BookMaster has none for keeps its own. BookMaster's book edit form has the blurb too (`BookDetailsForm` →
+  The shelf pull brings Vivarium's blurb and genres down (`BMShelfRow.genres`; the bridge sends the genres as a list, up to ten): one
+  Vivarium has comes over even when this copy had its own — an edit made on Vivarium's book page or the web reaches Book Info on the
+  next pull — and a copy Vivarium has none for keeps its own. Vivarium's book edit form has the blurb too (`BookDetailsForm` →
   `PUT /books/:bookId`, written only when the form carries one), its archive and CSV/JSON exports carry the blurb and genres, and so
   does the bridge's `/vivarium/export`. Book Info shows the genres as chips (`BMChips`), and Edit Details has the field for them
   (`BMCatalogueEdit.typed`: comma separated, trimmed, no repeats, up to ten). The edit rides the offline queue as a diff
   (`kind: "edit-book"`, merged with another parked for the same row); a row that is gone (404) is dropped, a struggling server waits.
-  The series goes to BookMaster's series on its own (`syncSeries` below).
-- Covers follow **one rule in both apps** (`Library/CoverRule.swift`; BookMaster's `shared/covers.ts`), held to the same cases in
-  `contracts/covers.json` (BookMaster's file, copied byte for byte; `CoverRuleChecks` runs it on Linux, BookMaster's vitest runs it there).
+  The series goes to Vivarium's series on its own (`syncSeries` below).
+- Covers follow **one rule in both apps** (`Library/CoverRule.swift`; Vivarium's `shared/covers.ts`), held to the same cases in
+  `contracts/covers.json` (Vivarium's file, copied byte for byte; `CoverRuleChecks` runs it on Linux, Vivarium's vitest runs it there).
   Every cover is a kind and a time: `pick` (the reader chose it, in either app), `file` (the art inside the book's own file), `found` (a
   lookup's). A pick beats everything but a later pick; a file's art beats a lookup's; between two of a kind the one already there stays;
   square art (an audiobook's) loses to any book-shaped cover that is not a pick. The kind lives on the book (`coverSource`/`coverAt`/
@@ -777,17 +777,17 @@ day early in the US), and the update feeds are read too, so a build the source m
   `ifStill:`, a compare-and-set: a download takes seconds), `offerCover` (lands only where it beats the one there — a Drive book's art
   when its file arrives), `markFileCover` (an import's moved or copied file), `removeCover`; `update()` keeps the stored kind.
 - Cover sync (`BookMaster/BookMasterCovers.swift`): every shelf pull starts `syncCovers`, and a pick starts it at once (`coverChosen`).
-  Each shelved book is weighed by `CoverRule.move` against its row's cover (`BMShelfRow.coverState`; a row from an older BookMaster with
-  no kind reads as BookMaster reads its own: its `/api/covers/` jacket a `file`, any other link `found`) and the plan
+  Each shelved book is weighed by `CoverRule.move` against its row's cover (`BMShelfRow.coverState`; a row from an older Vivarium with
+  no kind reads as Vivarium reads its own: its `/api/covers/` jacket a `file`, any other link `found`) and the plan
   (`BMCoverPlan`, Linux-checked) says push, pull or guess. A push sends the cover at up to 1200px with its kind
-  (`BMCoverPush` → `POST cover`), BookMaster applies the same rule and answers with the cover the book wears there now, which goes
+  (`BMCoverPush` → `POST cover`), Vivarium applies the same rule and answers with the cover the book wears there now, which goes
   into the cached row (`noteRowCover`); what was sent is remembered per reader (`bm-cover-sent-<user>`) so a cover not taken is not
   sent again until it changes here. A pull downloads the row's cover and writes it with the row's kind and time, only if the book's
   cover is still what the plan saw. A book neither side has a cover for tries the row's ISBN/work guesses as `found`; a download that
   came to nothing waits six hours (`noteCoverMiss`). "Send my covers" off stops pushes, never pulls. The live run pushes real covers
-  through the bridge and checks what BookMaster kept.
+  through the bridge and checks what Vivarium kept.
 - A book added without a cover gets one (`Library/CoverFinder.swift`, after every import batch; Drive adds do the same through
-  `enrichDriveBooks`): BookMaster's shelf first (the same `syncCovers`, narrowed to the new books), then the catalogues —
+  `enrichDriveBooks`): Vivarium's shelf first (the same `syncCovers`, narrowed to the new books), then the catalogues —
   `MetadataLookup.sureMatch`, the agreement `autoApply` uses, so only a match that is the book — with Hardcover's jacket first,
   then Apple's publisher art (`CatalogueSearch` puts it over Open Library's, at 1200px), written as `found`. Forty books a batch, three
   at a time. A jacket a lookup finds is a fallback, not a choice: `MetadataLookup.applyCover(onlyIfMissing:)` asks whether a cover is
@@ -800,30 +800,28 @@ day early in the US), and the update feeds are read too, so a build the source m
   ISBN) — landing as `found` through `offerCover`, so the rule has it replace square art and never a pick; a book the lookup could not place
   is not asked again for three days (`portrait-cover-tries`). A lookup never brings square art in: `applyCover(portraitOnly:)` skips an
   image that is not jacket-shaped (`PortraitCover.isJacket`) for the next link in the chain. What no jacket could be found for is shown
-  whole on a blurred copy of itself (`BoardArt`), never cropped. BookMaster's own shelf cover does not replace square file art on the phone
+  whole on a blurred copy of itself (`BoardArt`), never cropped. Vivarium's own shelf cover does not replace square file art on the phone
   (`CoverRule.move` keeps a file's art against anything but a pick) — the lookup does, and goes up at the next sync.
 - **Filling in the covers the shelf lacks** (`BookMaster/BookMasterCovers.swift`; rules in `BMCoverFill`, Linux-checked):
-  the Shelf page's ⋯ menu offers **Fill In Missing Covers** while BookMaster is linked and some row has no cover on
-  BookMaster (`coverUrl` nil or blank — the row's own guesses are no cover). Each bare row, in the shelf's order, is looked
+  the Shelf page's ⋯ menu offers **Fill In Missing Covers** while Vivarium is linked and some row has no cover on
+  Vivarium (`coverUrl` nil or blank — the row's own guesses are no cover). Each bare row, in the shelf's order, is looked
   up through `MetadataLookup.sureMatch` (the print edition for an audiobook, `physical`) and the jacket found
   (`MetadataLookup.jacketImage`, jacket-shaped only) is pushed through `pushCover` (`cover`, as `found`) one row at a
-  time; BookMaster's answer goes into the cached row (`noteRowCover`) and onto this iPhone's copy of the book where the
-  shelf holds it (`setCover` at the moment BookMaster kept, and only where `CoverRule.beats` says a lookup wins, so a pick
+  time; Vivarium's answer goes into the cached row (`noteRowCover`) and onto this iPhone's copy of the book where the
+  shelf holds it (`setCover` at the moment Vivarium kept, and only where `CoverRule.beats` says a lookup wins, so a pick
   or the book's own art stays). A row that has a cover by the time its turn comes is left alone; a book no catalogue
   places is skipped quietly; a push that cannot be sent stops the run; nothing is filled while the phone is offline (a
   quick `HEAD` of the bridge's host first). The page says how many were filled, or why it stopped (`bookMaster.notice`,
   `BMCoverFill.said`).
-- Linking: `BookMasterLinkSheet` (a `WKWebView` on the shared default data store, so the sign-in it ends with is also the one BookMaster's tabs use) opens
-  bookmaster.pages.dev/link/vivarium?from=https://vivarium-personal.pages.dev, which the web app also serves at
-  vivarium-personal.pages.dev since the move; BookMaster signs the user in and
-  sends the browser to `vivarium-personal.pages.dev/?bm-link=<code>`, which the sheet's navigation delegate cancels,
-  reading the code off the URL (`BMLinkURL.code(fromReturn:)` — only that host, https, a plausible code).
-  Nothing of the web site is involved — the address is never loaded. (`vivarium-personal://link?code=`, which the removed
-  web app used to hand over, is the older route; the app still handles both.) Why not
+- Linking: `BookMasterLinkSheet` (a `WKWebView` on the shared default data store, so the sign-in it ends with is also the one Vivarium's tabs use) opens
+  vivarium-reader.pages.dev/link/vivarium?from=https://vivarium-reader.pages.dev; Vivarium signs the user in and
+  sends the browser to `vivarium-reader.pages.dev/?bm-link=<code>`, which the sheet's navigation delegate cancels,
+  reading the code off the URL (`BMLinkURL.code(fromReturn:)` — that host or an address it had before, https, a plausible code).
+  That last address is never loaded. (`vivarium-personal://link?code=` is the older route; the app still handles both.) Why not
   `ASWebAuthenticationSession`: its callback came from a page that was never deployed, so linking never completed.
-- **The BookMaster tab is the reading year, bound as a book** (`BookMasterTabView` in `BMWebTabs.swift`; Dec 2026 — BookMaster's pages,
+- **The Vivarium tab is the reading year, bound as a book** (`BookMasterTabView` in `BMWebTabs.swift`; Dec 2026 — Vivarium's pages,
   drawn natively). Its root is the year book's contents (`BMContentsPage`): the cover (`BMYearCover`), its title page, and a chapter for each
-  page — Today, Shelf, Together, Progress, Find a Book, Series, Wrapped, Profile (`BMPage`, Linux-checked: BookMaster's own pages, with its
+  page — Today, Shelf, Together, Progress, Find a Book, Series, Wrapped, Profile (`BMPage`, Linux-checked: Vivarium's own pages, with its
   `REDIRECTS` kept in `BMPage.formerPaths`; `BMChapter` numbers the chapters in Roman, Linux-checked). Choosing a chapter pushes it on the
   tab's stack (`AppRouter.bmPath` of `BMDestination`: a chapter, a book, a series, the notifications, the badges, this phone's figures, the
   quotes), and what lies below a chapter is pushed on top of it. Go there with `router.showBookMaster(_:then:)` or
@@ -834,10 +832,10 @@ day early in the US), and the update feeds are read too, so a build the source m
   is the page's title in the display serif, a line that says what it holds, and a figure at the far end.
   The layers: `BMNative.swift` (pure, Linux-checked — the answers' shapes, decoded leniently through `BMKey`/`BMLossy` because D1 sends
   snake_case and camelCase side by side, a boolean as 0/1 and a list row this build cannot read must not take the answer with it; and the
-  arithmetic the pages show: `BMShelfView`, `BMToday`, `BMUpNext`, `BMBadgeWall` — the badges shelved as BookMaster's
+  arithmetic the pages show: `BMShelfView`, `BMToday`, `BMUpNext`, `BMBadgeWall` — the badges shelved as Vivarium's
   trophy wall shelves them —, `BMPercent`, `BMNumber`, `BMChapter`, `BMTheirShelfView` — the other reader's shelf: the
   shelves, the web's seven orders, and the query the bridge is asked with), `BMCompare.swift` (pure, Linux-checked — the comparison
-  on Together: `BMChallenge.rows` and `BMChallenge.month` for the month's race, the same rules as BookMaster's web
+  on Together: `BMChallenge.rows` and `BMChallenge.month` for the month's race, the same rules as Vivarium's web
   `src/lib/challenge.ts`, and `BMCompare`/`BMCompareMember` decoded from the bridge), `BMPresence.swift` (pure, Linux-checked —
   the suite's presence as every card words it: `BMAppPresence`, `BMPresence.whereabouts/text/link`, the place tables and
   what a tap opens), `BookMasterPages.swift` (one call per bridge
@@ -857,18 +855,18 @@ day early in the US), and the update feeds are read too, so a build the source m
   `BMTheirShelfPage` (`BMDestination.partnerShelf`, their shelf through `fetchTheirShelf`), which browses their whole shelf
   as the web's does: `BMTheirShelfView` builds the bridge's `status`, `q`, `sort`, `limit` and `offset` (the web's seven
   `SHELF_SORTS` and 24 a page), each answer carrying `counts` and `hasMore`, each book opening its page with their status
-  and rating, and the page's card says where they are across the suite (`BMPresence`), a tap opening that app. Every notice or link into BookMaster goes where it names (`AppRouter.present`,
+  and rating, and the page's card says where they are across the suite (`BMPresence`), a tap opening that app. Every notice or link into Vivarium goes where it names (`AppRouter.present`,
   `BMRoute`, Linux-checked): a page to that chapter, `/library/<id>` to its book under Shelf, `/series/<id>` to that series, the chat to
-  `BMChatScreen`; only an address none of these is (a `/link/…` hand-off, a page BookMaster adds later) opens BookMaster's own page
+  `BMChatScreen`; only an address none of these is (a `/link/…` hand-off, a page Vivarium adds later) opens Vivarium's own page
   over the app (`router.browser`). With `-PTDebugLinked 1`, `BMFake.answer` gives every read a fixture (`Checks` decodes each one), and
   `-PTDebugScreen today|shelf|together|progress|find|series|seriesdetail|wrapped|profile|badges|kept|bmbook` photographs them.
   **The chat is drawn natively** (`BMChatScreen.swift`; Dec 2026): the shared room's messages, the box to write in, what a
   held message offers and "Seen" are the app's own (`BMChat.swift`, Linux-checked); Quest Log's locked room is drawn there
   too (`BMQuestLogRoomView`, `BMQuestLogRoom.swift`). Unlinked, the chat shows `BMLinkPrompt`. The bar is the same on every page: the
-  bell (pushes the notifications), Kindred/Quest Log (not BookMaster — this is it), the contents and the chapters as the title
+  bell (pushes the notifications), Kindred/Quest Log (not Vivarium — this is it), the contents and the chapters as the title
   (a menu, with Chat at its foot), Settings.
   A link out of a page into Kindred or Quest Log opens that app full screen (`router.browser`, `BMWebBrowserScreen`), as do notices and
-  `vivarium-personal://open`. A new BookMaster page is a `BMPage` case, its route call in `BookMasterPages.swift`, its shapes in `BMNative.swift`
+  `vivarium-personal://open`. A new Vivarium page is a `BMPage` case, its route call in `BookMasterPages.swift`, its shapes in `BMNative.swift`
   with a fixture in `BMFake` and a decode check, and its view — not a web view. `BMDot` (`BMDot.swift`) is the notification dot.
   The reader's own reading on a book is logged on its page (`BMBookScreen.swift`, the sheet in `BMReadingLogSheet.swift`, the
   rules in `BookMaster/BMReadingLog.swift` — Linux-checked): **Log Reading** sets the page (a percent for an audiobook, minutes
@@ -914,13 +912,13 @@ day early in the US), and the update feeds are read too, so a build the source m
   bridge's `chat`, `chat-read`, `chat-remove`, `chat-typing` and `chat-react` routes (`BookMasterPages.swift`). Its room switch keeps
   Quest Log's locked room (`BMQuestLogRoomView.swift`; model and client in `BMQuestLogRoom.swift`, pure rules in `BMQuestLogChat.swift`,
   cipher in `BMQuestLogCrypto.swift` — Linux-checked): the passphrase step when the Keychain (`BMQuestLogVault`, this device only) holds
-  none, a role step when BookMaster's chat answer (`questLogRole`) names none, then the room — its messages oldest first, opened on the
+  none, a role step when Vivarium's chat answer (`questLogRole`) names none, then the room — its messages oldest first, opened on the
   phone and sent sealed through Quest Log's API at `vivarium-personal.pages.dev/quest-log/api` (`chat`, `reactions` and `heartbeat`, every five
   seconds while open; typing every three; "Seen" reported as the newest message read). The recipe is Quest Log's own (`src/js/chat.js`,
   `chat-view.js`, `utils.js`): PBKDF2-HMAC-SHA256 100,000 rounds, salts `quest-log-auth-v1` (Bearer token, lower-case hex) and
   `quest-log-chat-salt-v1` (AES-GCM 256, 12-byte IV, base64 ciphertext + tag), checked by `BMQuestLogCrypto.selfTest()`; a row this key
   cannot open says "This one can’t be opened here", a sent message the room's answer lacks is posted again for about 90 s (the chat is
-  one read-modify-write value), and BookMaster never holds the room's words. The chat header's lock (`lock`) stops typing and forgets the
+  one read-modify-write value), and Vivarium never holds the room's words. The chat header's lock (`lock`) stops typing and forgets the
   passphrase and role; web-app sign-out (`BMWebPages.clearSignIns`) and unlink or a dead link (`resetAccountCaches`) clear the Keychain
   too. Reached from the floating chat button below, from a chat notice, from Profile's Chat
   row and from a link (`AppRouter.present`, `BMRoute`). Unlinking, or signing out of the web apps, clears the web sign-ins
@@ -933,9 +931,9 @@ day early in the US), and the update feeds are read too, so a build the source m
 - Goodreads and StoryGraph import (`BookMaster/BMImportView.swift`; the pure parser in `BookMaster/BMImport.swift`, Linux-checked; the
   bridge writes and the lookup fill in `BookMaster/BookMasterImport.swift`; the preview and import answers in `BookMasterModels.swift`):
   Find a Book's "Import from Goodreads" row presents the flow. The CSV is picked in Files (`DocumentPicker`, a copy thrown away after
-  reading — the file never leaves the phone), decoded as UTF-8 or UTF-16 (`BMImport.text`) and parsed here with BookMaster's own rules
+  reading — the file never leaves the phone), decoded as UTF-8 or UTF-16 (`BMImport.text`) and parsed here with Vivarium's own rules
   (`functions/_lib/csv.ts`: columns by header name, Goodreads' `Exclusive Shelf`/`Shelves` and StoryGraph's `Read Status` mapped to
-  BookMaster's shelves, `="…"` guards, `<br/>` reviews, Read Count, dates, ISBN and shelves/tags as genres, a row without a title or author
+  Vivarium's shelves, `="…"` guards, `<br/>` reviews, Read Count, dates, ISBN and shelves/tags as genres, a row without a title or author
   skipped with why; `BMImport.problem` says why a file cannot be read). The parsed rows go to the bridge's `import`
   (`POST /vivarium/import`) twice: with `preview: true` for the counts (`total`, `alreadyHave` — by Goodreads id, or by title and author
   for StoryGraph rows, `willAdd`, `byStatus`, five samples), writing nothing until "Import N" — and then to shelve them, answering
@@ -944,13 +942,13 @@ day early in the US), and the update feeds are read too, so a build the source m
   `BookMaster.fillImported` fills what the export lacked on the rows that landed new — three at a time through
   `MetadataLookup.sureMatch`, pushing the blurb and genres with `pushCatalogueEdit` (`edit-book`) and the jacket (portrait only,
   `MetadataLookup.jacketImage`) with `pushCover` (`cover`), updating the cached shelf (`noteCatalogueRow`/`noteRowCover`). A file over
-  5 MB or 5,000 rows is refused with BookMaster's own words. The made-up link answers the preview and the import against its fake shelf
+  5 MB or 5,000 rows is refused with Vivarium's own words. The made-up link answers the preview and the import against its fake shelf
   (`BookMasterClient`'s `debugWrite`).
 - Goodreads export (`BookMaster/BMProfilePage.swift` and `BMGoodreadsExportSteps.swift`; pure `BookMaster/BMGoodreadsExport.swift`,
-  Linux-checked): Profile's "Export your library" has Goodreads beside Spreadsheet (CSV) and BookMaster archive (JSON) — the three go
+  Linux-checked): Profile's "Export your library" has Goodreads beside Spreadsheet (CSV) and Vivarium archive (JSON) — the three go
   through the bridge's `GET /vivarium/export` (`BookMaster.export(csv:)` / `exportGoodreads()` in `BookMasterPages.swift`), where
-  `format=goodreads` answers BookMaster's web file (`goodreadsExport` in `functions/_lib/goodreads-export.ts`, its headers and
-  layout) and CSV and JSON stay as they were. The Goodreads file is saved as `bookmaster-goodreads-YYYY-MM-DD.csv` (the day in UTC,
+  `format=goodreads` answers Vivarium's web file (`goodreadsExport` in `functions/_lib/goodreads-export.ts`, its headers and
+  layout) and CSV and JSON stay as they were. The Goodreads file is saved as `vivarium-goodreads-YYYY-MM-DD.csv` (the day in UTC,
   the web file's own name) in the app's temporary folder and offered to the share sheet (Files, AirDrop, another app); beneath the
   buttons `BMGoodreadsExportSteps` shows the numbered steps while the file is there — "Download Again" makes it again, "Open
   Goodreads" opens `goodreads.com/review/import` (its Import and Export page) in Safari, and the last step says how to upload it
@@ -958,7 +956,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   (`BMFake.goodreadsExport`).
 - Settings (`Settings/SettingsView.swift`) is a short list of topics, each its own page (`SettingsDestination`), not one long form.
   At the top is the account card (`SettingsAccountRow`: who is linked and whether it syncs, or what linking gives) opening the
-  BookMaster page, with Chat & web apps under it once linked. Then General (Appearance as an inline menu — no page for one
+  Vivarium page, with Chat & web apps under it once linked. Then General (Appearance as an inline menu — no page for one
   choice — and Notifications), Reading (Reading — pages, type, The Story So Far — Goals & stats, Bookmarks), Listening (Read
   aloud, Audiobooks), Your library (Library & import, Google Drive, Backup) and About (Diagnostics, the version). Each row says
   its current value on the right (the reminder's time, the voice's speed, the backup's interval…), so a page is opened to change
@@ -969,31 +967,30 @@ day early in the US), and the update feeds are read too, so a build the source m
   feature). The simulator run screenshots the pages (`-PTDebugSettingsPush <page>`).
 - Whose dot it is: a notice or count about Quest Log is blue and square, every other round in the accent — `BMDotTone` / `BMSuite.dotTone`
   (pure, Linux-checked) and `BMDot` (the view), used for the inbox and the floating chat button's dot.
-  BookMaster, Kindred and Quest Log draw the same rule; change all four together.
-- Deploys are not automatic for BookMaster/Kindred/Quest Log: a push to main runs CI only, and the code reaches production with
-  `npm run deploy` in that repo (migrations first, `npm run db:migrate:remote`). Vivarium Reader's own Pages deploy (the bridge function) runs
-  from CI with `--branch=main`; without that the deploy lands as a *preview* and the bridge in production silently stays old — the app then
-  answers "Unknown bridge route" for anything newer than the last real deploy.
-- Web apps in the app (`BMWebApps.swift` is pure and Linux-checked; `BMWebBrowser.swift` is the WebKit layer): BookMaster, Kindred and Quest Log
-  open inside Vivarium Reader — each app full screen from the BookMaster tab's other-apps menu, a notice or a link into it
+  Vivarium, Kindred and Quest Log draw the same rule; change all four together.
+- A push to main deploys each web app and this site: Cloudflare Pages builds them, checks first. Database migrations are by hand and go
+  first (`npm run db:migrate:remote` in that repo). A route the app needs has to be live on both sides: the bridge answers "Unknown bridge
+  route" for one its own list does not have yet.
+- Web apps in the app (`BMWebApps.swift` is pure and Linux-checked; `BMWebBrowser.swift` is the WebKit layer): Vivarium, Kindred and Quest Log
+  open inside Vivarium Reader — each app full screen from the Vivarium tab's other-apps menu, a notice or a link into it
   (`router.browser`, one `BMWebBrowserView` with a switch between the three). All three live on
-  `vivarium-personal.pages.dev` (BookMaster at the root, `/kindred/`, `/quest-log/`), so one persistent `WKWebsiteDataStore.default()` signs in once for
+  `vivarium-reader.pages.dev` (`BMLinkURL.webHost`; Vivarium at the root, `/kindred/`, `/quest-log/`), so one persistent `WKWebsiteDataStore.default()` signs in once for
   all; Settings → Chat & web apps clears it (and forgets Quest Log's room's passphrase). One `WKWebView` per app is kept alive
   (`BMWebPages`, shed on a memory warning). `BMWebPolicy.decide` is the
   only rule for where a page may go: our host is shown, a link into another of the three switches the browser to that app, every other site, `mailto:`
   and `tel:` go to iOS, and `vivarium-personal://`, `file:`, `javascript:` and plain `http` are refused. The web view needs the app to supply what Safari does:
   JS alert/confirm/prompt panels (without them `confirm()` silently answers no), `target=_blank` links, and `WKDownload` for files a page saves
-  (BookMaster's CSV/JSON export is a blob download) — handed to the share sheet. The sign-in is the web's own (BookMaster's password) — the link sheet makes it, in the shared store, so the tabs
-  need no second one; the bridge's device key itself is never tied to a web session. Kindred and Quest Log keep their own (BookMaster's `/link/*` pages hand a signed-in reader across). Things this layer has to get right (each was a real bug in review): Quest Log's notice
-  paths already say `/quest-log` while Kindred's are relative to `/kindred` (`BMWebApp.noticePrefix`); BookMaster's `/link/*` pages only hand the
+  (Vivarium's CSV/JSON export is a blob download) — handed to the share sheet. The sign-in is the web's own (Vivarium's password) — the link sheet makes it, in the shared store, so the tabs
+  need no second one; the bridge's device key itself is never tied to a web session. Kindred and Quest Log keep their own (Vivarium's `/link/*` pages hand a signed-in reader across). Things this layer has to get right (each was a real bug in review): Quest Log's notice
+  paths already say `/quest-log` while Kindred's are relative to `/kindred` (`BMWebApp.noticePrefix`); Vivarium's `/link/*` pages only hand the
   reader on, so after a cross-app switch the source page is sent back to its front door (`isHandoff`) or it stays on "Linking…"; `window.open`
   of `about:blank`/`blob:` must be refused (`newWindow`) or it blanks the page; the pages are held by `BMWebPages` and the host view follows the
   page (`BMWebHost.updateUIView`), because a page shed for memory or reset by sign-out is replaced while a view may still be showing it.
 - Notifications are **local** (`Notifications/`). A free or shared certificate carries no push entitlement, so the app
-  registers for a remote token only when the reader wants notifications and BookMaster is linked (`Push`; the entitlement is
+  registers for a remote token only when the reader wants notifications and Vivarium is linked (`Push`; the entitlement is
   FlareStore's distribution plans', in the signing profile), keeps it on this phone for that account, and shows it in
   Settings → Diagnostics. **Nothing sends to it yet** — APNs delivers only for the certificate's team — so what tells the
-  reader is still iOS's background refresh (best effort, its schedule), asking BookMaster for new suggestions and posting
+  reader is still iOS's background refresh (best effort, its schedule), asking Vivarium for new suggestions and posting
   them; a push that does arrive behind the app is answered through the same path (`Push.received` → `Notifier.refresh`), and
   Settings → Diagnostics' **Test a Push** hands the app both halves — the notification one would put up, and the look it wakes
   (`Push.test`: the app's own notification, `push-test-`, which the delegate shows even over a book since the reader asked for
@@ -1002,28 +999,28 @@ day early in the US), and the update feeds are read too, so a build the source m
   through ntfy.sh or Bark was tried and dropped: ntfy.sh limits Cloudflare's shared address, and a notification made by another app wears
   *its* icon, which iOS will not let a payload replace). **Everything the app makes is one register** (`Notifications/NoticeKind.swift`,
   pure and Linux-checked): the reminder to read, a plan running out, a book that has come down, a download that stopped, a reading
-  timer, a BookMaster item and Diagnostics' test push. A kind names its identifiers (`prefixes` — `namesAreDistinct` is checked, so no kind's name can shadow
+  timer, a Vivarium item and Diagnostics' test push. A kind names its identifiers (`prefixes` — `namesAreDistinct` is checked, so no kind's name can shadow
   another's from the first letter), its thread, the words on it, **whether it may be shown with the app in front**
   (`showsInFront`: a suggestion never — the banner already said it; a reminder unless a day is read or a book is open; a plan's morning
   unless the book is open or the plan has gone; a download either way, and the reading timer the reader set), and **where a tap leads** (`destination`: a book, an inbox item,
   or Together). `NoticePost.swift` is the one place one is made — `now` (delivered at once) and `schedule` (a day, an hour and a second) — and it
   decides that last question from the moment it is posted, so the delegate and the poster cannot disagree. A new notification is a case
   there, never a prefix somewhere else.
-  What tells the reader: `Notifier` asks BookMaster what is waiting (`together`) every 30 s while the app is open (`VivariumApp`), and
+  What tells the reader: `Notifier` asks Vivarium what is waiting (`together`) every 30 s while the app is open (`VivariumApp`), and
   tells what is new — a **banner** (`BMBannerHost` over the shell, not over the reader, not for a message arriving while the chat is open)
   when the app is active, a **local notification** when it is not (and the reader allowed it). Everything told is kept in the **inbox**
-  (`BMInbox` pure and Linux-checked, `BMInboxStore` saves it per account, `BMInboxView` is the list: the BookMaster tab's bell and
+  (`BMInbox` pure and Linux-checked, `BMInboxStore` saves it per account, `BMInboxView` is the list: the Vivarium tab's bell and
   Settings → Notifications); `AppRouter.open(_ item:)` is where an item leads (the chat, the Together page, or a page of a web app,
   `AppRouter.openSuite`), used by banner and list alike; a tapped local notification carries its item's id (`tappedItemID`). `NotificationDelegate` answers iOS through the
   completion handlers, called on the main thread — not Swift `async` methods, whose handler ran off it and iOS 26 stopped
   the app for (Dec 2026: every tapped notification closed it). The
-  BookMaster tab's badge and the app icon count the inbox's unread. An item cleared while BookMaster still lists it is held back
+  Vivarium tab's badge and the app icon count the inbox's unread. An item cleared while Vivarium still lists it is held back
   (`dismissed`, saved with the history), or the next look would bring it back unread.
   Behind the app, iOS wakes Vivarium Reader for a background refresh when it likes; **Stay connected** (`BackgroundKeepAlive`, off by default,
   `BMKeepAlive` holds the rules) loops a silent sound so the app is kept running and looks every 30 s (90 s in Low Power Mode). It mixes
   with other sound, leaves a book's audio session alone (the category is only set when it is not already `.playback`), and stops when the
   app is in front. Unverified on a device: how long iOS keeps it alive. `vivarium-personal://open` (`BMDeepLink`) still opens the chat or a web
-  page. BookMaster no longer has an ntfy or Bark channel (its tables are left, unused).
+  page. Vivarium no longer has an ntfy or Bark channel (its tables are left, unused).
 - The app's own notifications ahead of time (`Notifications/Reminders.swift`; the rules in `Library/ReadingReminder.swift` and
   `PlanNotice` in `Library/ReadingStats.swift`, both Linux-checked): one `Reminders.refresh()` makes everything iOS holds in its list,
   so the nights and the plan mornings cannot be made from different ideas of the library. It is called at launch and on coming to the
@@ -1050,20 +1047,20 @@ day early in the US), and the update feeds are read too, so a build the source m
   reader clears it with its notification; coming back to one that ran out while the app was away clears it without lining anything up
   again (`ReaderModel.timerShown`, `ReadingTimer.moment(until:from:)`), and the sitting goes into the log as any other. Setting one
   asks iOS for permission the first time (`NoticePost.ask`), and one running out with the reader in front buzzes as its chip goes.
-  Unlinking BookMaster takes back only BookMaster's notifications (`Notifier.reset`), so a running timer keeps its Time's Up. **The
+  Unlinking Vivarium takes back only Vivarium's notifications (`Notifier.reset`), so a running timer keeps its Time's Up. **The
   day’s goal reached** — as a sitting is recorded (`ReadingLog.changed` with `recordedKey`, through `Reminders.logChanged`; a sitting
   taken back, an undo, a backup merged or the log cleared never says it again), a sitting that has
   just taken the day's minutes to the goal (`GoalNotice.reached`, in `Library/ReadingStats.swift` and Linux-checked: under it
   before the sitting, at or above it after) says so (`NoticeKind.goal`, `NoticePost.now`), once a day, named for its day so a
   second one replaces the first — Goal Reached, “20 min today — goal met”. It is never shown over an open book (the Reading
   tab's confetti already says it there) and says nothing when stats are off; a tap on it opens the Reading tab, and a reminder that
-  named no book opens the library — the app's own never lead to BookMaster's Together (`NoticeKind.destination`,
+  named no book opens the library — the app's own never lead to Vivarium's Together (`NoticeKind.destination`,
   `IntentRouter.Request.show`). **Settings → Notifications** lists them all, one switch each (`NoticeKind.listed`,
   `AppPrefs.noticeOn`, which starts each where its `@AppStorage` does — `noticeDefault`: the reminder off, the rest on): the
   reminder, a plan running out, a book that has come down, a download that stopped, the day's goal. It is in Settings whether or
-  not BookMaster is linked — with BookMaster's rows when linked, under Reading when not, showing then only the app's own switches.
+  not Vivarium is linked — with Vivarium's rows when linked, under Reading when not, showing then only the app's own switches.
   A plan's morning already lined up is made again when what it says has moved (the pace is worked out from where the book was).
-  A BookMaster item keeps its own bold line on the lock screen (`NoticePost.now`'s `title`: “Alex suggested a book”). A BookMaster suggestion or chat message has no switch of its own — it is only ever shown
+  A Vivarium item keeps its own bold line on the lock screen (`NoticePost.now`'s `title`: “Alex suggested a book”). A Vivarium suggestion or chat message has no switch of its own — it is only ever shown
   with the app behind another — nor has the reading timer, and the test push lives on Settings → Diagnostics.
 - Siri/Shortcuts (`Intents/`) and Spotlight (`Library/SpotlightIndexer.swift`) hand requests to the shell
   through `IntentRouter`, which holds them until the first screen exists. What the index is keyed on is
@@ -1160,7 +1157,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   where every isolate can see them, so the day's limit is the account's and not a multiple of however many isolates the edge
   runs; unbound, or a KV that fails, each isolate falls back to its own memory windows.
   The server is asked only when Settings → Reading's "Summarize What
-  Apple Won’t" is on (default) and BookMaster is linked — the username (`x-tl-user`) and device key (`x-tl-key`) are the credential, checked against BookMaster (its `vivarium/quotes` route, through `VIVARIUM_SECRET`; a good pair is remembered an hour per isolate) before the model is asked; otherwise the sheets
+  Apple Won’t" is on (default) and Vivarium is linked — the username (`x-tl-user`) and device key (`x-tl-key`) are the credential, checked against Vivarium (its `vivarium/quotes` route, through `VIVARIUM_SECRET`; a good pair is remembered an hour per isolate) before the model is asked; otherwise the sheets
   say what was left out and why (`StoryServerSection.note`). `StoryAI.isAvailable` is either one, and neither sheet is offered
   without it. Only text up to the reader's place goes in, to either (`ReaderModel.textSoFar`: reading-order
   files before the place whole, the current one cut at it), so nothing it says can give the book away. The window is
@@ -1223,13 +1220,13 @@ day early in the US), and the update feeds are read too, so a build the source m
 - Series (`Library/SeriesShelf.swift`, Linux-checked): the library's "Series" shelf chip shows each series under its
   name with "2 of 5 read" and a Next button, counted by volume (the ebook and audiobook of one number are one volume,
   read when either is). The finished-book sheet offers `SeriesShelf.next(after:)` — the next unread volume, the same
-  kind as the one finished when the library has both — and that alone makes the sheet worth showing. **BookMaster's
-  series and the library's are one** (`BookMaster/BookMasterShelf.swift`; BookMaster's `functions/_lib/routes/vivarium.ts`):
+  kind as the one finished when the library has both — and that alone makes the sheet worth showing. **Vivarium's
+  series and the library's are one** (`BookMaster/BookMasterShelf.swift`; Vivarium's `functions/_lib/routes/vivarium.ts`):
   every shelf row carries the series the catalogue book is filed in (`seriesId`/`seriesName`/`seriesPosition`, from
   `book_series` in the bridge's `library` rows), and the shelf pull writes it onto the book (`pullShelf`). A series the
-  library has and BookMaster has not for the book is filed up by name on the pull (`pushSeries` → `fileBySeriesName` →
+  library has and Vivarium has not for the book is filed up by name on the pull (`pushSeries` → `fileBySeriesName` →
   `series-book` with `series_name`; the bridge finds a run by folded name and makes it once, its author the book's).
-  Filing or taking a book out on the BookMaster tab's series pages sets or clears the library's series at once
+  Filing or taking a book out on the Vivarium tab's series pages sets or clears the library's series at once
   (`applySeries`), and a series changed or cleared in Edit Details goes over (`syncSeries`, moving the book out of its
   old run first).
 - Author lines (`Library/AuthorNames.swift`, Linux-checked): every place that builds one from several names (EPUB details,
@@ -1376,7 +1373,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   matter, asks about the finish there and then (`offerFinish`), once (`FinishedAsk`). Audiobooks: the closing credits (a trailing
   "Credits" chapter) or the last 30 s are all of it (`heardShare`), and reaching them asks too.
 - Finishing a book (`App/FinishedBook.swift`): `FinishedBookSheet` asks once per finish (`FinishedAsk`, forgotten by
-  `LibraryStore.restart` and an audiobook played again from its end) for a BookMaster rating and what to do with the file —
+  `LibraryStore.restart` and an audiobook played again from its end) for a Vivarium rating and what to do with the file —
   Remove File / Remove Download (the book stays: `LibraryStore.removeFile`), Remove from Library (book and file), or Keep It. It comes on leaving a reader in which the book was finished (`ReaderModel.finishedHere`, `ReaderView.onDisappear`),
   when an audiobook plays out (`AudioPlayer.advance`), both through `IntentRouter.Request.bookFinished`, and after Mark as
   Finished (`AppRouter.markFinished`); `AppRouter.offerFinished` never puts it up at once — 0.6 s, then after whatever sheet is up
@@ -1384,7 +1381,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   and the `finished` left set held every later one back. The log says why a book was or wasn't asked about ("finished" lines).
   The simulator run checks both ways in (`85-finished-reading`: `-PTDebugReaderSheet finishbook` turns past Moby-Dick's last page;
   `86-finished-marked`: `-PTDebugScreen finished`) by the Debug-only `PTFinishedAsked` line. The sheet leads with the rating (always —
-  kept with the book, sent to BookMaster when linked) and the file, then what to read next. Settings' "Clear files without asking" (`auto-clear-finished`) clears on leaving instead — reading the library's
+  kept with the book, sent to Vivarium when linked) and the file, then what to read next. Settings' "Clear files without asking" (`auto-clear-finished`) clears on leaving instead — reading the library's
   record, not the reader's opening copy, which never looked finished.
 - Undoing a finish (`LibraryStore.finishedUndo`, `FinishedRestore`, in the library so it is offered wherever the finish
   was made): marking a book finished — Book Info's Status, a cover's hold menu, the select bar — or reading or hearing it
@@ -1393,13 +1390,13 @@ day early in the US), and the update feeds are read too, so a build the source m
   (`markFinished(_ ids:)`) — for eight seconds; a removal or a sitting taken back is one note at a time with it: whichever
   undo is offered last takes the note (`RemovalUndoHost`), and the others stand (a removal's files deleted, a sitting's
   kept). Undo (`undoFinished`) puts each book back as it was — its
-  place, locator, audio position, plan, set-aside and the BookMaster percent and status it had — pushes that place back to
-  BookMaster (below the finished margin) so the shelf says reading again rather than read, and lines the plan's morning up
+  place, locator, audio position, plan, set-aside and the Vivarium percent and status it had — pushes that place back to
+  Vivarium (below the finished margin) so the shelf says reading again rather than read, and lines the plan's morning up
   again (`plansChanged`). When the note goes (`finishFinishedUndo`), or another undo takes the note — a removal's or a
   sitting taken back out of the log's — the finish stands. A book finished by reading to its end and one marked finished
   are the same.
 - A book set aside (`SetAside` in `Library/BulkStatus.swift`, Linux-checked; `Book.setAside`, kept in the catalogue and never
-  sent to BookMaster): one the reader has stopped reading, without finishing it. Book Info's Status ▸, a cover's hold menu and
+  sent to Vivarium): one the reader has stopped reading, without finishing it. Book Info's Status ▸, a cover's hold menu and
   the select bar's Status ▸ offer Set Aside, and Pick It Up Again clears it; finishing the book, starting it over or reaching its
   end (`saveReading`, `markFinished`, `restart`, the player's save) clears it too (`SetAside.cleared(at:)`), and reading on — the
   place written further on than it stood by more than `SetAside.readOnMargin` (`SetAside.readOn`, in `saveReading` and the
@@ -1487,22 +1484,22 @@ day early in the US), and the update feeds are read too, so a build the source m
   (`daily-goal-min`, the Reading tab's ring) and, when the reader sets one, a week's (`weekly-goal-min`, 0 for off) — "2 h 10
   min of 3 h this week" under the ring and in the stats sheet, which also says it when shared. The goal menu offers both;
   the daily and weekly goals stay this phone's own.
-  The **year's goal** is BookMaster's yearly goal (`ReadingYear.Goal` in `Library/ReadingStats.swift`, Linux-checked;
+  The **year's goal** is Vivarium's yearly goal (`ReadingYear.Goal` in `Library/ReadingStats.swift`, Linux-checked;
   `ReadingGoals` and `BookMaster/BookMasterGoals.swift`, Linux-checked; set in Settings → Goals & stats
   (`YearGoalSection`) and the card's menu (`ReadingGoalCard`)): a number of books finished, pages read or hours read and
   listened to (`annual-goal-kind` "books", "pages" or "hours", `annual-goal-amount` 0 for off). The **month's goal** is
-  BookMaster's monthly books goal (`monthly-goal-books`, `MonthGoalSection`); the card draws bars for the year and the
+  Vivarium's monthly books goal (`monthly-goal-books`, `MonthGoalSection`); the card draws bars for the year and the
   month beside the day and the week, Year in Books and the shared card draw "12 of 20 books" / "80 of 1,000 pages" /
   "8h 30m of 100h", and Reading Stats' "This year" row says the year's. Moving the kind puts the amount back to Off —
-  20 books is no 20 hours. BookMaster keeps one goal for a kind and period (`POST /vivarium/goal` and `POST /goals`
+  20 books is no 20 hours. Vivarium keeps one goal for a kind and period (`POST /vivarium/goal` and `POST /goals`
   change the one there; removing names its id, or its kind and period). Linked, an edit here goes up (`setYearGoal`,
-  `setMonthGoal`; a kind changed clears the old kind there too), and every shelf pull (and BookMaster's overview) mirrors
-  BookMaster's goals with `ReadingGoals.mirrorYear`/`mirrorMonth`: a goal there becomes the local goal and is marked shared
+  `setMonthGoal`; a kind changed clears the old kind there too), and every shelf pull (and Vivarium's overview) mirrors
+  Vivarium's goals with `ReadingGoals.mirrorYear`/`mirrorMonth`: a goal there becomes the local goal and is marked shared
   (`annual-goal-shared`, `monthly-goal-shared`); a goal cleared there clears a shared local one; a local goal from before
-  linking is kept and sent up when BookMaster has none. BookMaster's `goalTotals` counts books from finishes and pages
+  linking is kept and sent up when Vivarium has none. Vivarium's `goalTotals` counts books from finishes and pages
   and hours from the same `reading_sessions` (hours in hours) for its Progress and Today and the bridge's overview, and
-  Vivarium Reader counts the same sessions — `ReadingSession.pages` (BookMaster's pages rule, or its shared history, where
-  `ReadingHistorySync` aligns minutes and pages to BookMaster's) and `ReadingYear.pagesRead`.
+  Vivarium Reader counts the same sessions — `ReadingSession.pages` (Vivarium's pages rule, or its shared history, where
+  `ReadingHistorySync` aligns minutes and pages to Vivarium's) and `ReadingYear.pagesRead`.
 - **A book's history** (`Library/ReadingHistory.swift`, `Library/ReadingHistoryView.swift`, Linux-checked): Book Info's
   **Your History** lists that book's sittings from this phone's own log (`ReadingHistory.of`), newest first — the day, how long,
   whether it was read or listened to and where it stopped, with the first and last time it was read and the days they fall on.

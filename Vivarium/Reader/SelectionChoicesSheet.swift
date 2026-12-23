@@ -29,7 +29,7 @@ struct SelectionChoicesSheet: View {
                         }
                     }
                     if canQuote {
-                        row("Quote to BookMaster", "quote.bubble", .quote)
+                        row("Quote to Vivarium", "quote.bubble", .quote)
                     }
                 }
             }

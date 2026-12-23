@@ -1,17 +1,17 @@
 import Foundation
 
-/// "BookMaster has you further on" — when to offer the jump, and what taking it
+/// "Vivarium has you further on" — when to offer the jump, and what taking it
 /// (or turning it down) does to a book. Pure logic over `Book`, so the rules can
 /// be checked off-device.
 enum ResumeOffer {
-    /// Percentage points BookMaster must be ahead by before it is worth asking.
+    /// Percentage points Vivarium must be ahead by before it is worth asking.
     static let margin = 2.0
     /// A declined offer stays quiet for this long.
     static let quietPeriod: TimeInterval = 24 * 3600
 
-    /// Where BookMaster has this book (0…1) when that is far enough ahead of
+    /// Where Vivarium has this book (0…1) when that is far enough ahead of
     /// this device to offer, otherwise nil. `bmRemotePercent` is 0–100 as
-    /// BookMaster keeps it; `progression` is 0–1 as the readers keep it.
+    /// Vivarium keeps it; `progression` is 0–1 as the readers keep it.
     static func target(for book: Book, now: Date = Date()) -> Double? {
         guard let remote = book.bmRemotePercent, remote.isFinite, remote > 0 else { return nil }
         // finished or given up on the shelf, or all the way through: nothing to pick up
@@ -24,7 +24,7 @@ enum ResumeOffer {
         return min(remote, 100) / 100
     }
 
-    /// Take the offer: the book now sits at BookMaster's place. The saved
+    /// Take the offer: the book now sits at Vivarium's place. The saved
     /// reading locator and audio second are dropped — the reader and the player
     /// both place a book by its progression when they have nothing more precise.
     static func accept(_ book: inout Book, fraction: Double) {

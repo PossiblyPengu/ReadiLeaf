@@ -208,7 +208,7 @@ struct GoToPageSheet: View {
 /// A highlight's colour and note — opened by tapping the highlight in the page.
 struct HighlightEditorSheet: View {
     let highlight: Highlight
-    /// Whether the account is linked, so "send to BookMaster" makes sense.
+    /// Whether the account is linked, so "send to Vivarium" makes sense.
     let canQuote: Bool
     let onSave: (HighlightColor, String) -> Void
     let onDelete: () -> Void
@@ -305,7 +305,7 @@ struct HighlightEditorSheet: View {
                             }
                         } label: {
                             HStack {
-                                Text(highlight.quoted == true ? "Sent to BookMaster as a Quote" : "Send to BookMaster as a Quote")
+                                Text(highlight.quoted == true ? "Sent to Vivarium as a Quote" : "Send to Vivarium as a Quote")
                                 if sending { Spacer(); ProgressView() }
                             }
                         }

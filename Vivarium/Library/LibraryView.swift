@@ -141,7 +141,7 @@ struct LibraryView: View {
     }
 
     /// The Library's Up next shelf: the audiobooks waiting in the audio queue, in its order — the same line the
-    /// Reading tab's queue shows — then any book BookMaster has on Up next that is not an audiobook, which stays on
+    /// Reading tab's queue shows — then any book Vivarium has on Up next that is not an audiobook, which stays on
     /// the shelf's line and never enters the queue. An edition stands for its book's entry (`LibraryStore.editions`).
     private var upNextShelf: [Book] {
         let all = entries
@@ -1446,7 +1446,7 @@ struct LibraryView: View {
         .contentShape(Rectangle())
     }
 
-    /// Where the ticked books stand, as one book's hold menu puts it: BookMaster's shelf (Want to Read, Reading),
+    /// Where the ticked books stand, as one book's hold menu puts it: Vivarium's shelf (Want to Read, Reading),
     /// finished here, and set aside — or picked up again. What every ticked book already is would change nothing, so it is
     /// not offered (`BulkStatus`).
     @ViewBuilder private var statusMenu: some View {
@@ -1494,7 +1494,7 @@ struct LibraryView: View {
         selecting = false
     }
 
-    /// Finished, the way one book's Mark as Finished does it: the place goes to the end and BookMaster is told. The file
+    /// Finished, the way one book's Mark as Finished does it: the place goes to the end and Vivarium is told. The file
     /// stays — clearing finished books is a Settings sweep, not a side effect of ticking five of them.
     private func finishedSelected() {
         // one call for the lot, so one Undo puts every one back (`LibraryStore.markFinished(_:)`)
@@ -1502,7 +1502,7 @@ struct LibraryView: View {
         endSelecting()
     }
 
-    /// A BookMaster shelf move for each ticked book — the call one book's Status menu makes.
+    /// A Vivarium shelf move for each ticked book — the call one book's Status menu makes.
     private func moveSelected(to status: BMShelfStatus) {
         for book in selectedBooks {
             BookMaster.shared.moveToShelf(status, bookID: book.id, library: library)
@@ -1614,7 +1614,7 @@ struct LibraryView: View {
             if let pin = candidate.bookmasterId, book.bookmasterId == nil {
                 library.updateBookMaster(id) { $0.bookmasterId = pin }
             }
-            // what the pick filled — its blurb and genres too — goes on to BookMaster's catalogue row for the book
+            // what the pick filled — its blurb and genres too — goes on to Vivarium's catalogue row for the book
             if let pin = library.books.first(where: { $0.id == id })?.bookmasterId, !changes.isEmpty {
                 Task { await BookMaster.shared.pushCatalogueEdit(pin: pin, changes: changes) }
             }
@@ -1623,7 +1623,7 @@ struct LibraryView: View {
         if !candidate.coverURLs.isEmpty,
            !FileManager.default.fileExists(atPath: library.coverURL(for: book).path) {
             Task {
-                // the reader chose this match, so its jacket is theirs — and goes on to BookMaster as theirs
+                // the reader chose this match, so its jacket is theirs — and goes on to Vivarium as theirs
                 if await MetadataLookup.applyCover(from: candidate.coverURLs, to: book, library: library,
                                                    source: .pick, onlyIfMissing: true) {
                     BookMaster.shared.coverChosen(book.id, library: library)

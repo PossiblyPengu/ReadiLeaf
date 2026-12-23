@@ -28,10 +28,10 @@ enum BMQuestLogClientError: LocalizedError {
     }
 }
 
-/// Quest Log's own API, reached on BookMaster's address (its forward to Quest Log) with the sign-in token the
+/// Quest Log's own API, reached on the shared address (its forward to Quest Log) with the sign-in token the
 /// passphrase makes — never the passphrase itself.
 struct BMQuestLogClient {
-    static let base = URL(string: "https://vivarium-personal.pages.dev/quest-log/api")!
+    static let base = URL(string: "https://\(BMLinkURL.webHost)/quest-log/api")!
 
     var session: URLSession = .shared
 
@@ -124,7 +124,7 @@ struct BMQuestLogClient {
 
 /// Quest Log's locked room in the chat: its passphrase, the key it makes, and the room's messages, reactions,
 /// heartbeats and typing. The passphrase lives in the Keychain until the room is locked or the reader signs out;
-/// everything said in the room is opened on this phone, and BookMaster holds none of it.
+/// everything said in the room is opened on this phone, and Vivarium holds none of it.
 @Observable
 @MainActor
 final class BMQuestLogRoomModel {
@@ -157,9 +157,9 @@ final class BMQuestLogRoomModel {
     private(set) var sent = 0
     /// Which role this reader plays in Quest Log's room.
     private(set) var role: BMQuestRole?
-    /// This reader's name in the room, as BookMaster or the chat gave it.
+    /// This reader's name in the room, as Vivarium or the chat gave it.
     private(set) var readerName: String?
-    /// The other reader's name in the room, as BookMaster or the chat gave it.
+    /// The other reader's name in the room, as Vivarium or the chat gave it.
     private(set) var partnerTitle: String?
 
     var isOpen: Bool { stage == .open }
@@ -271,7 +271,7 @@ final class BMQuestLogRoomModel {
         if !remembered { gateError = nil }
     }
 
-    /// What BookMaster knows of this reader in Quest Log's room: which role they play (its chat answer names it)
+    /// What Vivarium knows of this reader in Quest Log's room: which role they play (its chat answer names it)
     /// and the two names the room shows. When it says none of that, a role picked here is remembered with the
     /// passphrase, and the names stay as they are.
     private func resolveReader() async {
@@ -292,7 +292,7 @@ final class BMQuestLogRoomModel {
         return name.isEmpty ? nil : name
     }
 
-    /// A role chosen when BookMaster could not say one.
+    /// A role chosen when Vivarium could not say one.
     func choose(_ role: BMQuestRole) {
         guard stage == .role else { return }
         self.role = role

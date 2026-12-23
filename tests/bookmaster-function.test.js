@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { onRequest } from "../functions/api/bookmaster/[path].js";
 
-// The bridge every BookMaster call goes through (docs/js/bookmaster.js and the app's
+// The bridge every Vivarium call goes through (docs/js/bookmaster.js and the app's
 // BookMasterClient). Its secret lives only in the deployment; the client sends a route name
 // and nothing else. These pin what it will and won't carry.
 
@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("/api/bookmaster/<path>", () => {
-  it("carries a named route into BookMaster's own namespace, with the bridge secret", async () => {
+  it("carries a named route into Vivarium's own namespace, with the bridge secret", async () => {
     const res = await call("progress");
     const [url, init] = upstream.mock.calls[0];
     expect(url.toString()).toBe("https://bookmaster.pages.dev/api/vivarium/progress");
@@ -97,7 +97,7 @@ describe("/api/bookmaster/<path>", () => {
     expect(upstream.mock.calls[1][1].headers["x-tl-key"]).toBeUndefined();
   });
 
-  it("gives back BookMaster's status and body as they are", async () => {
+  it("gives back Vivarium's status and body as they are", async () => {
     upstream.mockImplementationOnce(async () =>
       new Response('{"error":"Unknown reader"}', {
         status: 404,
@@ -117,7 +117,7 @@ describe("/api/bookmaster/<path>", () => {
     expect(refused.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("answers 502 when BookMaster can't be reached — the answer clients park and retry", async () => {
+  it("answers 502 when Vivarium can't be reached — the answer clients park and retry", async () => {
     upstream.mockImplementationOnce(async () => {
       throw new Error("offline");
     });

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""q.py 'SQL' -> JSON rows from the local BookMaster D1 database (for assertions)."""
+"""q.py 'SQL' -> JSON rows from the local Vivarium D1 database (for assertions)."""
 import glob, json, os, sqlite3, sys
 
 repo = os.environ["BOOKMASTER_REPO"]

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Book Info's **Your history**: every sitting this book has had — on this phone and on BookMaster, one log — newest
+/// Book Info's **Your history**: every sitting this book has had — on this phone and on Vivarium, one log — newest
 /// first: the day, how long it lasted, whether it was read or listened to, and where in the book it stopped, with the
 /// first and last time it was read. A book never opened here says so (`ReadingHistory`).
 struct ReadingHistorySheet: View {
@@ -34,7 +34,7 @@ struct ReadingHistorySheet: View {
                     PTEmpty {
                         Label("Not Read Here Yet", systemImage: "clock")
                     } description: {
-                        Text("No sittings with this book yet. Sittings read here and sittings logged on BookMaster both appear here.")
+                        Text("No sittings with this book yet. Sittings read here and sittings logged on Vivarium both appear here.")
                     }
                 } else {
                     PTList(ends: true) {
@@ -50,7 +50,7 @@ struct ReadingHistorySheet: View {
                             }
                         }
                         Section {
-                            Text("Sittings from this iPhone and BookMaster are one history. Removing one takes it out of both.")
+                            Text("Sittings from this iPhone and Vivarium are one history. Removing one takes it out of both.")
                                 .font(.caption)
                                 .foregroundStyle(Color.ptMuted)
                         }

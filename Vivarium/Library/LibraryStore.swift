@@ -22,7 +22,7 @@ struct Bookmark: Identifiable, Codable, Hashable {
     var note: String?
     /// The colour the bookmark is marked in (`HighlightColor`'s raw value); nil is the standard yellow.
     var color: String?
-    /// The id of the corresponding bookmark on BookMaster, so removal and pull can keep them in sync.
+    /// The id of the corresponding bookmark on Vivarium, so removal and pull can keep them in sync.
     var remoteBookmarkId: String?
 
     init(id: UUID = UUID(), title: String, locatorJSON: String, progression: Double?,
@@ -124,9 +124,9 @@ struct Book: Identifiable, Codable, Hashable {
     var progression: Double?
     var bookmarks: [Bookmark] = []
     var highlights: [Highlight] = []
-    /// The BookMaster shelf row this book is pinned to, once a push has made one.
+    /// The Vivarium shelf row this book is pinned to, once a push has made one.
     var bookmasterId: String?
-    /// What BookMaster's shelf says about this book (status, rating, how far
+    /// What Vivarium's shelf says about this book (status, rating, how far
     /// it thinks you are, whether it is queued up next) — display only.
     var bmStatus: String?
     var bmRating: Int?
@@ -134,15 +134,15 @@ struct Book: Identifiable, Codable, Hashable {
     var bmUpNext: Bool?
     /// A blurb for the detail page — from the EPUB's own metadata or an online lookup.
     var bookDescription: String?
-    /// The book's genres — from BookMaster's catalogue (its shelf row, or a lookup) or the reader's own in
+    /// The book's genres — from Vivarium's catalogue (its shelf row, or a lookup) or the reader's own in
     /// Edit Details. Sent up with the other details (`BMCatalogueEdit`), so both apps keep one list.
     var genres: [String] = []
     var year: String?
     var isbn: String?
-    /// Open Library work id ("OL45804W") — what BookMaster keeps on its catalogue rows.
+    /// Open Library work id ("OL45804W") — what Vivarium keeps on its catalogue rows.
     var openLibraryId: String?
     /// A real page count, learned on open — a PDF's pages, a page-listed
-    /// EPUB's print pages. Pushed to BookMaster as `total_pages` so the
+    /// EPUB's print pages. Pushed to Vivarium as `total_pages` so the
     /// percent can be said in pages there.
     var pages: Int?
     /// Where its chapters begin, learned when it was opened (`ChapterCache`): kept, so a second open reads them back
@@ -150,7 +150,7 @@ struct Book: Identifiable, Codable, Hashable {
     var chapterCache: ChapterCache?
     /// Names of the shelves this book is on.
     var collections: [String] = []
-    /// When the "pick up where BookMaster has you" offer was last declined for this book.
+    /// When the "pick up where Vivarium has you" offer was last declined for this book.
     var resumeDismissedAt: Date?
     /// The series the book belongs to and its place in it, when the file says.
     var series: String?
@@ -173,7 +173,7 @@ struct Book: Identifiable, Codable, Hashable {
     /// it, a book with no file looks like one whose file went missing.
     var fileRemoved: Bool = false
     /// Set aside: the reader has stopped reading it, without finishing it (`SetAside`). Its standing is one in both
-    /// apps — BookMaster calls it Abandoned and its shelf row follows a change here (`BookMaster.pushStanding`), and
+    /// apps — Vivarium calls it Abandoned and its shelf row follows a change here (`BookMaster.pushStanding`), and
     /// Abandoned set there comes back here on the pull. The place is kept, so picking it up again goes back to where
     /// they stopped. Finishing the book or starting it over clears it.
     var setAside: Bool = false
@@ -188,7 +188,7 @@ struct Book: Identifiable, Codable, Hashable {
     var coverAt: Double?
     var coverSquare: Bool?
     /// The covers this book wore before its current one, newest first (`CoverHistory`). Kept on this phone only, so a
-    /// pick can be undone; never sent to BookMaster.
+    /// pick can be undone; never sent to Vivarium.
     var coverHistory: [CoverHistory.Entry] = []
 
     var ext: String { fileName.split(separator: ".").last.map(String.init)?.lowercased() ?? "" }
@@ -277,9 +277,9 @@ struct Highlight: Identifiable, Codable, Hashable {
     /// was made — for the export, and to list highlights in reading order.
     var chapter: String?
     var progression: Double?
-    /// Whether it has been sent to BookMaster as a quote — so "send new highlights" never sends one twice.
+    /// Whether it has been sent to Vivarium as a quote — so "send new highlights" never sends one twice.
     var quoted: Bool?
-    /// The id of the corresponding quote or note on BookMaster, so removal and pull can keep them in sync.
+    /// The id of the corresponding quote or note on Vivarium, so removal and pull can keep them in sync.
     var remoteQuoteId: String?
 
     init(
@@ -485,7 +485,7 @@ extension Book {
         coverSquare = source == nil ? nil : square
     }
 
-    /// How a BookMaster push names this book.
+    /// How a Vivarium push names this book.
     var bookMasterRef: BMBookRef {
         BMBookRef(title: title, author: sendableAuthor(author), isbn: isbn,
                   openLibraryId: openLibraryId, userBookId: bookmasterId,
@@ -543,7 +543,7 @@ final class LibraryStore: ObservableObject {
     nonisolated static let plansChanged = Notification.Name("io.github.possiblypengu.vivarium.personal.plans-changed")
 
     @Published private(set) var books: [Book] = []
-    /// Shelves (BookMaster calls them collections) in the order they were made.
+    /// Shelves (Vivarium calls them collections) in the order they were made.
     @Published private(set) var shelves: [String] = UserDefaults.standard.stringArray(forKey: "shelves") ?? []
     /// The order the reader arranged for a shelf of their own, by shelf name (`Order.yours`): the library's sort
     /// offers it for that shelf alone, and a shelf never arranged has none.
@@ -582,8 +582,8 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var undoable: Removal?
 
     /// A finish that can still be put back: the book as it was before it was finished — its place, locator, audio
-    /// position, plan, set-aside and the BookMaster percent and status it had. Undo (`undoFinished`) puts it back and
-    /// pushes that place to BookMaster, so the shelf says reading again rather than read (`RemovalUndoHost`).
+    /// position, plan, set-aside and the Vivarium percent and status it had. Undo (`undoFinished`) puts it back and
+    /// pushes that place to Vivarium, so the shelf says reading again rather than read (`RemovalUndoHost`).
     struct FinishedRestore: Identifiable {
         let id = UUID()
         /// Each book as it was before — one for a book's Mark as Finished, every ticked one for the select bar's.
@@ -691,8 +691,8 @@ final class LibraryStore: ObservableObject {
     }
 
     /// The book most recently opened that is being read — begun, not finished, and not set aside (`SetAside.isReading`):
-    /// the Reading tab's hero, the book the reminder names, and what Continue opens. A book BookMaster has marked
-    /// Reading there is one of them even before a page is turned here, and when BookMaster names one it is the book
+    /// the Reading tab's hero, the book the reminder names, and what Continue opens. A book Vivarium has marked
+    /// Reading there is one of them even before a page is turned here, and when Vivarium names one it is the book
     /// the tab continues.
     var continueBook: Book? {
         let reading = books.filter { SetAside.isReading($0) }
@@ -909,9 +909,9 @@ final class LibraryStore: ObservableObject {
         return true
     }
 
-    /// The cover as it goes up to BookMaster: at most `CoverRule.uploadPixels` on its long side, as JPEG — a
+    /// The cover as it goes up to Vivarium: at most `CoverRule.uploadPixels` on its long side, as JPEG — a
     /// shelf's hero is drawn large, and the old 400px send looked soft there. Smaller again when a big, busy jacket
-    /// would be more than BookMaster takes in one request.
+    /// would be more than Vivarium takes in one request.
     func coverUpload(for book: Book) -> Data? {
         let url = coverURL(for: book)
         guard fm.fileExists(atPath: url.path), let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
@@ -922,7 +922,7 @@ final class LibraryStore: ObservableObject {
                 kCGImageSourceCreateThumbnailWithTransform: true,
             ] as CFDictionary), let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: quality)
             else { return nil }
-            // base64 grows it by a third; BookMaster takes up to 1.4 MB of that
+            // base64 grows it by a third; Vivarium takes up to 1.4 MB of that
             if jpeg.count * 4 / 3 < 1_350_000 { return jpeg }
         }
         return nil
@@ -1051,7 +1051,7 @@ final class LibraryStore: ObservableObject {
             Log.event("import", "batch of \(batch.urls.count): \(batch.urls.map(\.lastPathComponent).joined(separator: ", "))")
             await importBatch(batch.urls, failures: &failures, duplicates: &duplicates, inArchive: false,
                               owners: batch.owners)
-            // the books that came without a jacket get one — BookMaster's, or a catalogue's (`CoverFinder`)
+            // the books that came without a jacket get one — Vivarium's, or a catalogue's (`CoverFinder`)
             let added = books.map(\.id).filter { !before.contains($0) }
             Log.event("import", "batch done in \(Int(Date().timeIntervalSince(started).rounded())) s: \(added.count) added, "
                 + "\(duplicates.count) already here, \(failures.count) failed")
@@ -1733,7 +1733,7 @@ final class LibraryStore: ObservableObject {
         let publication = try await Readium.shared.open(url: url)
         if let title = publication.metadata.title, !title.isEmpty { book.title = title }
         // each person once (a book's details often name one twice), joined by " & " — a comma reads as "Last, First"
-        // to BookMaster
+        // to Vivarium
         book.author = AuthorNames.joined(publication.metadata.authors.map(\.name))
         if let blurb = publication.metadata.description, !blurb.isEmpty {
             let text = BookText.plain(fromHTML: blurb)
@@ -1771,7 +1771,7 @@ final class LibraryStore: ObservableObject {
     // MARK: - Changes
 
     /// Save a book the reader or player changed. Those hold their own copy of
-    /// the book, so the BookMaster fields — which only a push reply or a shelf
+    /// the book, so the Vivarium fields — which only a push reply or a shelf
     /// pull may change — are always kept from the stored one; writing back a
     /// stale copy must not undo them. Use `updateBookMaster` to change them.
     func update(_ book: Book) {
@@ -1782,11 +1782,11 @@ final class LibraryStore: ObservableObject {
         incoming.bmRating = books[i].bmRating
         incoming.bmRemotePercent = books[i].bmRemotePercent
         incoming.bmUpNext = books[i].bmUpNext
-        // the set-aside mark follows BookMaster's standing (`BookMaster.pushStanding`, the shelf pull): a sheet's
+        // the set-aside mark follows Vivarium's standing (`BookMaster.pushStanding`, the shelf pull): a sheet's
         // copy, opened before the mark moved, must not say what it was before
         incoming.setAside = books[i].setAside
         // the cover's kind goes with the cover file, which only `setCover` and `removeCover` change: a sheet's copy
-        // of the book, opened before a cover came down from BookMaster, must not say it is the one before
+        // of the book, opened before a cover came down from Vivarium, must not say it is the one before
         incoming.coverSource = books[i].coverSource
         incoming.coverAt = books[i].coverAt
         incoming.coverSquare = books[i].coverSquare
@@ -1794,13 +1794,13 @@ final class LibraryStore: ObservableObject {
         save()
     }
 
-    /// Edit Details saved: the fields onto the book, and the BookMaster pin as the edit left it. A lookup that named a
-    /// BookMaster shelf row pins the book to it; a match for a different book unpins it — `update` keeps the stored
+    /// Edit Details saved: the fields onto the book, and the Vivarium pin as the edit left it. A lookup that named a
+    /// Vivarium shelf row pins the book to it; a match for a different book unpins it — `update` keeps the stored
     /// link, so the pin is applied here, against what the sheet opened with (a pin a push reply made while the sheet
     /// was open is not undone by a sheet that never touched it).
     func saveEdit(_ updated: Book, openedWith original: Book) {
         update(updated)
-        // what was changed that BookMaster's book page holds too goes on to its catalogue row — for the book it was
+        // what was changed that Vivarium's book page holds too goes on to its catalogue row — for the book it was
         // before this edit: a lookup that moved the book to another shelf row (the pin below) is that book already
         let changes = BMCatalogueEdit.changes(from: original, to: updated)
         if !changes.isEmpty, updated.bookmasterId == original.bookmasterId,
@@ -1842,19 +1842,19 @@ final class LibraryStore: ObservableObject {
             SetAside.cleared(at: $0.progression ?? 0, &$0)
             SetAside.readOn(from: stood, to: $0.progression, &$0)
             if wasAside, !$0.setAside, ($0.progression ?? 0) < BulkStatus.finishedMargin {
-                // read on from where it was set aside: it is one you are reading again on BookMaster too
+                // read on from where it was set aside: it is one you are reading again on Vivarium too
                 if SetAside.isAbandoned($0.bmStatus) { $0.bmStatus = BMShelfStatus.reading.rawValue }
                 resumed = true
             }
             $0.bookmarks = Self.merge(book.bookmarks, since: base.bookmarks, onto: $0.bookmarks)
             $0.highlights = Self.merge(book.highlights, since: base.highlights, onto: $0.highlights)
-            // a highlight removed here that had a remote quote is also removed on BookMaster
+            // a highlight removed here that had a remote quote is also removed on Vivarium
             for h in base.highlights where !book.highlights.contains(where: { $0.id == h.id }) {
                 if let rid = h.remoteQuoteId {
                     Task { try? await BookMaster.shared.removeEntry(kind: "quote", id: rid) }
                 }
             }
-            // a bookmark removed here that is on BookMaster is also removed there
+            // a bookmark removed here that is on Vivarium is also removed there
             for bm in base.bookmarks where !book.bookmarks.contains(where: { $0.id == bm.id }) {
                 if bm.remoteBookmarkId != nil {
                     Task { await BookMaster.shared.removeBookmark(bm) }
@@ -1883,7 +1883,7 @@ final class LibraryStore: ObservableObject {
         return out
     }
 
-    /// The answer to "BookMaster has you at N% — jump there?": take its place
+    /// The answer to "Vivarium has you at N% — jump there?": take its place
     /// (`fraction`) or, with nil, stay where this device is.
     func answerResume(_ id: UUID, fraction: Double?) {
         guard let i = books.firstIndex(where: { $0.id == id }) else { return }
@@ -1910,7 +1910,7 @@ final class LibraryStore: ObservableObject {
         save()
     }
 
-    /// Change only the BookMaster fields of one book.
+    /// Change only the Vivarium fields of one book.
     func updateBookMaster(_ id: UUID, _ change: (inout Book) -> Void) {
         mutate(id, change)
     }
@@ -2241,7 +2241,7 @@ final class LibraryStore: ObservableObject {
     }
 
     /// A bookmark's note and colour saved from its sheet or the Bookmarks list: onto the book as it stands now, so a
-    /// note written in either place is the one both read. One already on BookMaster is changed there to match.
+    /// note written in either place is the one both read. One already on Vivarium is changed there to match.
     func setBookmark(_ saved: Bookmark, in bookID: UUID) {
         mutate(bookID) { book in
             guard let i = book.bookmarks.firstIndex(where: { $0.id == saved.id }) else { return }
@@ -2276,7 +2276,7 @@ final class LibraryStore: ObservableObject {
         objectWillChange.send()
     }
 
-    /// Finished: it leaves the Continue card and BookMaster shelves it as read. Its companion edition under the
+    /// Finished: it leaves the Continue card and Vivarium shelves it as read. Its companion edition under the
     /// same entry is finished with it, and the one Undo puts both back. The position is left alone, so reopening
     /// still lands where they stopped.
     func markFinished(_ id: UUID) {
@@ -2288,7 +2288,7 @@ final class LibraryStore: ObservableObject {
             if (books[i].progression ?? 0) < BulkStatus.finishedMargin { before.append(books[i]) }
             books[i].progression = 1
             SetAside.clear(&books[i])
-            // finishing clears Set Aside, and on BookMaster the shelf row goes to Read with the push below
+            // finishing clears Set Aside, and on Vivarium the shelf row goes to Read with the push below
             if SetAside.isAbandoned(books[i].bmStatus) || books[i].bmStatus == BMShelfStatus.reading.rawValue
                 || books[i].bookmasterId != nil {
                 books[i].bmStatus = BMShelfStatus.read.rawValue
@@ -2317,7 +2317,7 @@ final class LibraryStore: ObservableObject {
     /// The select bar's Finished: each ticked book as Mark as Finished makes it, with its companion edition under
     /// the same entry, and one Undo for the lot — "5 books marked finished · Undo" puts every one back. A book at a
     /// time, each finish took the note from the one before, and Undo brought back only the last; the rest stayed
-    /// finished here and on BookMaster.
+    /// finished here and on Vivarium.
     func markFinished(_ ids: [UUID]) {
         var before: [Book] = []
         var seen = Set<UUID>()
@@ -2334,8 +2334,8 @@ final class LibraryStore: ObservableObject {
         finishedUndo = before.isEmpty ? nil : FinishedRestore(books: before)
     }
 
-    /// A rating from the book's sheet: kept on the book, and sent to BookMaster with the place the reader is
-    /// at (never a place behind BookMaster's own).
+    /// A rating from the book's sheet: kept on the book, and sent to Vivarium with the place the reader is
+    /// at (never a place behind Vivarium's own).
     func rate(_ id: UUID, stars: Int) {
         guard (1...5).contains(stars), let i = books.firstIndex(where: { $0.id == id }) else { return }
         // The stars are the reader's whether or not there is a place to send them with: a book that has not been
@@ -2343,7 +2343,7 @@ final class LibraryStore: ObservableObject {
         books[i].bmRating = stars
         save()
         let place = max(books[i].progression ?? 0, (books[i].bmRemotePercent ?? 0) / 100)
-        guard place > 0 else { return }   // BookMaster takes a rating with a place; none yet, keep it here
+        guard place > 0 else { return }   // Vivarium takes a rating with a place; none yet, keep it here
         let book = books[i]
         let key = book.id.uuidString
         let ref = book.bookMasterRef
@@ -2356,9 +2356,9 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Back to the start — for a re-read, or one abandoned part way. Starting it over clears Set Aside, and on
-    /// BookMaster a shelf row it was Abandoned (or Read) on goes back to Reading (`BookMaster.pushStanding`) and its
+    /// Vivarium a shelf row it was Abandoned (or Read) on goes back to Reading (`BookMaster.pushStanding`) and its
     /// place goes to the start too (`syncProgress`, percent 0). A move to Want to Read restarts the phone's place
-    /// after the shelf write and has already told BookMaster — the row is `want_to_read` by then, and is left alone.
+    /// after the shelf write and has already told Vivarium — the row is `want_to_read` by then, and is left alone.
     func restart(_ id: UUID) {
         guard let i = books.firstIndex(where: { $0.id == id }) else { return }
         let wasAbandoned = SetAside.isAbandoned(books[i].bmStatus) || books[i].bmStatus == BMShelfStatus.read.rawValue
@@ -2387,7 +2387,7 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Set a book aside: the reader has stopped reading it, without finishing it (`SetAside`). Its companion edition
-    /// under the same entry is set aside with it. Its standing is one in both apps: a linked book's BookMaster shelf
+    /// under the same entry is set aside with it. Its standing is one in both apps: a linked book's Vivarium shelf
     /// row is moved to Abandoned through the shelf write (`BookMaster.pushStanding`, unlinked the mark stays here).
     /// The place is kept, so picking it up again goes back to where they stopped.
     func setAside(_ id: UUID) {
@@ -2410,7 +2410,7 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Pick a book set aside up again: the mark goes, with its companion edition's, and the place stays where the
-    /// reader stopped (`SetAside`). On BookMaster its shelf row goes back to Reading (`BookMaster.pushStanding`).
+    /// reader stopped (`SetAside`). On Vivarium its shelf row goes back to Reading (`BookMaster.pushStanding`).
     func pickUp(_ id: UUID) {
         let targets = editions(of: id)
         var changed = false
@@ -2428,7 +2428,7 @@ final class LibraryStore: ObservableObject {
         pushStanding(.reading, of: targets)
     }
 
-    /// Tell BookMaster the standing of these books (one entry's editions): Set Aside is its Abandoned, and back on
+    /// Tell Vivarium the standing of these books (one entry's editions): Set Aside is its Abandoned, and back on
     /// Reading its shelf row goes to Reading (`BookMaster.pushStanding`). Unlinked, the phone's mark stays its own.
     private func pushStanding(_ status: BMShelfStatus, of targets: [UUID]) {
         guard BookMaster.shared.isLinked else { return }
@@ -2449,7 +2449,7 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Undo a finish: the book back as it was before — its place, locator and audio position, its plan, whether it
-    /// was set aside, and the BookMaster percent and status it had — and that place pushed back to BookMaster, so the
+    /// was set aside, and the Vivarium percent and status it had — and that place pushed back to Vivarium, so the
     /// shelf says reading again rather than read. The plan it had is lined up again (`Reminders`).
     func undoFinished() {
         guard let finished = finishedUndo else { return }
@@ -2465,7 +2465,7 @@ final class LibraryStore: ObservableObject {
             books[i].bmRemotePercent = before.bmRemotePercent
             books[i].bmStatus = before.bmStatus
             undone += 1
-            // the place it had goes back to BookMaster, below the finished margin so the shelf says reading again
+            // the place it had goes back to Vivarium, below the finished margin so the shelf says reading again
             let book = books[i]
             let key = book.id.uuidString
             let ref = book.bookMasterRef
@@ -2476,7 +2476,7 @@ final class LibraryStore: ObservableObject {
                     bookKey: key, ref: ref, percent: percent, isAudio: audio, force: true,
                     pinned: { [weak self] pin in self?.updateBookMaster(book.id) { $0.bookmasterId = pin } })
             }
-            // a book put back as set aside is Abandoned on BookMaster too, as it was before the finish
+            // a book put back as set aside is Abandoned on Vivarium too, as it was before the finish
             if before.setAside || SetAside.isAbandoned(before.bmStatus) {
                 Task { [weak self] in
                     guard let self else { return }
@@ -2495,7 +2495,7 @@ final class LibraryStore: ObservableObject {
     /// The moment for Undo has gone, or another undo took the note: the finish stands.
     func finishFinishedUndo() { finishedUndo = nil }
 
-    /// Forget every BookMaster tie — after unlinking, or on a restored library.
+    /// Forget every Vivarium tie — after unlinking, or on a restored library.
     func clearBookMasterFields() {
         for i in books.indices {
             books[i].bookmasterId = nil

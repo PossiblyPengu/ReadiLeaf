@@ -16,14 +16,14 @@ struct ReadingGoalCard: View {
     /// The year's goal: what it is counted in, and how many — 0 for none, which is how it starts.
     @AppStorage("annual-goal-kind") private var annualKind = ReadingYear.Goal.Kind.books.rawValue
     @AppStorage("annual-goal-amount") private var annualAmount = 0
-    /// The month's books goal — BookMaster's monthly books goal, mirrored here; 0 for none.
+    /// The month's books goal — Vivarium's monthly books goal, mirrored here; 0 for none.
     @AppStorage("monthly-goal-books") private var monthlyGoal = 0
     /// The day (its start, in seconds since 1970) the goal was last celebrated: paper is thrown once a day, not on every
     /// visit after it is reached.
     @AppStorage("goal-celebrated-day") private var celebratedDay = 0.0
     @State private var showStats = false
     /// Called once a day, when the day's goal is first seen reached — the screen throws its paper. Nil for a card
-    /// with nothing to throw (BookMaster's stats page), which leaves the day's celebration to the Reading tab.
+    /// with nothing to throw (Vivarium's stats page), which leaves the day's celebration to the Reading tab.
     private let onReached: (() -> Void)?
 
     init(onReached: (() -> Void)? = nil) {
@@ -38,7 +38,7 @@ struct ReadingGoalCard: View {
     }
 
     /// The kind picker, which also puts the amount back to Off when it moves — 20 books is no 20 pages. Changing it
-    /// clears the old yearly goal on BookMaster with it (`BookMaster.setYearGoal`).
+    /// clears the old yearly goal on Vivarium with it (`BookMaster.setYearGoal`).
     private var annualKindBinding: Binding<String> {
         Binding(
             get: { annualKind },
@@ -51,7 +51,7 @@ struct ReadingGoalCard: View {
             })
     }
 
-    /// Choosing the year's amount saves it here and sends it to BookMaster when linked (`setYearGoal`); Off clears it.
+    /// Choosing the year's amount saves it here and sends it to Vivarium when linked (`setYearGoal`); Off clears it.
     private var annualAmountBinding: Binding<Int> {
         Binding(
             get: { annualAmount },
@@ -61,7 +61,7 @@ struct ReadingGoalCard: View {
             })
     }
 
-    /// Choosing the month's books goal saves it here and sends it to BookMaster when linked (`setMonthGoal`).
+    /// Choosing the month's books goal saves it here and sends it to Vivarium when linked (`setMonthGoal`).
     private var monthlyBinding: Binding<Int> {
         Binding(
             get: { monthlyGoal },
@@ -135,7 +135,7 @@ struct ReadingGoalCard: View {
                             }
                         }
                     }
-                    // BookMaster's monthly books goal is the card's own too
+                    // Vivarium's monthly books goal is the card's own too
                     Section("Month goal") {
                         Picker("Month goal", selection: monthlyBinding) {
                             Text("Off").tag(0)
@@ -204,7 +204,7 @@ struct ReadingGoalCard: View {
                                 .foregroundStyle(Color.ptMuted)
                         }
                     }
-                    // and the month's books goal BookMaster keeps, beside the year's
+                    // and the month's books goal Vivarium keeps, beside the year's
                     if monthlyGoal > 0 {
                         let calendar = Calendar.current
                         let thisMonth = ReadingYear.booksFinished(

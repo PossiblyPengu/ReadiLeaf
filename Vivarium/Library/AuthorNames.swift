@@ -1,6 +1,6 @@
 import Foundation
 
-/// A book's authors as one line: each person once, joined by " & " (a comma reads as "Last, First" to BookMaster).
+/// A book's authors as one line: each person once, joined by " & " (a comma reads as "Last, First" to Vivarium).
 /// Pure, so it is checked on Linux.
 ///
 /// A book's own details often name one person more than once — an EPUB 2 creator beside an EPUB 3 one, "John doe" in

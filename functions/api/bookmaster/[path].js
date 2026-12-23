@@ -1,14 +1,13 @@
 /**
- * /api/bookmaster/<path> — generic bridge to BookMaster.
+ * /api/bookmaster/<path> — generic bridge to Vivarium.
  *
  * Pages Function: the VIVARIUM_SECRET bridge credential lives only in this
  * deployment's environment — client JS never sees it. Proxies verbatim to
- * BookMaster's /api/vivarium/<path> so status and body reach the page
+ * Vivarium's /api/vivarium/<path> so status and body reach the page
  * unchanged. The whitelist names the routes the bridge may reach — a new
- * BookMaster endpoint joins it deliberately, not by URL shape.
+ * Vivarium endpoint joins it deliberately, not by URL shape.
  */
-
-const BM = (env) => env.BOOKMASTER_URL || "https://bookmaster.pages.dev";
+import { webOrigin } from "../../_lib/web.js";
 
 // Routes the bridge will carry. GET routes take their params in the query
 // string; everything else is a POST body forwarded untouched.
@@ -72,7 +71,7 @@ export const onRequest = async ({ request, env, params }) => {
   // The bridge secret, set on this deployment (VIVARIUM_SECRET).
   const secret = env.VIVARIUM_SECRET;
   if (!secret)
-    return json(503, { error: "BookMaster sync isn't configured on this deployment" });
+    return json(503, { error: "Vivarium sync isn't configured on this deployment" });
 
   const method = request.method.toUpperCase();
   if (method !== "GET" && method !== "POST")
@@ -80,7 +79,7 @@ export const onRequest = async ({ request, env, params }) => {
   const isGet = method === "GET";
 
   // A few bridge names hide a different upstream path: redeeming a link code
-  // lives at vivarium/redeem, and the push helpers are BookMaster's
+  // lives at vivarium/redeem, and the push helpers are Vivarium's
   // endpoint-keyed routes, not vivarium ones. Everything else maps
   // straight into the bridge namespace.
   const upstreamPath = {
@@ -88,7 +87,7 @@ export const onRequest = async ({ request, env, params }) => {
     "push-key": "push/key",
   }[path] || `vivarium/${path}`;
 
-  const url = new URL(`${BM(env)}/api/${upstreamPath}`);
+  const url = new URL(`${webOrigin(env)}/api/${upstreamPath}`);
   if (isGet) new URL(request.url).searchParams.forEach((v, k) => url.searchParams.set(k, v));
 
   const body = isGet ? undefined : await request.text();
@@ -99,7 +98,7 @@ export const onRequest = async ({ request, env, params }) => {
       headers: {
         authorization: `Bearer ${secret}`,
         ...(isGet ? {} : { "content-type": "application/json" }),
-        // The linking device's own credential — BookMaster demands it once
+        // The linking device's own credential — Vivarium demands it once
         // VIVARIUM_REQUIRE_KEY flips on upstream.
         ...(request.headers.get("x-tl-key")
           ? { "x-tl-key": request.headers.get("x-tl-key") }
@@ -112,7 +111,7 @@ export const onRequest = async ({ request, env, params }) => {
     });
   } catch {
     // 502 is the answer clients park a push on and try again later
-    return json(502, { error: "BookMaster can't be reached" });
+    return json(502, { error: "Vivarium can't be reached" });
   }
   return new Response(upstream.body, {
     status: upstream.status,

@@ -218,7 +218,7 @@ struct BMGoalSheet: View {
                         LabeledContent("Target", value: BMNumber.grouped(target))
                     }
                 } footer: {
-                    Text("BookMaster counts what you finish — here, on the web and in the other apps.")
+                    Text("Vivarium counts what you finish — here, on the web and in the other apps.")
                 }
                 Section(head: "Name (optional)") {
                     TextField(BMGoal.title(type: type, year: year, month: month), text: $label)
@@ -267,7 +267,7 @@ struct BMGoalSheet: View {
     }
 }
 
-/// Every badge — BookMaster's trophy wall (`AchievementsPanel`), drawn here as a page of the almanac: the whole
+/// Every badge — Vivarium's trophy wall (`AchievementsPanel`), drawn here as a page of the almanac: the whole
 /// collection ruled at the top, a switch between all, earned and locked, and a shelf per category (`BMBadgeWall`) of
 /// plates that are all the same height whatever they hold, so the wall reads as a grid rather than a scatter.
 struct BMBadgesPage: View {
@@ -373,7 +373,7 @@ struct BMBadgesPage: View {
     }
 }
 
-/// A badge category's symbol and colour (BookMaster tints its tiles the same way: books amber, pages blue, streaks rose,
+/// A badge category's symbol and colour (Vivarium tints its tiles the same way: books amber, pages blue, streaks rose,
 /// habit green, special purple — here in the app's own quiet colours).
 enum BMBadgeLook {
     static func symbol(_ category: String) -> String {

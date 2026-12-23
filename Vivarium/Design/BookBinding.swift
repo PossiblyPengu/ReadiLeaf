@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A cover is a book, not a picture — the same book BookMaster draws (`.book` in its src/styles/app.css).
+/// A cover is a book, not a picture — the same book Vivarium draws (`.book` in its src/styles/app.css).
 ///
 /// The corners of a bound book are nearly square, a hair softer at the fore-edge than at the spine, so the shape is
 /// the book's and never the call site's. **The art is the front board and nothing else**: all of it shows, with

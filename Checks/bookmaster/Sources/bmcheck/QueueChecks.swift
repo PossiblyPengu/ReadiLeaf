@@ -47,7 +47,7 @@ private final class BridgeProtocol: URLProtocol, @unchecked Sendable {
 
 @MainActor
 func runQueueChecks() async {
-    section("Native serialized BookMaster queue")
+    section("Native serialized Vivarium queue")
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
@@ -130,7 +130,7 @@ func runQueueChecks() async {
     let markID = UUID()
     let mark = Bookmark(id: markID, title: "Chapter 1", locatorJSON: "{}", progression: 0.2)
     let sentMark = await bm.syncBookmark(mark, ref: ref, isNew: true)
-    check("a new bookmark goes to BookMaster under this phone's id",
+    check("a new bookmark goes to Vivarium under this phone's id",
           sentMark?.delivery == .sent
               && sentMark?.remoteId == ReadingHistorySync.remoteID(for: markID)
               && BridgeProtocol.state.requests.last?.url?.path.hasSuffix("/bookmark") == true,

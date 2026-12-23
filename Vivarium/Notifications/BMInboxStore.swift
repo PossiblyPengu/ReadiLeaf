@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The reader's notifications, kept: what they have been told (`BMInbox` decides how it is folded and
-/// ordered), saved on this iPhone per BookMaster account so a restart does not lose it.
+/// ordered), saved on this iPhone per Vivarium account so a restart does not lose it.
 @Observable
 @MainActor
 final class BMInboxStore {
@@ -11,7 +11,7 @@ final class BMInboxStore {
     private(set) var items: [BMInboxItem] = []
     /// The account whose history is loaded, so another account starts fresh.
     private var loadedFor: String?
-    /// What the reader cleared or swiped away while BookMaster still lists it as waiting: held back, so the next
+    /// What the reader cleared or swiped away while Vivarium still lists it as waiting: held back, so the next
     /// look does not bring it back unread. Each is dropped once it leaves the feed.
     private var dismissed: Set<String> = []
 
@@ -38,7 +38,7 @@ final class BMInboxStore {
 
     private static func dismissedKey(_ key: String) -> String { key + "-dismissed" }
 
-    /// What BookMaster says is waiting, folded into the history.
+    /// What Vivarium says is waiting, folded into the history.
     func absorb(nudges: [BMNudge], notices: [BMNotice]) {
         loadIfNeeded()
         guard key != nil else { return }

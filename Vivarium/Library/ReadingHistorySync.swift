@@ -1,6 +1,6 @@
 import Foundation
 
-/// One sitting as BookMaster keeps it (`reading_sessions`). The bridge's `GET sessions` hands it back with its id, the
+/// One sitting as Vivarium keeps it (`reading_sessions`). The bridge's `GET sessions` hands it back with its id, the
 /// shelf row and catalogue book it belongs to, the pages read or the listening time, and the date. Pure, so it is
 /// checked on Linux.
 struct BMHistorySession: Codable, Equatable, Identifiable {
@@ -20,11 +20,11 @@ struct BMHistorySession: Codable, Equatable, Identifiable {
     var percentEnd: Double?
     /// YYYY-MM-DD in the reader's own zone.
     var sessionDate: String?
-    /// When the row reached BookMaster, in UTC ("YYYY-MM-DD HH:MM:SS").
+    /// When the row reached Vivarium, in UTC ("YYYY-MM-DD HH:MM:SS").
     var createdAt: String?
 }
 
-/// One finish — or re-read — as BookMaster keeps it (`reads`): its id, the book and the day it was finished.
+/// One finish — or re-read — as Vivarium keeps it (`reads`): its id, the book and the day it was finished.
 struct BMHistoryRead: Codable, Equatable, Identifiable {
     var id: String
     var userBookId: String?
@@ -41,14 +41,14 @@ struct BMHistory: Codable, Equatable {
     var reads: [BMHistoryRead]
 }
 
-/// Joins BookMaster's shared history with the sittings this phone keeps (`ReadingLog`), so the two are one record.
+/// Joins Vivarium's shared history with the sittings this phone keeps (`ReadingLog`), so the two are one record.
 ///
-/// A sitting is kept under its BookMaster id: the phone's own sitting goes up with that id as its `client_id`, and one
-/// BookMaster logged — on the web or in the other apps — comes down as a `ReadingSession` with the same id, so a
-/// sitting the phone pushed is never counted twice. Sittings pushed before the ids agreed (or a BookMaster sitting
+/// A sitting is kept under its Vivarium id: the phone's own sitting goes up with that id as its `client_id`, and one
+/// Vivarium logged — on the web or in the other apps — comes down as a `ReadingSession` with the same id, so a
+/// sitting the phone pushed is never counted twice. Sittings pushed before the ids agreed (or a Vivarium sitting
 /// with no local copy) are matched by book, day, minutes and place; a finish (`reads`) with no sitting that reached
-/// the end that day becomes a finish marker in the log. A sitting the phone pushed whose row is gone from BookMaster
-/// leaves the log too; a book that has left BookMaster's shelf keeps its history here as the phone's own. Pure, so
+/// the end that day becomes a finish marker in the log. A sitting the phone pushed whose row is gone from Vivarium
+/// leaves the log too; a book that has left Vivarium's shelf keeps its history here as the phone's own. Pure, so
 /// `Checks` runs it.
 enum ReadingHistorySync {
     struct Merged: Equatable {
@@ -56,7 +56,7 @@ enum ReadingHistorySync {
         var changed: Bool
     }
 
-    /// BookMaster's 32-letter hex row id as the UUID this phone keeps the sitting under, and back.
+    /// Vivarium's 32-letter hex row id as the UUID this phone keeps the sitting under, and back.
     static func uuid(fromRemote id: String) -> UUID? {
         let hex = id.trimmingCharacters(in: .whitespaces).lowercased()
         guard hex.count == 32, hex.allSatisfy({ $0.isHexDigit }) else { return UUID(uuidString: id) }
@@ -79,8 +79,8 @@ enum ReadingHistorySync {
         return (parts[0], parts[1], parts[2])
     }
 
-    /// When a BookMaster sitting ended, as this phone reads it: its own day from `sessionDate` with the time of day
-    /// it reached BookMaster (`createdAt`, in UTC), or noon when that day is not the same one — or when the row is
+    /// When a Vivarium sitting ended, as this phone reads it: its own day from `sessionDate` with the time of day
+    /// it reached Vivarium (`createdAt`, in UTC), or noon when that day is not the same one — or when the row is
     /// missing a date.
     static func end(of session: BMHistorySession, calendar: Calendar = .current) -> Date? {
         var utc = Calendar(identifier: .gregorian)
@@ -110,12 +110,12 @@ enum ReadingHistorySync {
         return calendar.date(from: parts)
     }
 
-    /// The log with BookMaster's history joined to it.
+    /// The log with Vivarium's history joined to it.
     ///
     /// - `books`: the library, so a remote row is filed under its book's own id when that book is pinned to the row.
-    /// - `shelfPins`: the shelf rows BookMaster still holds, so a sitting whose row is gone is only dropped when its
+    /// - `shelfPins`: the shelf rows Vivarium still holds, so a sitting whose row is gone is only dropped when its
     ///   book is still on the shelf there (the row was removed) — a book that left the shelf keeps its history here.
-    /// - `ignoring`: remote ids this phone has removed and BookMaster has not yet confirmed (`ReadingLog.pendingRemovals`).
+    /// - `ignoring`: remote ids this phone has removed and Vivarium has not yet confirmed (`ReadingLog.pendingRemovals`).
     static func merge(
         local: [ReadingSession], remote: BMHistory, books: [Book], shelfPins: Set<String>,
         ignoring: Set<String> = [], calendar: Calendar = .current
@@ -144,7 +144,7 @@ enum ReadingHistorySync {
             return end - start
         }
 
-        // sittings linked to BookMaster that are gone from it: removed there → gone here; a book that left its
+        // sittings linked to Vivarium that are gone from it: removed there → gone here; a book that left its
         // shelf → the sitting stays as this phone's own
         var out: [ReadingSession] = []
         for sitting in local {
@@ -160,7 +160,7 @@ enum ReadingHistorySync {
             }
         }
 
-        // BookMaster's sittings: matched under their id (or a legacy link), else by book, day, length and place,
+        // Vivarium's sittings: matched under their id (or a legacy link), else by book, day, length and place,
         // else new to the log under the id both sides now share
         var claimed = Set<UUID>()
         for row in remoteSessions {
@@ -171,7 +171,7 @@ enum ReadingHistorySync {
 
             if let i = out.firstIndex(where: { $0.remoteId == row.id || $0.id == uuid(fromRemote: row.id) }) {
                 if out[i].remoteId != row.id { out[i].remoteId = row.id }
-                // BookMaster's count is the one both apps share: its rounded minutes and the pages it counted
+                // Vivarium's count is the one both apps share: its rounded minutes and the pages it counted
                 if let pages = pages(of: row) { out[i].pages = pages }
                 if row.minutes != nil { out[i].minutes = minutes }
                 claimed.insert(out[i].id)
@@ -200,7 +200,7 @@ enum ReadingHistorySync {
             claimed.insert(out.last!.id)
         }
 
-        // BookMaster's finishes and re-reads: one not already a sitting that reached the end that day becomes a
+        // Vivarium's finishes and re-reads: one not already a sitting that reached the end that day becomes a
         // finish marker — no minutes, all of the book — so the year, the month and Your History count it
         for read in remoteReads {
             guard let day = dayParts(read.finishDate),

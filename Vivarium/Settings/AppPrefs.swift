@@ -18,18 +18,18 @@ enum AppPrefs {
     /// still says online, just not where.
     static var sharePlace: Bool { enabled("bm-share-place") }
 
-    /// Whether opening a book may ask to jump to BookMaster's place. Off never
+    /// Whether opening a book may ask to jump to Vivarium's place. Off never
     /// asks and never jumps — this device keeps its own place.
     static var resumeAsk: Bool { enabled("bm-resume-ask") }
 
-    /// Whether BookMaster gets this device's cover art with the books.
+    /// Whether Vivarium gets this device's cover art with the books.
     static var sendCovers: Bool { enabled("bm-covers") }
 
-    /// The waiting-suggestions count on the BookMaster tab.
+    /// The waiting-suggestions count on the Vivarium tab.
     static var showBadge: Bool { enabled("bm-badge") }
 
     /// Whether this phone keeps its own reading time (the Stats page, "time
-    /// left" estimates). BookMaster's own numbers are unaffected.
+    /// left" estimates). Vivarium's own numbers are unaffected.
     static var statsTracking: Bool { enabled("stats-tracking") }
 
     /// Minutes of reading or listening a day the Reading tab's ring counts towards.
@@ -45,7 +45,7 @@ enum AppPrefs {
     }
 
     /// The year's goal: what it is counted in ("books", "pages" or "hours"), and how many — 0 for none. Linked,
-    /// it mirrors BookMaster's yearly goal; unlinked, it is this phone's own.
+    /// it mirrors Vivarium's yearly goal; unlinked, it is this phone's own.
     static var annualGoalKind: String {
         get { defaults.string(forKey: "annual-goal-kind") ?? "books" }
         set { defaults.set(newValue, forKey: "annual-goal-kind") }
@@ -56,21 +56,21 @@ enum AppPrefs {
         set { defaults.set(newValue, forKey: "annual-goal-amount") }
     }
 
-    /// Whether the year goal here is one BookMaster has seen: true once its goal or its lack of one has been read from
-    /// or written to BookMaster. A local goal from before linking (false) is sent up on the next pull when BookMaster
-    /// has none; a goal cleared on BookMaster (true) clears here too.
+    /// Whether the year goal here is one Vivarium has seen: true once its goal or its lack of one has been read from
+    /// or written to Vivarium. A local goal from before linking (false) is sent up on the next pull when Vivarium
+    /// has none; a goal cleared on Vivarium (true) clears here too.
     static var annualGoalShared: Bool {
         get { defaults.bool(forKey: "annual-goal-shared") }
         set { defaults.set(newValue, forKey: "annual-goal-shared") }
     }
 
-    /// The month's books goal — BookMaster's monthly books goal, mirrored here; 0 for none. Linked, it is BookMaster's.
+    /// The month's books goal — Vivarium's monthly books goal, mirrored here; 0 for none. Linked, it is Vivarium's.
     static var monthlyGoalBooks: Int {
         get { defaults.object(forKey: "monthly-goal-books") as? Int ?? 0 }
         set { defaults.set(newValue, forKey: "monthly-goal-books") }
     }
 
-    /// Whether the month's books goal here is one BookMaster has seen, as `annualGoalShared` is for the year.
+    /// Whether the month's books goal here is one Vivarium has seen, as `annualGoalShared` is for the year.
     static var monthlyGoalShared: Bool {
         get { defaults.bool(forKey: "monthly-goal-shared") }
         set { defaults.set(newValue, forKey: "monthly-goal-shared") }
@@ -87,7 +87,7 @@ enum AppPrefs {
     }
 
     /// Whether Vivarium Reader reminds the reader to read each evening — the app's own local notification, not
-    /// BookMaster's, made ahead by `Reminders`. Off until it is asked for in Settings → Notifications; its switch is
+    /// Vivarium's, made ahead by `Reminders`. Off until it is asked for in Settings → Notifications; its switch is
     /// also `noticeOn(.read)`, so the one key is read both ways.
     static var readReminder: Bool {
         get { defaults.bool(forKey: "read-remind") }
@@ -109,7 +109,7 @@ enum AppPrefs {
     /// The two switches that were here before they were one list keep their own keys, so an install that had asked
     /// for the evening reminder keeps it. The reminder starts off — it comes every night whether anything happened or
     /// not, so the reader asks for it — and everything else starts on: they only come when something really happened.
-    /// A BookMaster suggestion, the test and a reading timer are not the reader's to turn off, so they always answer
+    /// A Vivarium suggestion, the test and a reading timer are not the reader's to turn off, so they always answer
     /// true.
     static func noticeOn(_ kind: NoticeKind) -> Bool {
         switch kind {
@@ -167,7 +167,7 @@ enum AppPrefs {
     static var audioVoiceBoost: Bool { defaults.object(forKey: "audio-voice-boost") as? Bool ?? false }
     static var audioTrimSilence: Bool { defaults.object(forKey: "audio-trim-silence") as? Bool ?? false }
 
-    /// Whether a new highlight is also sent to BookMaster as a quote. Off until asked for: quotes are shared.
+    /// Whether a new highlight is also sent to Vivarium as a quote. Off until asked for: quotes are shared.
     static var quotesAutoSend: Bool { defaults.object(forKey: "bm-quotes-auto") as? Bool ?? false }
 
     /// Whether read-aloud passes over a line that is only a page number.

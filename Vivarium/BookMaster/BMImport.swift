@@ -1,15 +1,15 @@
 import Foundation
 
-/// Goodreads and StoryGraph CSV import, parsed on the phone. The recipe is BookMaster's own
+/// Goodreads and StoryGraph CSV import, parsed on the phone. The recipe is Vivarium's own
 /// (`functions/_lib/csv.ts`): RFC 4180 fields, the columns looked up by header name, and each service's shelf
-/// names mapped to BookMaster's shelf. The file itself never leaves the phone — only the parsed rows do.
+/// names mapped to Vivarium's shelf. The file itself never leaves the phone — only the parsed rows do.
 /// Pure Foundation, so it is checked on Linux.
 enum BMImport {
-    /// The most books an export may hold — BookMaster's own cap (`MAX_IMPORT_ROWS`).
+    /// The most books an export may hold — Vivarium's own cap (`MAX_IMPORT_ROWS`).
     static let maxRows = 5_000
-    /// The size a file may be — BookMaster's web import's own cap (`MAX_IMPORT_BYTES`).
+    /// The size a file may be — Vivarium's web import's own cap (`MAX_IMPORT_BYTES`).
     static let maxBytes = 5 * 1024 * 1024
-    /// The longest review BookMaster keeps (`LIMITS.review`); a longer one is cut there, as the web import cuts it.
+    /// The longest review Vivarium keeps (`LIMITS.review`); a longer one is cut there, as the web import cuts it.
     static let maxReview = 10_000
 
     /// Which service's export a file is.
@@ -18,7 +18,7 @@ enum BMImport {
         case storyGraph = "storygraph"
     }
 
-    /// One book parsed from an export — what BookMaster's own parser gives, in the bridge's terms.
+    /// One book parsed from an export — what Vivarium's own parser gives, in the bridge's terms.
     struct Row: Equatable {
         var goodreadsId: String?
         var title: String
@@ -35,7 +35,7 @@ enum BMImport {
         var genres: [String]
         var readCount: Int
 
-        /// The row as the bridge's import takes it: BookMaster's column names, nothing that is empty.
+        /// The row as the bridge's import takes it: Vivarium's column names, nothing that is empty.
         var json: [String: Any] {
             var out: [String: Any] = [
                 "title": title,
@@ -69,7 +69,7 @@ enum BMImport {
         var skipped: [Skipped]
     }
 
-    /// Why an export cannot be imported as it stands — nil when it holds at least one book within BookMaster's cap.
+    /// Why an export cannot be imported as it stands — nil when it holds at least one book within Vivarium's cap.
     static func problem(_ parsed: Parsed) -> String? {
         if parsed.books.count > maxRows {
             return "Export too large (\(maxRows) books maximum)"
@@ -212,7 +212,7 @@ enum BMImport {
             let readCount = status == "read" ? max(1, parsedCount) : parsedCount
             let finishDate = toDate(at(row, idx.dateRead))
             let addedDate = toDate(at(row, idx.dateAdded))
-            // Up next is a list, not a genre — BookMaster's own Goodreads file keeps it as a shelf of that name.
+            // Up next is a list, not a genre — Vivarium's own Goodreads file keeps it as a shelf of that name.
             // Goodreads' export separates shelves with commas, its sample file with spaces; a shelf name has neither.
             let shelves = at(row, idx.shelves).split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init)
                 .filter { !$0.isEmpty && goodreadsShelves[$0] == nil && $0 != "up-next" }
@@ -402,7 +402,7 @@ enum BMImport {
         return v.uppercased()
     }
 
-    /// The Open Library cover guessed from an ISBN, as BookMaster's own parser guesses it; nil unless an ISBN.
+    /// The Open Library cover guessed from an ISBN, as Vivarium's own parser guesses it; nil unless an ISBN.
     static func coverFromIsbn(_ raw: String?) -> String? {
         guard let raw, !raw.isEmpty else { return nil }
         let digits = String(raw.filter { !$0.isWhitespace && $0 != "-" })
@@ -439,7 +439,7 @@ enum BMImport {
         return digit ? Double(out) : nil
     }
 
-    /// `text` cut to at most `max` UTF-16 units without splitting a character — BookMaster's own cut.
+    /// `text` cut to at most `max` UTF-16 units without splitting a character — Vivarium's own cut.
     static func capped(_ text: String, max: Int) -> String {
         guard max > 0 else { return "" }
         var out = ""

@@ -1,8 +1,8 @@
 import Foundation
 
-/// The cloth a book without cover art is bound in. This is BookMaster's rule, not a lookalike: the
-/// twelve colours and the hash are the ones in BookMaster's `src/lib/cloth.ts`, so a book that has
-/// no art is one colour in Vivarium Reader and on BookMaster's pages.
+/// The cloth a book without cover art is bound in. This is Vivarium's rule, not a lookalike: the
+/// twelve colours and the hash are the ones in Vivarium's `src/lib/cloth.ts`, so a book that has
+/// no art is one colour in Vivarium Reader and on Vivarium's pages.
 ///
 /// The hash is FNV-1a over the UTF-16 code units of "title|author" — the web reads `charCodeAt`, not
 /// bytes, so a title with an accent or an emoji lands on the same cloth on both. The indices the
@@ -28,7 +28,7 @@ enum BookJacket {
         cloth[index(title: title, author: author)]
     }
 
-    /// What a book with art is bound in where its boards' edges show past the fore-edge: BookMaster's default cloth
+    /// What a book with art is bound in where its boards' edges show past the fore-edge: Vivarium's default cloth
     /// (`--cloth` unset in its src/styles/app.css). A standing book's spine and back take that file's own fallbacks
     /// (`BookSolidView`).
     static let defaultCloth = 0x3A2E25

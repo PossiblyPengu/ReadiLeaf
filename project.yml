@@ -77,17 +77,17 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Vivarium Reader connects to a book catalogue on your network when you add one.
-        # the camera reads a cover's barcode to find the book on BookMaster
+        # the camera reads a cover's barcode to find the book on Vivarium
         NSCameraUsageDescription: Vivarium Reader uses the camera to scan a book's barcode, to find the book or its details.
         # following the sun reads the phone's place to work out today's sunset and sunrise
         NSLocationWhenInUseUsageDescription: Vivarium Reader uses your location to work out today's sunset and sunrise for Night Light.
-        # BookMaster's pair flow comes home as vivarium-personal://link?code=…
+        # Vivarium's pair flow comes home as vivarium-personal://link?code=…
         CFBundleURLTypes:
           - CFBundleURLName: io.github.possiblypengu.vivarium.personal
             CFBundleURLSchemes:
               - vivarium-personal
         # read-aloud keeps playing with the screen locked; "fetch" lets iOS wake
-        # the app now and then to look for new BookMaster suggestions; "processing"
+        # the app now and then to look for new Vivarium suggestions; "processing"
         # lets the scheduled library backup run overnight while charging;
         # "remote-notification" lets a silent push wake it to look at once (Notifications/Push.swift)
         UIBackgroundModes:

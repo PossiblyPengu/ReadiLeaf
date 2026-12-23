@@ -1,8 +1,8 @@
 import Foundation
 
 /// The sittings kept on this device — what the Stats tab and the Reading tab show. A small JSON file in Application
-/// Support. It is one history with BookMaster's (`ReadingHistorySync`): a sitting written here goes there through the
-/// sync path under the same id, BookMaster's sittings, finishes and re-reads come down on every shelf pull, a sitting
+/// Support. It is one history with Vivarium's (`ReadingHistorySync`): a sitting written here goes there through the
+/// sync path under the same id, Vivarium's sittings, finishes and re-reads come down on every shelf pull, a sitting
 /// taken out here is taken out there and one taken out there goes from here.
 @MainActor
 final class ReadingLog: ObservableObject {
@@ -35,14 +35,14 @@ final class ReadingLog: ObservableObject {
     /// nightstand shouldn't count for the night.
     private nonisolated static let longestSession = 6.0 * 60
 
-    /// Remote ids of sittings removed here that BookMaster has not yet confirmed removed (`remove`). Kept in settings
+    /// Remote ids of sittings removed here that Vivarium has not yet confirmed removed (`remove`). Kept in settings
     /// so a removal made offline still reaches it, and a pull in between does not bring the sitting back.
     private(set) var pendingRemovals: Set<String> = []
-    /// Remote ids whose removal BookMaster confirmed, for the few seconds Undo is offered: putting the sitting back
+    /// Remote ids whose removal Vivarium confirmed, for the few seconds Undo is offered: putting the sitting back
     /// puts it back there too.
     private var confirmedRemovals: Set<String> = []
     private let pendingKey = "reading-log-remote-removals"
-    /// The library, for the sittings' BookMaster references when one put back by Undo goes up again (`pullHistory`).
+    /// The library, for the sittings' Vivarium references when one put back by Undo goes up again (`pullHistory`).
     weak var library: LibraryStore?
 
     private let url: URL
@@ -80,7 +80,7 @@ final class ReadingLog: ObservableObject {
     /// The bounds are finite-checked too: one NaN in a stored session makes every
     /// later encode of the whole log fail — the sitting is lost, not the log.
     /// `voice` is what read-aloud read of it, kept apart so it is not taken for the reader's own pace.
-    /// Returns the sitting's id, which the BookMaster push sends as its `client_id` so both logs keep it under one id.
+    /// Returns the sitting's id, which the Vivarium push sends as its `client_id` so both logs keep it under one id.
     @discardableResult
     func record(book: Book, minutes: Double, from start: Double, to end: Double, audio: Bool,
                 voice: VoiceTally = VoiceTally(), at date: Date = Date()) -> UUID? {
@@ -105,7 +105,7 @@ final class ReadingLog: ObservableObject {
     /// Take one sitting out of the log, with Undo for a few seconds (`RemovalUndoHost`, the note a book's removal
     /// gets). The day, the week, the streak, the calendar and the year are worked out again from what is left — and
     /// Book Info's history for the book says it has one fewer — and the file is written now, so it is gone either way.
-    /// Linked, its row on BookMaster goes too (`BookMaster.removeEntry`, kind session); a removal that cannot go now
+    /// Linked, its row on Vivarium goes too (`BookMaster.removeEntry`, kind session); a removal that cannot go now
     /// waits in `pendingRemovals` for the next pull.
     func remove(_ id: UUID) {
         finishRemoval()
@@ -119,8 +119,8 @@ final class ReadingLog: ObservableObject {
         Log.event("reading-log", "removed a \(ReadingStats.duration(minutes: taken.minutes)) sitting of “\(taken.title)”")
     }
 
-    /// Queue the sitting's BookMaster row for removal and try it now. The remote id is the linked one, or the id the
-    /// sitting would have gone up under (`client_id`); a row BookMaster never had answers 404 and counts as removed.
+    /// Queue the sitting's Vivarium row for removal and try it now. The remote id is the linked one, or the id the
+    /// sitting would have gone up under (`client_id`); a row Vivarium never had answers 404 and counts as removed.
     private func scheduleRemoteRemoval(of session: ReadingSession) {
         guard BookMaster.shared.isLinked else { return }
         let remote = session.remoteId ?? ReadingHistorySync.remoteID(for: session.id)
@@ -129,7 +129,7 @@ final class ReadingLog: ObservableObject {
         Task { await BookMaster.shared.flushHistoryRemovals() }
     }
 
-    /// BookMaster confirmed the sitting's row is gone (`BookMaster.flushHistoryRemovals`): nothing left to wait for.
+    /// Vivarium confirmed the sitting's row is gone (`BookMaster.flushHistoryRemovals`): nothing left to wait for.
     func removalConfirmed(_ remote: String) {
         guard pendingRemovals.remove(remote) != nil else { return }
         confirmedRemovals.insert(remote)
@@ -140,7 +140,7 @@ final class ReadingLog: ObservableObject {
         UserDefaults.standard.set(Array(pendingRemovals).sorted(), forKey: pendingKey)
     }
 
-    /// Undo: the sitting goes back where it was, and the numbers with it. If its removal reached BookMaster it is
+    /// Undo: the sitting goes back where it was, and the numbers with it. If its removal reached Vivarium it is
     /// pushed up again under this sitting's own id (`client_id`), so both logs keep one sitting.
     func undoRemoval() {
         guard let removal = undoable else { return }
@@ -165,7 +165,7 @@ final class ReadingLog: ObservableObject {
         Log.event("reading-log", "the sitting of “\(removal.session.title)” is back")
     }
 
-    /// Join BookMaster's shared history to the log (`ReadingHistorySync.merge`): its sittings, finishes and re-reads
+    /// Join Vivarium's shared history to the log (`ReadingHistorySync.merge`): its sittings, finishes and re-reads
     /// come in under their ids, a sitting pushed from here is matched instead of counted twice, and one removed there
     /// goes from here. Not a recording, so the day's Goal Reached is never said again; reminders and the Reading tab
     /// are made again from what the log now holds.
@@ -214,7 +214,7 @@ final class ReadingLog: ObservableObject {
         NotificationCenter.default.post(name: Self.changed, object: nil)
     }
 
-    /// Everything BookMaster has said is gone (unlink): nothing waits to be removed there either.
+    /// Everything Vivarium has said is gone (unlink): nothing waits to be removed there either.
     func forgetPendingRemovals() {
         guard !pendingRemovals.isEmpty else { return }
         pendingRemovals.removeAll()

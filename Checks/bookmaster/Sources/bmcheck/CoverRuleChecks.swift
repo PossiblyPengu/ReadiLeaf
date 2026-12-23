@@ -1,11 +1,11 @@
 import Foundation
 
-/// Which cover a book wears when the phone and BookMaster both have one (`CoverRule`), held to the cases BookMaster's
+/// Which cover a book wears when the phone and Vivarium both have one (`CoverRule`), held to the cases Vivarium's
 /// tests hold `shared/covers.ts` to — `contracts/covers.json`, the same file in both repos — and the messages the two
-/// send each other about it: the push's body, BookMaster's answer, a shelf row's cover.
+/// send each other about it: the push's body, Vivarium's answer, a shelf row's cover.
 @MainActor
 func runCoverRuleChecks() {
-    section("Covers: the one rule, as BookMaster keeps it")
+    section("Covers: the one rule, as Vivarium keeps it")
 
     let path = harness + "/../../contracts/covers.json"
     guard let data = FileManager.default.contents(atPath: path),
@@ -47,7 +47,7 @@ func runCoverRuleChecks() {
     }
     check("a cover moves once and settles", settled)
 
-    section("Covers: reading BookMaster's")
+    section("Covers: reading Vivarium's")
 
     check("no link is no cover, whatever else the row says",
           CoverRule.remote(url: nil, source: "pick", at: 5, square: true) == .none
@@ -55,7 +55,7 @@ func runCoverRuleChecks() {
     check("a row's kind, time and shape are read",
           CoverRule.remote(url: "https://x/y.jpg", source: "pick", at: 5, square: true)
             == CoverState(source: .pick, at: 5, square: true))
-    check("a row from before the rule: BookMaster's own stored jacket counts as a file's",
+    check("a row from before the rule: Vivarium's own stored jacket counts as a file's",
           CoverRule.remote(url: "https://bookmaster.pages.dev/api/covers/b1?v=3", source: nil, at: nil, square: nil)
             == CoverState(source: .file, at: 0, square: false)
             && CoverRule.remote(url: "/api/covers/b1", source: nil, at: nil, square: nil).source == .file)
@@ -67,7 +67,7 @@ func runCoverRuleChecks() {
     check("square: album art", CoverRule.isSquare(width: 600, height: 600) && CoverRule.isSquare(width: 1000, height: 950))
     check("not square: a jacket", !CoverRule.isSquare(width: 400, height: 600) && !CoverRule.isSquare(width: 0, height: 0))
 
-    // the shelf row, as BookMaster sends it
+    // the shelf row, as Vivarium sends it
     if let row = contract["row"] as? [String: Any] {
         var json = row
         json["userBookId"] = "ub1"; json["bookId"] = "b1"; json["title"] = "Dune"; json["status"] = "reading"
@@ -111,16 +111,16 @@ func runCoverRuleChecks() {
         check("the contract has a push", false)
     }
 
-    // BookMaster's answer
+    // Vivarium's answer
     if let reply = contract["reply"] {
         let decoded = (try? JSONSerialization.data(withJSONObject: reply))
             .flatMap { try? JSONDecoder().decode(BMCoverReply.self, from: $0) }
-        check("BookMaster's answer decodes", decoded?.applied == true && decoded?.cover?.source == "file"
+        check("Vivarium's answer decodes", decoded?.applied == true && decoded?.cover?.source == "file"
                 && decoded?.cover?.at == 1790000030000 && decoded?.cover?.square == false
                 && decoded?.cover?.url?.hasSuffix("/api/covers/b1?v=1790000030000") == true, "\(String(describing: decoded))")
     }
     let older = try? JSONDecoder().decode(BMCoverReply.self, from: Data(#"{"ok":true}"#.utf8))
-    check("…and so does an older BookMaster's bare ok", older?.ok == true && older?.cover == nil)
+    check("…and so does an older Vivarium's bare ok", older?.ok == true && older?.cover == nil)
 
     section("Covers: a book's own")
 
@@ -181,15 +181,15 @@ func runCoverRuleChecks() {
     let steps = BMCoverPlan.steps(books: [dune, messiah, children, heretics], rows: rows,
                                   local: { local[$0.id] ?? .none }, sent: [:])
     func step(_ b: Book) -> BMCoverStep? { steps.first { $0.book == b.id } }
-    check("the book's own art goes up over BookMaster's lookup", step(dune)?.kind == .push && step(dune)?.pin == "r1")
-    check("a pick made in BookMaster comes down", step(messiah)?.kind == .pull && step(messiah)?.urls.first?.absoluteString == ol)
+    check("the book's own art goes up over Vivarium's lookup", step(dune)?.kind == .push && step(dune)?.pin == "r1")
+    check("a pick made in Vivarium comes down", step(messiah)?.kind == .pull && step(messiah)?.urls.first?.absoluteString == ol)
     check("a book neither side has a cover for tries the guesses",
           step(children)?.kind == .guess && step(children)?.urls.first?.absoluteString.contains("9780441104024") == true)
     check("a book not on the shelf is left alone", step(heretics) == nil)
 
     let again = BMCoverPlan.steps(books: [dune], rows: rows, local: { local[$0.id] ?? .none },
                                   sent: [dune.id.uuidString: CoverState(source: .file, at: 0, square: false)])
-    check("a cover sent before that BookMaster did not take is not sent again", again.isEmpty)
+    check("a cover sent before that Vivarium did not take is not sent again", again.isEmpty)
     let changed = BMCoverPlan.steps(books: [dune], rows: rows,
                                     local: { _ in CoverState(source: .pick, at: 50, square: false) },
                                     sent: [dune.id.uuidString: CoverState(source: .file, at: 0, square: false)])

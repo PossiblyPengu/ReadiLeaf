@@ -47,7 +47,7 @@ Pin only screens whose every pixel is decided by the debug seed:
 Avoid for now:
 
 - anything animated or mid-gesture (`80-page-flip`, the curl scenarios, sheets still presenting);
-- live data: `72-reading-now`, `73-bookmaster-progress`, `07-together`, the BookMaster web views —
+- live data: `72-reading-now`, `73-bookmaster-progress`, `07-together`, the Vivarium web views —
   their content depends on the network and on today's date;
 - the player/now-playing screens if the elapsed time is drawn (`10-player`);
 - `-DEAD` crash shots.

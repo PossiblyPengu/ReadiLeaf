@@ -10,9 +10,9 @@ struct BMChatMessage: Decodable, Hashable, Identifiable {
     var userId: String
     var name: String
     var body: String
-    /// The app it was written in: BookMaster, Kindred, Quest Log or Vivarium Reader.
+    /// The app it was written in: Vivarium, Kindred, Quest Log or Vivarium Reader.
     var app: String
-    /// Milliseconds since 1970 — BookMaster's own clock.
+    /// Milliseconds since 1970 — Vivarium's own clock.
     var at: Double
     /// Emoji → who gave it, only while somebody has.
     var reactions: [String: [String]]?
@@ -120,7 +120,7 @@ struct BMChatView: Decodable, Hashable {
     }
 }
 
-/// What `POST /vivarium/chat` answers: the message as BookMaster stored it.
+/// What `POST /vivarium/chat` answers: the message as Vivarium stored it.
 struct BMChatSendReply: Decodable {
     var message: BMChatMessage
 
@@ -163,7 +163,7 @@ struct BMChatLine: Hashable, Identifiable {
     var from: String
     var name: String
     var text: String
-    /// Milliseconds since 1970, on BookMaster's clock or Quest Log's.
+    /// Milliseconds since 1970, on Vivarium's clock or Quest Log's.
     var at: Double
     var mine: Bool
     /// This key does not open it (Quest Log's room after a changed passphrase).
@@ -270,7 +270,7 @@ enum BMChat {
     }
 
     /// The reactions with `user` added to (or taken from) `emoji` — what the room shows at once, before
-    /// BookMaster's answer settles it.
+    /// Vivarium's answer settles it.
     static func toggled(_ map: [String: [String]]?, emoji: String, user: String,
                         on: Bool) -> [String: [String]] {
         var out = map ?? [:]
@@ -303,7 +303,7 @@ enum BMChat {
         return (held + [message]).sorted { $0.id < $1.id }
     }
 
-    /// `text` cut to at most `max` UTF-16 units without splitting a character — BookMaster's own message limit.
+    /// `text` cut to at most `max` UTF-16 units without splitting a character — Vivarium's own message limit.
     static func capped(_ text: String, max: Int = 2000) -> String {
         guard max > 0 else { return "" }
         var out = ""

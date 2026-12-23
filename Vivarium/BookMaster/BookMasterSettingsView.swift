@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings → BookMaster: the account this iPhone is linked to (or the way to link one), and what Vivarium Reader
+/// Settings → Vivarium: the account this iPhone is linked to (or the way to link one), and what Vivarium Reader
 /// sends to it. Notifications, chat and the web apps have their own pages.
 struct BookMasterAccountPage: View {
     @EnvironmentObject private var library: LibraryStore
@@ -29,7 +29,7 @@ struct BookMasterAccountPage: View {
                 Section { Text(error).foregroundStyle(Color.ptDanger) }
             }
         }
-        .navigationTitle("BookMaster")
+        .navigationTitle("Vivarium")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showLink) {
             BookMasterLinkSheet(
@@ -52,8 +52,8 @@ struct BookMasterAccountPage: View {
     /// The way out, last on the page, on its own.
     private var unlinkSection: some View {
         Section {
-            Button("Unlink BookMaster", role: .destructive) { confirmUnlink = true }
-                .alert("Unlink BookMaster?", isPresented: $confirmUnlink) {
+            Button("Unlink Vivarium", role: .destructive) { confirmUnlink = true }
+                .alert("Unlink Vivarium?", isPresented: $confirmUnlink) {
                     Button("Unlink", role: .destructive) {
                         bookMaster.unlink()
                         library.clearBookMasterFields()
@@ -68,7 +68,7 @@ struct BookMasterAccountPage: View {
         }
     }
 
-    /// What goes up to BookMaster as you read.
+    /// What goes up to Vivarium as you read.
     private var sendingSection: some View {
         Section {
             Toggle("Send progress and sessions", isOn: Binding(
@@ -76,7 +76,7 @@ struct BookMasterAccountPage: View {
                 set: { bookMaster.syncEnabled = $0 }
             ))
             Text(bookMaster.syncEnabled
-                ? "Your reading progress and finished sessions go to BookMaster as you read and listen."
+                ? "Your reading progress and finished sessions go to Vivarium as you read and listen."
                 : "Paused. Nothing is sent while you read; comments, suggestions, quotes and bookmarks still work.")
                 .font(.footnote)
                 .foregroundStyle(Color.ptMuted)
@@ -84,7 +84,7 @@ struct BookMasterAccountPage: View {
             Toggle("Send my covers", isOn: $sendCovers)
             Toggle("Send new highlights as quotes", isOn: $quotesAuto)
             if quotesAuto {
-                Text("Each highlight is also saved to BookMaster as a quote, once.")
+                Text("Each highlight is also saved to Vivarium as a quote, once.")
                     .font(.footnote)
                     .foregroundStyle(Color.ptMuted)
             }
@@ -95,11 +95,11 @@ struct BookMasterAccountPage: View {
 
     private var readingSection: some View {
         Section {
-            Toggle("Ask to jump to BookMaster’s place", isOn: $resumeAsk)
+            Toggle("Ask to jump to Vivarium’s place", isOn: $resumeAsk)
         } header: {
             PTRunningHead(title: "Opening books")
         } footer: {
-            Text("When BookMaster has you further on than this iPhone does.")
+            Text("When Vivarium has you further on than this iPhone does.")
         }
     }
 
@@ -111,11 +111,11 @@ struct BookMasterAccountPage: View {
             Button {
                 showLink = true
             } label: {
-                if working { ProgressView() } else { Text("Link BookMaster") }
+                if working { ProgressView() } else { Text("Link Vivarium") }
             }
             .disabled(working)
         } footer: {
-            Text("Your place syncs between Vivarium Reader and BookMaster, and the chat, the other reader, your shelf, goals and badges come with it.")
+            Text("Your place syncs with Vivarium, and the chat, the other reader, your shelf, goals and badges come with it.")
         }
     }
 
@@ -125,7 +125,7 @@ struct BookMasterAccountPage: View {
         error = nil
         defer { working = false }
         if let message = await BookMasterLinker.shared.finish(code: code) {
-            error = "Couldn’t link BookMaster: \(message)"
+            error = "Couldn’t link Vivarium: \(message)"
         } else {
             await bookMaster.pullShelf(into: library)
             await bookMaster.beat()
@@ -155,9 +155,9 @@ struct NotificationsSettingsPage: View {
     var body: some View {
         PTForm {
             // the app's own come first — the reminder is what most people come here for — and are the reader's whether
-            // or not BookMaster is linked: the night the library does not go with the account
+            // or not Vivarium is linked: the night the library does not go with the account
             ownSection
-            // BookMaster's — the list, the banners, the badge, and what reaches the phone while Vivarium Reader is closed —
+            // Vivarium's — the list, the banners, the badge, and what reaches the phone while Vivarium Reader is closed —
             // only while it is linked
             if bookMaster.isLinked {
                 insideSection
@@ -214,7 +214,7 @@ struct NotificationsSettingsPage: View {
             Toggle("Banners while Vivarium Reader is open", isOn: $banners)
             Toggle("Badge the Together tab and the app icon", isOn: $showBadge)
         } header: {
-            PTRunningHead(title: "From BookMaster")
+            PTRunningHead(title: "From Vivarium")
         } footer: {
             Text("Suggestions, chat and news are kept in the list; the badge counts the ones you haven’t looked at.")
         }
@@ -252,10 +252,10 @@ struct NotificationsSettingsPage: View {
         }
     }
 
-    /// The app's own notifications, not BookMaster's: a local notification at the hour the reader picks, about the book
+    /// The app's own notifications, not Vivarium's: a local notification at the hour the reader picks, about the book
     /// they are in (`Reminders`, `ReadingReminder`), and the other things Vivarium Reader says on its own — a plan running
     /// out, a book that has come down, one that stopped. Everything Vivarium Reader makes is one of these; a suggestion
-    /// or a chat message is BookMaster's and is only ever shown with the app behind another.
+    /// or a chat message is Vivarium's and is only ever shown with the app behind another.
     private var ownSection: some View {
         Section {
             Toggle(NoticeKind.read.switchLabel, isOn: $readReminder)
@@ -316,7 +316,7 @@ struct ChatAppsSettingsPage: View {
                 Text("Opens the chat, except in the reader. Drag it to move it.")
             }
             Section {
-                Button("Sign out of BookMaster, Kindred and Quest Log", role: .destructive) { confirmWebSignOut = true }
+                Button("Sign out of Vivarium, Kindred and Quest Log", role: .destructive) { confirmWebSignOut = true }
                     .alert("Sign out of the web apps?", isPresented: $confirmWebSignOut) {
                         Button("Sign Out", role: .destructive) { Task { await BMWebPages.shared.clearSignIns() } }
                         Button("Cancel", role: .cancel) {}
@@ -326,7 +326,7 @@ struct ChatAppsSettingsPage: View {
             } header: {
                 PTRunningHead(title: "Web apps")
             } footer: {
-                Text("Shelf, Together and Stats are BookMaster’s pages.")
+                Text("Shelf, Together and Stats are Vivarium’s pages.")
             }
         }
         .navigationTitle("Chat & web apps")

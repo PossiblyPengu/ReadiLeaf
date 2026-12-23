@@ -60,7 +60,7 @@ enum DockScroll {
     }
 }
 
-/// The unread count on the BookMaster tab: nothing for none, "99+" past two figures.
+/// The unread count on the Vivarium tab: nothing for none, "99+" past two figures.
 enum DockBadge {
     static func text(_ count: Int) -> String? {
         count <= 0 ? nil : count > 99 ? "99+" : "\(count)"

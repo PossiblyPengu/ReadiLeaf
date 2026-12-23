@@ -60,7 +60,7 @@ reset)
   "$0" start-pt
   for i in $(seq 1 40); do
     a=$(curl -s -o /dev/null -m 2 -w '%{http_code}' http://127.0.0.1:8788/api/auth/me)
-    # the bridge function itself, not the site's front page (which only forwards to the install page): a route it
+    # the bridge function itself, not the web app behind the site's front page: a route it
     # does not carry is answered by the function, in its own words
     b=$(curl -s -m 2 http://127.0.0.1:8789/api/bookmaster/- | grep -c 'Unknown bridge route')
     [ "$a" = 401 ] && [ "$b" = 1 ] && break; sleep 2

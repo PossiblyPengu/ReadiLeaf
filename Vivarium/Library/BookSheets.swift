@@ -9,7 +9,7 @@ struct BookDetailSheet: View {
     let onOpen: (_ cover: CGRect?) -> Void
     let onFinish: () -> Void
     let onRestart: () -> Void
-    /// Rating, when the book can be rated on BookMaster (it is linked).
+    /// Rating, when the book can be rated on Vivarium (it is linked).
     var onRate: ((Int) -> Void)? = nil
     /// A book from Google Drive that is not on the phone (nil for any other): waiting, coming down, or stuck — and
     /// how far it has got.
@@ -19,7 +19,7 @@ struct BookDetailSheet: View {
     var onCancelDownload: () -> Void = {}
     /// Play an audiobook from the Drive without downloading it.
     var onStream: (() -> Void)? = nil
-    /// A BookMaster shelf move (want to read, abandoned) for a linked book. Nil hides it.
+    /// A Vivarium shelf move (want to read, abandoned) for a linked book. Nil hides it.
     var onShelfMove: ((BMShelfStatus) -> Void)? = nil
     /// Looks the book up online (a Drive book has only a name until it is downloaded); true when something was found.
     var onLookup: (() async -> Void)? = nil
@@ -467,7 +467,7 @@ struct BookDetailSheet: View {
                 HStack(spacing: 10) {
                     ForEach(keptCovers, id: \.key) { entry in
                         Button {
-                            // putting one back is a pick too: it goes up to BookMaster
+                            // putting one back is a pick too: it goes up to Vivarium
                             if library.undoCoverChange(book.id, key: entry.key) {
                                 BookMaster.shared.coverChosen(book.id, library: library)
                             }
@@ -487,7 +487,7 @@ struct BookDetailSheet: View {
     }
 
     /// Where the book stands, in one row — finished, back to the start, set aside (or picked up again) and, with
-    /// BookMaster, want to read behind it. Set Aside is BookMaster's Abandoned too, so it is not offered apart.
+    /// Vivarium, want to read behind it. Set Aside is Vivarium's Abandoned too, so it is not offered apart.
     private var statusMenu: some View {
         Menu {
             if !isFinished {
@@ -499,7 +499,7 @@ struct BookDetailSheet: View {
             if SetAside.canSet(book) {
                 Button("Set Aside") {
                     library.setAside(book.id)
-                    // the BookMaster tab's shelf follows the shelf write the same way the pull brings it back
+                    // the Vivarium tab's shelf follows the shelf write the same way the pull brings it back
                     Task { await BookMaster.shared.pullShelf(into: library) }
                 }
             }
@@ -630,11 +630,11 @@ struct BookDetailSheet: View {
                         LabeledContent("Last opened", value: opened.formatted(date: .abbreviated, time: .shortened))
                     }
                     if let status = book.bmStatus {
-                        LabeledContent("On BookMaster", value: BMShelf.label(forStatus: status)
+                        LabeledContent("On Vivarium", value: BMShelf.label(forStatus: status)
                             + (book.bmUpNext == true ? " · up next" : ""))
                     }
                     if let remote = book.bmRemotePercent {
-                        LabeledContent("BookMaster position", value: "\(Int(remote.rounded()))%")
+                        LabeledContent("Vivarium position", value: "\(Int(remote.rounded()))%")
                     }
                     // a book that cannot be rated (not started, not linked) still shows the rating it has
                     if let rating = book.bmRating,
@@ -748,7 +748,7 @@ struct BookDetailSheet: View {
                                                              source: .pick)
                     coverFetching = false
                     coverFailed = !ok
-                    // the jacket chosen here goes to BookMaster too
+                    // the jacket chosen here goes to Vivarium too
                     if ok { BookMaster.shared.coverChosen(book.id, library: library) }
                 }
             },
@@ -951,7 +951,7 @@ struct FinishBySheet: View {
     }
 }
 
-/// Book Info's Edit Details: the fields a book's own record can be tidied in — saved here, and sent to BookMaster
+/// Book Info's Edit Details: the fields a book's own record can be tidied in — saved here, and sent to Vivarium
 /// (`BMCatalogueEdit`) when the account is linked.
 struct BookEditSheet: View {
     @State private var title: String
@@ -1036,7 +1036,7 @@ struct BookEditSheet: View {
                 } header: {
                     PTRunningHead(title: "Genres")
                 } footer: {
-                    Text("Comma separated, up to ten. Sent to BookMaster with the book's details.")
+                    Text("Comma separated, up to ten. Sent to Vivarium with the book's details.")
                 }
             }
             .navigationTitle("Edit Details")
@@ -1200,7 +1200,7 @@ struct BookEditSheet: View {
         let trimmedSummary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         book.bookDescription = trimmedSummary.isEmpty ? nil : trimmedSummary
         book.genres = BMCatalogueEdit.typed(genres)
-        // an ISBN that doesn't check out is kept out of BookMaster matching
+        // an ISBN that doesn't check out is kept out of Vivarium matching
         book.isbn = ISBN.normalize(isbn)
         // only a whole number counts as a page count; anything else leaves it unset
         book.pages = Int(pages.trimmingCharacters(in: .whitespaces)).flatMap { $0 > 0 ? $0 : nil }
@@ -1212,7 +1212,7 @@ struct BookEditSheet: View {
         let typed = seriesNumber.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
         book.seriesIndex = named.isEmpty ? nil : Double(typed).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         library.saveEdit(book, openedWith: original)
-        // a series changed here goes to BookMaster's shelf row for the book, so both show the same series
+        // a series changed here goes to Vivarium's shelf row for the book, so both show the same series
         if book.series != original.series || book.seriesIndex != original.seriesIndex {
             let id = book.id
             Task { await BookMaster.shared.syncSeries(of: id, library: library) }
@@ -1505,7 +1505,7 @@ struct BookLookupSheet: View {
                         }
                     }
                     .overlay(alignment: .bottomLeading) {
-                        // already on the reader's BookMaster shelf — a pin the pick lands on
+                        // already on the reader's Vivarium shelf — a pin the pick lands on
                         if set.editions.contains(where: { $0.bookmasterId != nil })
                            && !set.editions.contains(where: isCurrent) {
                             Text("On shelf")
@@ -1640,9 +1640,9 @@ struct BookLookupSheet: View {
 
     /// The names a match answers to in the sources bar — its own catalogue
     /// plus every other one folded in by dedupe. A shelf pin is a fact about
-    /// the book, not a source, so a name carrying "BookMaster" never chips.
+    /// the book, not a source, so a name carrying "Vivarium" never chips.
     private func sourceKeys(_ c: MetadataCandidate) -> [String] {
-        ([c.source] + c.contributors).filter { !$0.contains("BookMaster") }
+        ([c.source] + c.contributors).filter { !$0.contains("Vivarium") }
     }
 
     /// The chip names, in the order the matches first bring them.
@@ -1798,7 +1798,7 @@ private struct CoverPreviewSheet: View {
                         .foregroundStyle(Color.ptMuted)
                 }
                 Text([shown.year,
-                      ([shown.source] + shown.contributors).filter { !$0.contains("BookMaster") }.joined(separator: " · ")]
+                      ([shown.source] + shown.contributors).filter { !$0.contains("Vivarium") }.joined(separator: " · ")]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption)
                     .foregroundStyle(Color.ptMuted)

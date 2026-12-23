@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Picking a Goodreads or StoryGraph export in Files — a copy the app reads once and throws away, never the
-/// file in Files itself. The CSV's words stay on the phone: only the parsed rows go to BookMaster.
+/// file in Files itself. The CSV's words stay on the phone: only the parsed rows go to Vivarium.
 @MainActor
 enum BMImportPicker {
     private static let picker = DocumentPicker(log: "import")
@@ -16,7 +16,7 @@ enum BMImportPicker {
     }
 }
 
-/// Import from Goodreads — BookMaster's Goodreads and StoryGraph CSV import, in Find a Book's add flow:
+/// Import from Goodreads — Vivarium's Goodreads and StoryGraph CSV import, in Find a Book's add flow:
 /// choose the export in Files, see what it holds before anything is written (the total, what is new, what is
 /// already on the shelf and on each shelf, a few samples), then "Import N" shelves the rows through the
 /// bridge and reports what landed, what was already there and any new badges. The CSV is parsed on the phone

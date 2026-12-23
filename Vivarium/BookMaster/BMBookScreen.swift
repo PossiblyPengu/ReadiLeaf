@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A book's page — BookMaster's `/library/<id>`, drawn as a page of the almanac: the catalogue's facts, where it stands
-/// on the shelf (moved, rated, put on Up next here), the series BookMaster files it in under its status (opening that
+/// A book's page — Vivarium's `/library/<id>`, drawn as a page of the almanac: the catalogue's facts, where it stands
+/// on the shelf (moved, rated, put on Up next here), the series Vivarium files it in under its status (opening that
 /// series' page), the way into it when this iPhone has it, where the other reader has it, the sittings and quotes
 /// logged against it (each can be taken back), and the shared thread, with notes further on than this reader has got
 /// sealed until asked. A book that is not on the shelf (one on the other reader's, a series member) goes on a shelf
@@ -216,7 +216,7 @@ struct BMBookScreen: View {
             Button(role: .destructive) { confirmRemove = true } label: {
                 Label("Remove from Shelf…", systemImage: "trash").font(.footnote)
             }
-            .confirmationDialog("Remove “\(row.title)” from your BookMaster shelf?", isPresented: $confirmRemove,
+            .confirmationDialog("Remove “\(row.title)” from your Vivarium shelf?", isPresented: $confirmRemove,
                                 titleVisibility: .visible) {
                 Button("Remove from Shelf", role: .destructive) {
                     bookMaster.unshelve(pin: row.userBookId, book: book, library: library)
@@ -743,7 +743,7 @@ struct BMSuggestSheet: View {
                     TextField("A note (optional)", text: $note, axis: .vertical)
                         .lineLimit(2...6)
                 } footer: {
-                    Text("It shows on their Together page, in BookMaster and the other apps.")
+                    Text("It shows on their Together page, in Vivarium and the other apps.")
                 }
             }
             .navigationTitle("Suggest")

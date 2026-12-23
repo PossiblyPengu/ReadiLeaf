@@ -164,7 +164,7 @@ final class ReaderContainerViewController: UIViewController {
         onHighlightSelection?()
     }
 
-    /// "Quote" item — sends the selection to BookMaster as a quote.
+    /// "Quote" item — sends the selection to Vivarium as a quote.
     @objc func quoteSelection() {
         onQuoteSelection?()
     }

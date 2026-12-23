@@ -6,7 +6,7 @@ import SwiftUI
 // state, its bar is only hidden (`systemTabBarHidden`) — and the strip is a row of the same surface, above the tabs:
 //
 //   open     [ mini player ]       one rounded surface that grows up out of the tabs when something plays
-//            [ Read  Library  BookMaster ]
+//            [ Read  Library  Vivarium ]
 //   folded   [ ◉ ][ mini player ]  one row, once the page under it has been scrolled down: the tabs draw in to the tab
 //                                  you are on, which opens the dock again, as does scrolling back up
 //
@@ -166,7 +166,7 @@ extension AppTab {
         switch self {
         case .reading: "Read"
         case .library: "Library"
-        case .bookmaster: "BookMaster"
+        case .bookmaster: "Vivarium"
         }
     }
 
@@ -186,7 +186,7 @@ extension AppTab {
 struct DockView<Mini: View>: View {
     @Environment(AppRouter.self) private var router
     let dock: DockState
-    /// The unread count on the BookMaster tab; 0 for none.
+    /// The unread count on the Vivarium tab; 0 for none.
     let unread: Int
     let hasMini: Bool
     private let mini: () -> Mini

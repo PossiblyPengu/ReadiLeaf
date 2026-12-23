@@ -21,6 +21,6 @@ enum AudioStartAt {
 
     static func take(for book: UUID) -> Companion.Place? { pending.removeValue(forKey: book) }
     static func takeMoment(for book: UUID) -> TimeInterval? { moments.removeValue(forKey: book) }
-    /// A place is waiting: the audiobook is being opened at it, so BookMaster's place is not offered over it.
+    /// A place is waiting: the audiobook is being opened at it, so Vivarium's place is not offered over it.
     static func isPending(for book: UUID) -> Bool { pending[book] != nil || moments[book] != nil }
 }

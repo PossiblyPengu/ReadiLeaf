@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Find a Book — BookMaster's search and discovery, drawn as a page of the almanac: the catalogues (Hardcover first,
-/// then Open Library and Apple Books, through `CatalogueSearch`, as BookMaster's own search goes), a barcode, a book
+/// Find a Book — Vivarium's search and discovery, drawn as a page of the almanac: the catalogues (Hardcover first,
+/// then Open Library and Apple Books, through `CatalogueSearch`, as Vivarium's own search goes), a barcode, a book
 /// no catalogue has added by hand, a Goodreads or StoryGraph export (`BMImportView`), and before anything is typed
 /// the TBR Randomizer (`BMTBRRandomizer`) and what to look for — the other reader's loved finishes, and the authors
 /// and subjects of this shelf. A hit already on the shelf opens its page; any other goes on a shelf from here.
@@ -94,7 +94,7 @@ struct BMFindPage: View {
         .buttonStyle(PressableStyle())
     }
 
-    /// BookMaster's by-hand path: a book no catalogue has, typed in and shelved from here.
+    /// Vivarium's by-hand path: a book no catalogue has, typed in and shelved from here.
     private var handmadeRow: some View {
         Button { addingByHand = true } label: {
             VStack(spacing: 0) {
@@ -117,7 +117,7 @@ struct BMFindPage: View {
         .buttonStyle(PressableStyle())
     }
 
-    /// BookMaster's Goodreads and StoryGraph import: a whole library brought across from an export.
+    /// Vivarium's Goodreads and StoryGraph import: a whole library brought across from an export.
     private var importRow: some View {
         Button { importing = true } label: {
             VStack(spacing: 0) {
@@ -256,7 +256,7 @@ struct BMFindPage: View {
         }
     }
 
-    /// Onto the shelf the way BookMaster's own add does, with what the catalogue knows; the hit then opens its page.
+    /// Onto the shelf the way Vivarium's own add does, with what the catalogue knows; the hit then opens its page.
     private func add(_ hit: CatalogueHit, as status: BMShelfStatus) {
         adding.insert(hit.key)
         let ref = BMBookRef(title: hit.title, author: hit.author, isbn: hit.isbn,

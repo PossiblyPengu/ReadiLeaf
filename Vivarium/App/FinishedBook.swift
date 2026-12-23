@@ -26,7 +26,7 @@ enum FinishedAsk {
     }
 }
 
-/// "You finished it": a rating for BookMaster, and what becomes of the book's file — removed with the book kept (a
+/// "You finished it": a rating for Vivarium, and what becomes of the book's file — removed with the book kept (a
 /// Drive book downloads again, any other is given its file back), the book removed with it, or kept. Asked once when a book is finished: on leaving the reader at its end, when an audiobook plays out, or
 /// after Mark as Finished.
 struct FinishedBookSheet: View {
@@ -147,7 +147,7 @@ struct FinishedBookSheet: View {
     private func nextCard(_ next: Book, caption: String, detail: String?) -> some View {
         Button {
             dismiss()
-            // the reader at once; its page or "continue from BookMaster?" once this sheet is down
+            // the reader at once; its page or "continue from Vivarium?" once this sheet is down
             router.openAfterDismissing(library.books.first { $0.id == next.id } ?? next, library: library)
         } label: {
             HStack(spacing: 12) {
@@ -195,8 +195,8 @@ struct FinishedBookSheet: View {
                 }
             }
             .sensoryFeedback(.selection, trigger: picked)
-            // rated whether or not BookMaster is linked: kept with the book either way
-            Text(Self.canRate(current) ? "Your rating goes to BookMaster." : "Kept with the book.")
+            // rated whether or not Vivarium is linked: kept with the book either way
+            Text(Self.canRate(current) ? "Your rating goes to Vivarium." : "Kept with the book.")
                 .font(.caption)
                 .foregroundStyle(Color.ptMuted)
         }

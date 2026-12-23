@@ -1,6 +1,6 @@
 import Foundation
 
-/// One row of the reader's BookMaster shelf. The shelf is kept on the phone (`BookMaster.shelfRows`), so
+/// One row of the reader's Vivarium shelf. The shelf is kept on the phone (`BookMaster.shelfRows`), so
 /// every field the screens use is optional: a row cached by an older build still reads.
 struct BMShelfRow: Codable, Hashable, Identifiable {
     var userBookId: String
@@ -26,17 +26,17 @@ struct BMShelfRow: Codable, Hashable, Identifiable {
     /// file never said — a year, a blurb, the genres, the jacket.
     var publishedYear: Int?
     var description: String?
-    /// The book's genres as BookMaster keeps them: a list of tags (a BookMaster from before this sends none).
+    /// The book's genres as Vivarium keeps them: a list of tags (a Vivarium from before this sends none).
     var genres: [String]?
-    /// The cover BookMaster actually serves for the row, already absolute —
+    /// The cover Vivarium actually serves for the row, already absolute —
     /// including jackets this app pushed up (`/api/covers/…`).
     var coverUrl: String?
-    /// What kind of cover that is, since when (ms), and whether it is square (`CoverRule`). A BookMaster from
-    /// before the rule sends none of these; `coverState` reads such a row the way BookMaster reads its own.
+    /// What kind of cover that is, since when (ms), and whether it is square (`CoverRule`). A Vivarium from
+    /// before the rule sends none of these; `coverState` reads such a row the way Vivarium reads its own.
     var coverSource: String?
     var coverAt: Double?
     var coverSquare: Bool?
-    /// The series BookMaster has the book filed in — its id, name and place in it — when it is in one. A BookMaster
+    /// The series Vivarium has the book filed in — its id, name and place in it — when it is in one. A Vivarium
     /// from before this sends none: those fields read as nil.
     var seriesId: String?
     var seriesName: String?
@@ -50,7 +50,7 @@ struct BMShelfRow: Codable, Hashable, Identifiable {
     var isAudio: Bool { format == "audio" }
 
     /// Jacket guesses for the row, best first: the stored cover when
-    /// BookMaster knows one, then Open Library's by ISBN and work id and the
+    /// Vivarium knows one, then Open Library's by ISBN and work id and the
     /// Amazon ISBN-10 last resort — each guess 404ing cleanly so the next is tried.
     var coverURLs: [URL] {
         var urls = coverUrl.flatMap { URL(string: $0) }.map { [$0] } ?? []
@@ -87,7 +87,7 @@ struct BMCoverStep: Equatable {
 
 enum BMCoverPlan {
     /// The cover steps for the library's books on the shelf. `local` says what cover a book wears here; `sent` is
-    /// what was last sent up for each book (by id) — a cover sent before and not taken (a BookMaster from before
+    /// what was last sent up for each book (by id) — a cover sent before and not taken (a Vivarium from before
     /// the rule keeps its own and does not say so) is not sent again until it changes here. `missed`: books whose
     /// cover download came to nothing lately, not asked again yet.
     static func steps(books: [Book], rows: [BMShelfRow], local: (Book) -> CoverState,
@@ -309,16 +309,16 @@ enum BMShelf {
     }
 }
 
-/// The audio queue and BookMaster's Up next as one list: the audiobooks in the line and the shelf's rows on
+/// The audio queue and Vivarium's Up next as one list: the audiobooks in the line and the shelf's rows on
 /// Up next are one order, in both directions.
 extension BMShelf {
-    /// Whether a shelf row is one of the audiobooks the audio queue holds: BookMaster says it is an audiobook, or
+    /// Whether a shelf row is one of the audiobooks the audio queue holds: Vivarium says it is an audiobook, or
     /// the book on this phone it is is an audiobook.
     private static func isAudiobook(_ row: BMShelfRow, _ book: Book?) -> Bool {
         row.isAudio || book?.isAudio == true
     }
 
-    /// The audio queue BookMaster's Up next asks for on a pull: the shelf's rows on Up next, in their order, as the
+    /// The audio queue Vivarium's Up next asks for on a pull: the shelf's rows on Up next, in their order, as the
     /// books here they are — the audiobooks only. A row for an ebook, or for a book not on this phone, does not
     /// enter the queue: it stays on the shelf's Up next line.
     static func queueOrder(rows: [BMShelfRow], books: [Book]) -> [UUID] {
@@ -331,9 +331,9 @@ extension BMShelf {
         return out
     }
 
-    /// The ids BookMaster's Up next is written for the line here, or nil when BookMaster already holds its
+    /// The ids Vivarium's Up next is written for the line here, or nil when Vivarium already holds its
     /// audiobooks in that order. The ids are each queued book's shelf row, in the line's order, then the rows
-    /// BookMaster still has on Up next that are not audiobooks: they stay on the shelf's Up next line and never
+    /// Vivarium still has on Up next that are not audiobooks: they stay on the shelf's Up next line and never
     /// enter the queue.
     static func upNextWrite(queue: [UUID], books: [Book], rows: [BMShelfRow]) -> [String]? {
         let onPhone = BMShelfView.books(for: rows, in: books)
@@ -355,7 +355,7 @@ extension BMShelf {
     }
 }
 
-/// The shelf as the Shelf screen shows it: what BookMaster has that this iPhone has no file for.
+/// The shelf as the Shelf screen shows it: what Vivarium has that this iPhone has no file for.
 extension BMShelf {
     struct Group: Identifiable, Equatable {
         var title: String
@@ -492,7 +492,7 @@ extension BookMaster {
         var changes: [(UUID, (inout Book) -> Void)] = []
         for book in library.books {
             guard let row = BMShelf.match(book, in: reply.books) else {
-                // gone from the shelf (removed on BookMaster): the badges, rating and Up next go with it
+                // gone from the shelf (removed on Vivarium): the badges, rating and Up next go with it
                 if book.bmStatus != nil || book.bmRating != nil || book.bmRemotePercent != nil || book.bmUpNext != nil {
                     changes.append((book.id, { b in
                         b.bmStatus = nil
@@ -516,9 +516,9 @@ extension BookMaster {
                 // the standing is one in both apps: Abandoned there is Set Aside here, Read is finished here, and
                 // Want to Read or Reading clears a Set Aside mark
                 SetAside.applyStanding(shelf.status, &b)
-                // the blurb and the genres are the catalogue's in both apps: one BookMaster has comes over even
-                // when this copy has its own (an edit made on BookMaster's page reaches Book Info on the next
-                // pull), and a copy BookMaster has none for keeps its own
+                // the blurb and the genres are the catalogue's in both apps: one Vivarium has comes over even
+                // when this copy has its own (an edit made on Vivarium's page reaches Book Info on the next
+                // pull), and a copy Vivarium has none for keeps its own
                 if let blurb = row.description, !blurb.isEmpty {
                     let text = BookText.plain(fromHTML: blurb)
                     if !text.isEmpty { b.bookDescription = text }
@@ -529,8 +529,8 @@ extension BookMaster {
                 if b.isbn == nil { b.isbn = row.isbn }
                 if b.openLibraryId == nil { b.openLibraryId = row.openLibraryId }
                 if b.year == nil, let year = row.publishedYear { b.year = String(year) }
-                // the series BookMaster has it filed in comes over too, so the Library's Series shelf and the
-                // BookMaster tab are one series; BookMaster's number wins, and where it has none the library's
+                // the series Vivarium has it filed in comes over too, so the Library's Series shelf and the
+                // Vivarium tab are one series; Vivarium's number wins, and where it has none the library's
                 // own goes up when the shelf is next pushed (`pushSeries`)
                 if let series = row.seriesName?.trimmingCharacters(in: .whitespaces), !series.isEmpty {
                     if let place = row.seriesPosition {
@@ -545,17 +545,17 @@ extension BookMaster {
             }))
         }
         library.applyShelf(changes)
-        // the queue here and BookMaster's Up next are one list: the line takes the shelf's audiobooks in their order
-        // (a book moved, taken off or cleared on BookMaster reorders or removes it here)
+        // the queue here and Vivarium's Up next are one list: the line takes the shelf's audiobooks in their order
+        // (a book moved, taken off or cleared on Vivarium reorders or removes it here)
         AudioQueue.shared.apply(BMShelf.queueOrder(rows: reply.books, books: library.books))
-        // the library's own series (its file's, or its own number in a series BookMaster has) go up to BookMaster
+        // the library's own series (its file's, or its own number in a series Vivarium has) go up to Vivarium
         // where it has none for the book — after the shelf pull's own changes, not in front of them
         Task { [weak self] in await self?.pushSeries(into: library) }
-        // BookMaster's sittings, finishes and re-reads join the reading log under the same ids (`BookMasterHistory`)
+        // Vivarium's sittings, finishes and re-reads join the reading log under the same ids (`BookMasterHistory`)
         await pullHistory(into: library)
-        // a bookmark removed on BookMaster goes here too; one whose book left the shelf stays as this phone's own
+        // a bookmark removed on Vivarium goes here too; one whose book left the shelf stays as this phone's own
         await pullBookmarks(into: library)
-        // BookMaster's goals, so a goal made or changed on the web is the year and month goal here
+        // Vivarium's goals, so a goal made or changed on the web is the year and month goal here
         await pullGoals()
         // and the covers, settled with the shelf's by the one rule (`syncCovers`) — in the background: the refresh
         // spinner should not wait on a string of image transfers
@@ -563,10 +563,10 @@ extension BookMaster {
         return true
     }
 
-    /// The audio queue changed here (a book played next, queued, moved, taken off or cleared): BookMaster's Up
+    /// The audio queue changed here (a book played next, queued, moved, taken off or cleared): Vivarium's Up
     /// next is written in the same order through its up-next route — the audiobooks in the line, then any row
-    /// BookMaster still has on Up next that is not an audiobook. Nothing is sent while unlinked, nor when
-    /// BookMaster already holds the line's audiobooks in that order.
+    /// Vivarium still has on Up next that is not an audiobook. Nothing is sent while unlinked, nor when
+    /// Vivarium already holds the line's audiobooks in that order.
     func syncQueue(_ items: [UUID], library: LibraryStore) async {
         guard let account = user?.username else { return }
         #if DEBUG
@@ -582,9 +582,9 @@ extension BookMaster {
         }
     }
 
-    /// File the library's own series into BookMaster: a shelf book BookMaster has in no series is gathered into the
-    /// series its library names (the series made when BookMaster has none of that name), at its number when the
-    /// library has one; a book BookMaster put in the series without a number is given the library's. What BookMaster
+    /// File the library's own series into Vivarium: a shelf book Vivarium has in no series is gathered into the
+    /// series its library names (the series made when Vivarium has none of that name), at its number when the
+    /// library has one; a book Vivarium put in the series without a number is given the library's. What Vivarium
     /// had came over on the pull first, so a series both have agrees already.
     func pushSeries(into library: LibraryStore) async {
         guard let account = user?.username, syncEnabled else { return }
@@ -616,9 +616,9 @@ extension BookMaster {
         }
     }
 
-    /// The library's series for a book changed in Edit Details: BookMaster's shelf row for it is refiled into the
-    /// new series (the series made when BookMaster has none of that name) at its number, or taken out of the series
-    /// it had when the series was cleared. A book BookMaster has no row for has nothing to file.
+    /// The library's series for a book changed in Edit Details: Vivarium's shelf row for it is refiled into the
+    /// new series (the series made when Vivarium has none of that name) at its number, or taken out of the series
+    /// it had when the series was cleared. A book Vivarium has no row for has nothing to file.
     func syncSeries(of id: UUID, library: LibraryStore) async {
         guard user != nil, syncEnabled else { return }
         #if DEBUG
@@ -653,9 +653,9 @@ extension BookMaster {
         }
     }
 
-    /// BookMaster has filed a catalogue book into a series (`name`, `seriesId`), or taken it out (`name` nil): the
-    /// library's editions mapped to that book take the series too, so the Library's Series shelf and the BookMaster
-    /// tab show one series. `position` is its place there, when BookMaster has one.
+    /// Vivarium has filed a catalogue book into a series (`name`, `seriesId`), or taken it out (`name` nil): the
+    /// library's editions mapped to that book take the series too, so the Library's Series shelf and the Vivarium
+    /// tab show one series. `position` is its place there, when Vivarium has one.
     func applySeries(_ name: String?, seriesId: String? = nil, position: Int?, toBookID bookID: String,
                      library: LibraryStore) {
         noteSeries(name, seriesId: seriesId, position: position, forBookID: bookID)
@@ -675,7 +675,7 @@ extension BookMaster {
         }) })
     }
 
-    /// A series number as BookMaster files it: a whole number from 1, up to what the bridge takes.
+    /// A series number as Vivarium files it: a whole number from 1, up to what the bridge takes.
     static func seriesPosition(_ index: Double?) -> Int? {
         guard let index, index.isFinite, index >= 1, index <= 1000 else { return nil }
         return Int(index.rounded())
@@ -685,7 +685,7 @@ extension BookMaster {
     /// never started: the local place is forgotten with it (left standing, the next position push
     /// would flip the row back to "reading"). "Abandoned" sets it aside and keeps the place, "Read"
     /// finishes it here, and a standing out of Abandoned clears Set Aside (`SetAside.applyStanding`).
-    /// The book's companion edition under the same entry moves with it. The book's BookMaster fields
+    /// The book's companion edition under the same entry moves with it. The book's Vivarium fields
     /// follow the row the bridge answers with; on a failure nothing local changes and the reason is
     /// shown.
     func moveToShelf(_ status: BMShelfStatus, bookID: UUID, library: LibraryStore) {
@@ -722,12 +722,12 @@ extension BookMaster {
         }
     }
 
-    /// One entry's standing changed on this phone — set aside is BookMaster's Abandoned, and picked up again (or read
-    /// on, or started over) is Reading — so its shelf row is moved through the shelf write the BookMaster tab's own
+    /// One entry's standing changed on this phone — set aside is Vivarium's Abandoned, and picked up again (or read
+    /// on, or started over) is Reading — so its shelf row is moved through the shelf write the Vivarium tab's own
     /// pages use. `books` are the editions under the entry (`LibraryStore.editions`); one write goes to the pinned
-    /// row (or the row that matches by title and author), and `status` goes to all of them. The library's BookMaster
+    /// row (or the row that matches by title and author), and `status` goes to all of them. The library's Vivarium
     /// fields follow the row's answer, and the Set Aside mark follows the standing the row now has
-    /// (`SetAside.applyStanding`). A write that fails says why in `notice`; the next pull says what BookMaster holds.
+    /// (`SetAside.applyStanding`). A write that fails says why in `notice`; the next pull says what Vivarium holds.
     func pushStanding(_ status: BMShelfStatus, for books: [Book], library: LibraryStore) async {
         guard user != nil, let first = books.first else { return }
         let book = books.first { $0.bookmasterId != nil } ?? first

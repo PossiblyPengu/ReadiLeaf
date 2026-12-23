@@ -4,7 +4,7 @@ import Foundation
 /// open on its spine as it comes, and the page beneath it — in the reader's own colour — gives way to the reader.
 /// This is the timeline alone: where the book is, how far the cover has turned and how dark it has gone, at any point
 /// of the opening, from 0 (on the shelf) to 1 (the page fills the screen, the cover edge-on). `BookOpeningLayer`
-/// draws it; BookMaster's `src/lib/bookOpening.ts` is its twin, with the same numbers. Pure, so the Linux checks hold
+/// draws it; Vivarium's `src/lib/bookOpening.ts` is its twin, with the same numbers. Pure, so the Linux checks hold
 /// it to its shape.
 enum BookOpening {
     /// A rectangle in screen points: where the cover sat on the shelf, the screen, the book part way.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// BookMaster's bookmarks, brought home: a bookmark removed on BookMaster leaves Vivarium Reader too (`BookmarkSync`).
+/// Vivarium's bookmarks, brought home: a bookmark removed on Vivarium leaves Vivarium Reader too (`BookmarkSync`).
 /// Runs with the shelf pull (`pullShelf`), after the queue flushed, so a bookmark pushed while offline has landed.
 extension BookMaster {
     func pullBookmarks(into library: LibraryStore) async {

@@ -17,7 +17,7 @@ func noticeChecks() {
               && NoticeKind.of(identifier: "download-failed-\(UUID().uuidString)") == .downloadFailed
               && NoticeKind.of(identifier: "goal-reached-2026-03-10") == .goal
               && NoticeKind.of(identifier: PushToken.testPrefix + "abc") == .pushTest)
-    check("a BookMaster item is one too, by either of its two names",
+    check("a Vivarium item is one too, by either of its two names",
           NoticeKind.of(identifier: "nudge:abc") == .together
               && NoticeKind.of(identifier: "notice:abc") == .together)
     check("an identifier this app did not make is no kind at all",
@@ -44,7 +44,7 @@ func noticeChecks() {
           NoticeKind.destination(.plan, info: named) == .book(dune)
               && NoticeKind.destination(.download, info: named) == .book(dune)
               && NoticeKind.destination(.downloadFailed, info: named) == .book(dune))
-    check("a reminder with no book in it opens the library — the shelf it says is waiting — not BookMaster's Together",
+    check("a reminder with no book in it opens the library — the shelf it says is waiting — not Vivarium's Together",
           NoticeKind.destination(.read, info: [:]) == .library)
     check("…and none of the app's own leads to Together, linked or not",
           [NoticeKind.read, .plan, .download, .downloadFailed, .timer, .goal].allSatisfy {

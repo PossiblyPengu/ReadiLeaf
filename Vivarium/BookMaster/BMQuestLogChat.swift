@@ -303,7 +303,7 @@ enum BMQuestLogChat {
     }
 }
 
-/// Quest Log's passphrase and a role chosen when BookMaster could not say one: this device only, in the Keychain,
+/// Quest Log's passphrase and a role chosen when Vivarium could not say one: this device only, in the Keychain,
 /// until the room is locked or the reader signs out. (The check build has no Keychain: the memory stands in.)
 enum BMQuestLogVault {
     #if canImport(Security)

@@ -49,7 +49,7 @@ describe("/api/story", () => {
     expect((await read(call({ system: "", prompt: "x" }, { ai }).response)).body.text).toBe("Done.");
   });
 
-  it("needs the BookMaster username and device key", async () => {
+  it("needs the Vivarium username and device key", async () => {
     for (const opts of [{ key: null }, { user: null }]) {
       const { run, response } = call({ system: "", prompt: "x" }, opts);
       expect((await read(response)).status).toBe(401);
@@ -58,7 +58,7 @@ describe("/api/story", () => {
     expect(bookmaster).not.toHaveBeenCalled();
   });
 
-  it("asks BookMaster whether the key is that reader's, and remembers a good one", async () => {
+  it("asks Vivarium whether the key is that reader's, and remembers a good one", async () => {
     const wrong = call({ system: "", prompt: "x" }, { key: "w".repeat(32), user: "someone" });
     expect((await read(wrong.response)).status).toBe(401);
     expect(wrong.run).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe("/api/story", () => {
     expect(bookmaster).toHaveBeenCalledTimes(1);
   });
 
-  it("answers 503 when BookMaster can't say", async () => {
+  it("answers 503 when Vivarium can't say", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     const { run, response } = call({ system: "", prompt: "x" }, { user: "offline" });
     expect((await read(response)).status).toBe(503);

@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Quest Log's locked room, drawn natively inside the chat. It asks for Quest Log's passphrase when this phone
-/// holds no key (the same passphrase Quest Log's page takes), asks which reader this is when BookMaster could not
+/// holds no key (the same passphrase Quest Log's page takes), asks which reader this is when Vivarium could not
 /// say, and then draws the room as Quest Log's page does: its messages opened on this phone, with reactions,
-/// typing and "Seen". The chat header's lock forgets the passphrase; BookMaster never holds the room's words.
+/// typing and "Seen". The chat header's lock forgets the passphrase; Vivarium never holds the room's words.
 struct BMQuestLogRoomView: View {
     @Environment(\.scenePhase) private var scenePhase
     let model: BMQuestLogRoomModel
@@ -64,7 +64,7 @@ struct BMQuestLogRoomView: View {
                     Text("Quest Log’s Room Is Locked")
                         .font(.ptDisplay(.title2))
                         .multilineTextAlignment(.center)
-                    Text("Enter the passphrase that opens Quest Log’s room. It stays on this phone until you lock the room or sign out, and the room’s words are opened here — BookMaster never sees them.")
+                    Text("Enter the passphrase that opens Quest Log’s room. It stays on this phone until you lock the room or sign out, and the room’s words are opened here — Vivarium never sees them.")
                         .font(.subheadline)
                         .foregroundStyle(Color.ptMuted)
                         .multilineTextAlignment(.center)

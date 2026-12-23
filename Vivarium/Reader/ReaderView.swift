@@ -197,7 +197,7 @@ struct ReaderView: View {
         }
     }
 
-    /// Opening, saving, and the sitting that BookMaster is told about.
+    /// Opening, saving, and the sitting that Vivarium is told about.
     private func lifecycle<V: View>(_ content: V) -> some View {
         content
             .task {

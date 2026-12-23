@@ -1,11 +1,11 @@
 import Foundation
 import UIKit
 
-/// Goodreads and StoryGraph import on BookMaster's shelf: the rows parsed on the phone go through the bridge's
+/// Goodreads and StoryGraph import on Vivarium's shelf: the rows parsed on the phone go through the bridge's
 /// `import` — counted first, then shelved — the shelf and the tab refresh, and what the export lacked (its
 /// covers, blurbs and genres) fills in through the app's lookup (`MetadataLookup`) afterwards.
 extension BookMaster {
-    /// What the export holds, counted by BookMaster without writing anything: the rows parsed here, how many
+    /// What the export holds, counted by Vivarium without writing anything: the rows parsed here, how many
     /// are already on the shelf and how many are new, the shelf each will land on and a few samples.
     func previewImport(_ rows: [BMImport.Row]) async throws -> BMImportPreview {
         let data = try await write("import", ["rows": rows.map(\.json), "preview": true])
@@ -19,7 +19,7 @@ extension BookMaster {
         return try JSONDecoder().decode(BMImportReply.self, from: data)
     }
 
-    /// The badges a reply names only by id (a BookMaster from before the bridge hydrated them): looked up in
+    /// The badges a reply names only by id (a Vivarium from before the bridge hydrated them): looked up in
     /// the badge wall for their names and icons.
     func badges(for ids: [String]) async -> [BMAchievement] {
         guard !ids.isEmpty, let wall = try? await fetchBadges() else { return [] }
@@ -31,7 +31,7 @@ extension BookMaster {
 
     /// Fill what an import's export lacked — its cover, blurb and genres — through the app's lookup
     /// (`MetadataLookup.sureMatch`, the agreement that only the book itself fills a gap). Three books at a time;
-    /// a row that already has one keeps it, and what the lookup finds goes up to BookMaster (`edit-book` for the
+    /// a row that already has one keeps it, and what the lookup finds goes up to Vivarium (`edit-book` for the
     /// blurb and genres, `cover` for the jacket) and into the cached shelf.
     func fillImported(_ rows: [BMShelfRow]) async {
         guard isLinked, syncEnabled, !rows.isEmpty else { return }

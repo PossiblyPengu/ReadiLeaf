@@ -1,15 +1,15 @@
 import Foundation
 
-/// BookMaster's reading history, brought home (`Checks/bookmaster` covers the rules in `ReadingHistorySync`).
+/// Vivarium's reading history, brought home (`Checks/bookmaster` covers the rules in `ReadingHistorySync`).
 ///
-/// The bridge's `GET sessions` hands back the reader's sittings with their BookMaster ids, the book each belongs to,
-/// the pages or listening time and the date, and BookMaster's finishes and re-reads. `pullHistory` joins them to the
+/// The bridge's `GET sessions` hands back the reader's sittings with their Vivarium ids, the book each belongs to,
+/// the pages or listening time and the date, and Vivarium's finishes and re-reads. `pullHistory` joins them to the
 /// phone's own log under the same ids, so Reading Stats, streaks, the Reading tab, Book Info's Your History, Year in
-/// Books, the phone's Wrapped figures and the reading reminders count one history — and BookMaster's Progress and
+/// Books, the phone's Wrapped figures and the reading reminders count one history — and Vivarium's Progress and
 /// Wrapped count the same sittings the phone pushed. It runs beside the shelf pull (`pullShelf`).
 extension BookMaster {
     /// Pull the reader's shared history and join it to the reading log (`ReadingLog.applyRemote`). Any sitting removed
-    /// here that BookMaster has not yet confirmed is sent first, so a pull right after a removal cannot bring it back.
+    /// here that Vivarium has not yet confirmed is sent first, so a pull right after a removal cannot bring it back.
     func pullHistory(into library: LibraryStore) async {
         guard let user else { return }
         #if DEBUG
@@ -24,7 +24,7 @@ extension BookMaster {
         ReadingLog.shared.applyRemote(history, library: library, shelfPins: Set(shelfRows.map(\.userBookId)))
     }
 
-    /// Send the sittings taken out of the reading log here (`ReadingLog.pendingRemovals`) to BookMaster — the
+    /// Send the sittings taken out of the reading log here (`ReadingLog.pendingRemovals`) to Vivarium — the
     /// bridge's `remove`, kind session. A row already gone (404) is as good as removed; a network failure leaves it
     /// parked for the next pull.
     func flushHistoryRemovals() async {

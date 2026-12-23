@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// One catalogue result — what BookMaster's `SearchResult` carries, plus the
+/// One catalogue result — what Vivarium's `SearchResult` carries, plus the
 /// shelf state this device already knows: a hit that is already shelved comes
 /// back with its pin, so applying it can never push a duplicate.
 struct CatalogueHit: Hashable {
@@ -62,10 +62,10 @@ struct CatalogueReply {
     var partial = false
 }
 
-/// Finding a book, the way BookMaster's own page does it.
+/// Finding a book, the way Vivarium's own page does it.
 ///
 /// Hardcover leads there and here (`leadWithHardcover`, over what this answers). Behind it, the same two catalogues,
-/// asked directly from the device — Open Library's free-text search and Apple's ebook catalogue — never through BookMaster,
+/// asked directly from the device — Open Library's free-text search and Apple's ebook catalogue — never through Vivarium,
 /// whose `/vivarium/search` only proxied this for it. Open Library leads;
 /// Apple answers in parallel, spells the query as it was probably meant,
 /// lends its publisher-sharp covers to results that need them, and stands in
@@ -184,7 +184,7 @@ enum CatalogueSearch {
         return CatalogueReply(
             books: englishFirst(books),
             correctedTo: correctedTo,
-            // BookMaster's page throws here: nothing to show and the one
+            // Vivarium's page throws here: nothing to show and the one
             // catalogue that could still answer had nothing either.
             failed: olHits == nil && (appleHits?.isEmpty ?? true),
             partial: olHits == nil || appleHits == nil)
@@ -198,7 +198,7 @@ enum CatalogueSearch {
                            description: b.summary)
     }
 
-    /// A translation goes to the foot of the list — BookMaster's `englishFirst`: both readers read in English, and a
+    /// A translation goes to the foot of the list — Vivarium's `englishFirst`: both readers read in English, and a
     /// Spanish edition near the top is one tap from going on the shelf. Stable, so everything else keeps its place.
     static func englishFirst(_ books: [CatalogueHit]) -> [CatalogueHit] {
         let foreign = { (b: CatalogueHit) in BookMatch.isForeign(title: b.title, description: b.summary) }
@@ -207,9 +207,9 @@ enum CatalogueSearch {
 
     // MARK: - Hardcover leading
 
-    /// Hardcover's hits first, the other catalogues' after them — BookMaster's `leadWithHardcover`, so a book lands in
+    /// Hardcover's hits first, the other catalogues' after them — Vivarium's `leadWithHardcover`, so a book lands in
     /// the same place whichever app found it. A hit the others also hold is one book, not two: Hardcover's copy stays
-    /// and theirs fill what it lacks — Open Library's work id above all, since that is what BookMaster's catalogue row
+    /// and theirs fill what it lacks — Open Library's work id above all, since that is what Vivarium's catalogue row
     /// is known by. Hits only the others hold follow in their own order. Asking Hardcover is the caller's
     /// (`HardcoverClient`, which holds the token); with no hits from it the reply is as it was.
     static func leadWithHardcover(_ lead: [CatalogueHit], _ reply: CatalogueReply, query: String) -> CatalogueReply {
@@ -244,7 +244,7 @@ enum CatalogueSearch {
 
     /// Flag the hits that are already shelved — the pin a later write
     /// resolves by, from the shelf copy the app keeps rather than another
-    /// question for BookMaster.
+    /// question for Vivarium.
     static func pin(_ books: inout [CatalogueHit], to rows: [BMShelfRow]) {
         for i in books.indices where books[i].userBookId == nil {
             guard let row = BMShelf.match(
@@ -260,7 +260,7 @@ enum CatalogueSearch {
 
     // MARK: - Open Library
 
-    /// The fuller field list — the same set BookMaster's search asks for, so
+    /// The fuller field list — the same set Vivarium's search asks for, so
     /// results look identical whichever app made the call.
     private static let searchFields =
         "key,title,author_name,cover_i,first_publish_year,number_of_pages_median,subject,isbn," +
@@ -275,7 +275,7 @@ enum CatalogueSearch {
             URLQueryItem(name: "q", value: query),
             URLQueryItem(name: "fields", value: searchFields),
             URLQueryItem(name: "limit", value: String(limit)),
-            // the English edition's title, cover and ISBN where a work has one — as BookMaster asks
+            // the English edition's title, cover and ISBN where a work has one — as Vivarium asks
             URLQueryItem(name: "lang", value: "en"),
         ]
         guard let url = comp.url else { return nil }
@@ -445,7 +445,7 @@ enum CatalogueSearch {
 
 extension CatalogueHit {
     /// A Hardcover hit as a catalogue result: no Open Library id of its own (`leadWithHardcover` lends one), and the
-    /// lead author, as BookMaster keeps one name.
+    /// lead author, as Vivarium keeps one name.
     init(hardcover hit: HardcoverHit) {
         let author = hit.authorNames.first ?? (hit.authors.isEmpty ? "Unknown" : hit.authors)
         self.init(

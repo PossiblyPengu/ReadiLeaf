@@ -12,7 +12,7 @@ final class IntentRouter {
     enum Request: Equatable {
         case open(UUID)
         case continueReading
-        /// Mark a book finished (BookMaster is told), or start it over.
+        /// Mark a book finished (Vivarium is told), or start it over.
         case finish(UUID)
         case restart(UUID)
         /// A notification's tap (`vivarium-personal://open?…`): the chat, or one of the suite's web apps.

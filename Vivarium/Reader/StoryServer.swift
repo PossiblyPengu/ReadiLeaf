@@ -2,8 +2,8 @@ import Foundation
 
 /// The Story So Far and Who's This? where Apple's model won't answer: `functions/api/story.js` on
 /// vivarium-personal.pages.dev, an open model on Cloudflare Workers AI. Only the request's own text is sent — the same
-/// text up to the reader's place Apple's model gets — and the BookMaster username and device key are the credential,
-/// which the server checks with BookMaster.
+/// text up to the reader's place Apple's model gets — and the Vivarium username and device key are the credential,
+/// which the server checks with Vivarium.
 enum StoryServer {
     static let url = URL(string: "https://vivarium-personal.pages.dev/api/story")!
     /// Settings → Reading, "Summarize What Apple Won’t"; on unless turned off.
@@ -16,7 +16,7 @@ enum StoryServer {
         let key: String
     }
 
-    /// The credential to ask with, or nil when the server may not be asked (turned off, BookMaster not linked).
+    /// The credential to ask with, or nil when the server may not be asked (turned off, Vivarium not linked).
     @MainActor static var key: Credential? {
         guard allowed, let user = BookMaster.shared.user, let key = user.deviceKey else { return nil }
         return Credential(user: user.username, key: key)
@@ -67,7 +67,7 @@ enum StoryServer {
             guard !text.isEmpty else { throw StoryAI.Failure.other("The server gave no answer.") }
             return text
         case 413: throw StoryAI.Failure.tooLong
-        case 401, 403: throw StoryAI.Failure.other("The server didn’t know this iPhone. Link BookMaster again in Settings.")
+        case 401, 403: throw StoryAI.Failure.other("The server didn’t know this iPhone. Link Vivarium again in Settings.")
         default:
             if code >= 500 { outage.begin() }
             throw StoryAI.Failure.other(reply?.error ?? "The server couldn’t answer (\(code)). Try again later.")

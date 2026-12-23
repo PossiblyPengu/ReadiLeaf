@@ -137,8 +137,8 @@ struct BookCoverView: View {
 
     /// Book cloth: oxblood, forest, navy, ochre… chosen from the book's title and author, so the same
     /// book always gets the same one and a shelf of plain jackets is a shelf of bound books, not a wall
-    /// of one hue. The colours and the hash are `BookJacket`'s, the same as BookMaster's
-    /// (`src/lib/cloth.ts`), so a book that has no art is one colour here and on BookMaster's pages.
+    /// of one hue. The colours and the hash are `BookJacket`'s, the same as Vivarium's
+    /// (`src/lib/cloth.ts`), so a book that has no art is one colour here and on Vivarium's pages.
     static func colour(for title: String, author: String) -> Color {
         Color(rgb: BookJacket.colour(title: title, author: author))
     }
@@ -748,7 +748,7 @@ struct BookGrid: View {
         }
     }
 
-    /// Where the book stands: finished, back to the start, set aside — or picked up again — and, with BookMaster, want
+    /// Where the book stands: finished, back to the start, set aside — or picked up again — and, with Vivarium, want
     /// to read or abandoned.
     @ViewBuilder
     private func statusChoices(_ book: Book) -> some View {

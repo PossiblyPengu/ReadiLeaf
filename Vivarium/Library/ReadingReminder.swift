@@ -13,7 +13,7 @@ enum ReadingReminder {
     static let searchDays = 14
 
     /// What a night's notification is called in iOS's list — its day and hour, so a night made twice is one
-    /// notification, and the ones this app made are the ones taken back (never a BookMaster notice, nor a download's).
+    /// notification, and the ones this app made are the ones taken back (never a Vivarium notice, nor a download's).
     static let prefix = "read-remind-"
 
     /// The identifier of the night on `date`: its day and hour, in the order iOS lists them.

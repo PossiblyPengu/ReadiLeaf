@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// The look, in one place — the suite's: **poured**. Vivarium Reader speaks the language BookMaster, Kindred and Quest Log
+// The look, in one place — the suite's: **poured**. Vivarium Reader speaks the language Vivarium, Kindred and Quest Log
 // speak on the web: warm paper with a wash of the app's colour pooled in its corners; soft, deep cards; one loud
 // surface on a screen — the leaf green poured, white ink on it — for the thing you came for; a serif for anything with a
 // name; small labels in spaced capitals; the one button that matters filled like a gem. Covers are still the loudest

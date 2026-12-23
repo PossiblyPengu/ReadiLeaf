@@ -1,6 +1,6 @@
 import Foundation
 
-/// "Is this the book?" — BookMatching.swift held to the cases BookMaster's tests/matching.test.ts sets for
+/// "Is this the book?" — BookMatching.swift held to the cases Vivarium's tests/matching.test.ts sets for
 /// shared/matching.ts. Most are real answers: what Hardcover, Open Library and Apple returned for books on a real
 /// shelf, where the first hit that passed the old checks was a box set, a study guide, a graphic novel or a
 /// translation.

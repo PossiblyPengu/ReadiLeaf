@@ -1,11 +1,11 @@
 import Foundation
 
 #if DEBUG
-/// The made-up BookMaster account the simulator run links as (`-PTDebugLinked 1`): a shelf, a partner and a book's
+/// The made-up Vivarium account the simulator run links as (`-PTDebugLinked 1`): a shelf, a partner and a book's
 /// notes, written as the bridge answers them.
 ///
 /// It is JSON, not structs, on purpose — the shapes the client decodes are what has to be right, and CI's Linux
-/// checks decode this too (`FakeChecks.swift`), which is the one place a fixture a real BookMaster would reject can
+/// checks decode this too (`FakeChecks.swift`), which is the one place a fixture a real Vivarium would reject can
 /// be caught. Debug builds only: none of it is in the IPA.
 enum BMFake {
     /// A whole shelf: the book the seeded library has, what is up next, a finished one with stars, one set aside,
@@ -40,7 +40,7 @@ enum BMFake {
                 {"id":"kindred:ask:a1","app":"kindred","text":"Sam asked you a question","path":"/ask"}]}
     """
 
-    /// A book's notes: one note read past, one sealed (left further on, so BookMaster sends it without its words),
+    /// A book's notes: one note read past, one sealed (left further on, so Vivarium sends it without its words),
     /// and one of the reader's own.
     static let threadJSON = """
     {"you":"debug","comments":[
@@ -73,7 +73,7 @@ enum BMFake {
                          {"id":"u4","title":"Hyperion","author":"Dan Simmons","percent":64,"status":"reading"}]}
     """
 
-    /// The badge wall, in BookMaster's categories: some earned, some on their way, one not begun (it shows its XP).
+    /// The badge wall, in Vivarium's categories: some earned, some on their way, one not begun (it shows its XP).
     static let badgesJSON = """
     {"achievements":[
       {"id":"a1","name":"Bookworm","description":"Finish 25 books","icon":"🐛","category":"books","xp_reward":200,"earned":true,"earned_at":"2026-12-02 10:00:00","progress":1},
@@ -245,7 +245,7 @@ enum BMFake {
                 "id": row.bookId, "title": row.title, "author": (row.author as Any?) ?? NSNull(),
                 "total_pages": row.totalPages ?? 420, "published_year": row.publishedYear ?? 1851,
                 "isbn": (row.isbn as Any?) ?? NSNull(), "genres": "[\"Fiction\",\"Adventure\"]",
-                "description": row.description ?? "The book as BookMaster knows it.",
+                "description": row.description ?? "The book as Vivarium knows it.",
             ]
             page["catalogue"] = catalogue
             if row.title == "Moby-Dick" {

@@ -122,7 +122,7 @@ struct LibrarySettingsPage: View {
     }
 
     private var clearConfirmText: String {
-        "Frees about \(GoogleDrive.sizeText(clearable.freed)). The books stay in your library with your places, highlights and notes; a Google Drive book can be downloaded again. Your BookMaster shelf isn’t touched."
+        "Frees about \(GoogleDrive.sizeText(clearable.freed)). The books stay in your library with your places, highlights and notes; a Google Drive book can be downloaded again. Your Vivarium shelf isn’t touched."
     }
 
     private func sweepFinished() {

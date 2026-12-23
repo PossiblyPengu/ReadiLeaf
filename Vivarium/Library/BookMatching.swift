@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Every metadata source answers a query it cannot satisfy with whatever it
 /// considers closest rather than with nothing, so results have to be checked
-/// instead of trusted in order. This is BookMaster's `shared/matching.ts`
+/// instead of trusted in order. This is Vivarium's `shared/matching.ts`
 /// ported line for line, so a cover chosen here is chosen on exactly the
 /// same terms as one chosen there. Pure Foundation so the Linux checks run it.
 enum BookMatch {
@@ -382,7 +382,7 @@ enum BookMatch {
     }
 
     /// Whether a catalogue record is the book asked about: the same title and author, the same volume of a run, the
-    /// book itself and not something made from it, and in English — BookMaster's `sameBook`. `authors` are the
+    /// book itself and not something made from it, and in English — Vivarium's `sameBook`. `authors` are the
     /// record's credit lines; `phrase` is the title as it was searched for, when a shorter phrasing found the record.
     static func sameBook(title: String, author: String, foundTitle: String, authors: [String],
                          position: Double? = nil, description: String? = nil, language: String? = nil,
