@@ -4,7 +4,7 @@ import WebKit
 /// Vivarium's pair flow, in a web view the app owns.
 ///
 /// The reader signs in on Vivarium's own page; Vivarium then sends the
-/// browser back to `https://vivarium-personal.pages.dev/?bm-link=<code>`. This view
+/// browser back to `https://vivarium-reader.pages.dev/?bm-link=<code>`. This view
 /// takes that redirect apart before it is requested and hands the one-time code
 /// to the app, so linking works whether or not the Vivarium Reader website has been
 /// deployed (an `ASWebAuthenticationSession` can only be ended by a custom-scheme

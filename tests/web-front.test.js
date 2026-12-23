@@ -6,7 +6,7 @@ import { onRequest } from "../functions/[[path]].js";
 // Vivarium on the web is served here by relaying to its own deployment. These pin what crosses, and that the paths
 // installed apps depend on never go through the relay at all.
 
-const HERE = "https://vivarium-personal.pages.dev";
+const HERE = "https://vivarium-reader.pages.dev";
 const WEB = "https://bookmaster.pages.dev";
 
 let upstream;

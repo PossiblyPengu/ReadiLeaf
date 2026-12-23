@@ -9,7 +9,7 @@ const ENV = { VIVARIUM_SECRET: "bridge" };
 
 /** A request as Pages hands it over: `path` is the [path] segment, `query` the search. */
 const call = (path, { method = "POST", body = "{}", query = "", headers = {}, env = ENV } = {}) => {
-  const request = new Request(`https://vivarium-personal.pages.dev/api/bookmaster/${path}${query}`, {
+  const request = new Request(`https://vivarium-reader.pages.dev/api/bookmaster/${path}${query}`, {
     method,
     headers: { "content-type": "application/json", ...headers },
     body: method === "GET" || method === "HEAD" ? undefined : body,

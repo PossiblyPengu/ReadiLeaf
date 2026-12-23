@@ -47,10 +47,10 @@ func runInboxChecks() {
     check("a suggestion goes to Together", BMInbox.destination(for: items[0]) == .together)
     check("a chat message goes to the chat", BMInbox.destination(for: items[1]) == .chat)
     if case let .web(app, url) = BMInbox.destination(for: items[2]) {
-        check("a Quest Log notice opens Quest Log, once under /quest-log", app == .questLog && url.absoluteString == "https://vivarium-personal.pages.dev/quest-log", url.absoluteString)
+        check("a Quest Log notice opens Quest Log, once under /quest-log", app == .questLog && url.absoluteString == "https://vivarium-reader.pages.dev/quest-log", url.absoluteString)
     } else { check("a Quest Log notice opens Quest Log", false) }
     if case let .web(app, url) = BMInbox.destination(for: BMInbox.items(nudges: [], notices: [kindred], now: t0)[0]) {
-        check("a Kindred notice opens Kindred at its page", app == .kindred && url.absoluteString == "https://vivarium-personal.pages.dev/kindred/ask", url.absoluteString)
+        check("a Kindred notice opens Kindred at its page", app == .kindred && url.absoluteString == "https://vivarium-reader.pages.dev/kindred/ask", url.absoluteString)
     } else { check("a Kindred notice opens Kindred", false) }
     let odd = BMInboxItem(id: "notice:x", app: "kindred", title: "t", body: "b", path: "https://evil.example/", at: 1, read: false)
     check("an address that is not a page of ours leads nowhere but Together", BMInbox.destination(for: odd) == .together)

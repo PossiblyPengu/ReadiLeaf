@@ -241,9 +241,9 @@ func run() async {
     // the code Vivarium really minted, as Vivarium's own return address carries it
     // (vivariumLinkUrl in src/lib/presence.ts: `<from>/?bm-link=<code>`)
     check("the app reads the real minted code off Vivarium's return address",
-          URL(string: "https://vivarium-personal.pages.dev/?bm-link=\(code)").flatMap(BMLinkURL.code(from:)) == code, code)
+          URL(string: "https://vivarium-reader.pages.dev/?bm-link=\(code)").flatMap(BMLinkURL.code(from:)) == code, code)
     check("…and off a preview build's address",
-          URL(string: "https://abc123.vivarium-personal.pages.dev/?bm-link=\(code)").flatMap(BMLinkURL.code(from:)) == code)
+          URL(string: "https://abc123.vivarium-reader.pages.dev/?bm-link=\(code)").flatMap(BMLinkURL.code(from:)) == code)
     do {
         try await bm.redeem(code: code)
         check("redeems a real one-time code", bm.isLinked)

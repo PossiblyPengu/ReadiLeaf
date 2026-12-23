@@ -2,7 +2,7 @@
 # Publishes a green build on main as a release of its own: every green build is one. It is tagged with the version
 # ios-build.yml gave it (v2.20.495: the project's major.minor and the build number), carries the IPA, update.json and
 # altstore.json, and becomes GitHub's "Latest" release. Then the rolling `ios-latest` release — which
-# vivarium-personal.pages.dev/Vivarium.ipa, /update.json and /flarestore.json point at — takes the same three files.
+# vivarium-reader.pages.dev/Vivarium.ipa, /update.json and /flarestore.json point at — takes the same three files.
 set -euo pipefail
 
 OUT=${1:?Pass the directory containing Vivarium.ipa}
@@ -36,7 +36,7 @@ NOTES="$OUT/release-notes.md"
   git log --no-merges --pretty='- %s' -3 "$SHA" 2>/dev/null || true
 } > "$NOTES"
 cat > "$NOTES.release" <<NOTES
-Vivarium Reader $VERSION from [run $RUN](https://github.com/$REPO/actions/runs/$RUN), commit [${SHA:0:7}](https://github.com/$REPO/commit/$SHA). Unsigned: install it with FlareStore (the source https://vivarium-personal.pages.dev/flarestore.json), or with Sideloadly from a computer.
+Vivarium Reader $VERSION from [run $RUN](https://github.com/$REPO/actions/runs/$RUN), commit [${SHA:0:7}](https://github.com/$REPO/commit/$SHA). Unsigned: install it with FlareStore (the source https://vivarium-reader.pages.dev/flarestore.json), or with Sideloadly from a computer.
 
 **This release's IPA:** $URL
 NOTES

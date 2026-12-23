@@ -94,7 +94,7 @@ design rules.
   of the app's earlier names, another install, and is dropped — and every link kept points at this repository
   whichever name it was published under. `ios.yml` publishes it with each release and rolls it onto `ios-latest`
   (`Tools/publish-release.sh`, tested in `tests/ios-release.test.js`). `docs/_redirects` exposes it as
-  `vivarium-personal.pages.dev/update.json` and the IPA as `/Vivarium.ipa`.
+  `vivarium-reader.pages.dev/update.json` and the IPA as `/Vivarium.ipa`.
 - **The one store source FlareStore adds**: `Tools/make-altstore-source.py` writes `altstore.json` — one source, one
   address, **every release in one `versions` list**, newest first, fifteen kept, each row under its build's own version.
   FlareStore's version list shows only each row's `version`, date and size, compares `version` to choose the newest,
@@ -110,7 +110,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   name of its own. Its
   `appPermissions.privacy` is the IPA's own `NS*UsageDescription` keys. Every release rewrites it, on its own tag and
   the rolling `ios-latest` release (`Tools/publish-release.sh`). `docs/_redirects` exposes it as
-  `vivarium-personal.pages.dev/flarestore.json`, which the install page's `flarestore://viewSource=` link opens. FlareStore
+  `vivarium-reader.pages.dev/flarestore.json`, which the install page's `flarestore://viewSource=` link opens. FlareStore
   signs with a certificate and installs on the phone; Sideloadly is the route that needs a computer. A copy signed one
   way is a different app to iOS from one signed the other (an empty library): the install page, the README and the
   Updates page's backup footer say to back up in the old copy and restore in the new.
@@ -696,7 +696,7 @@ day early in the US), and the update feeds are read too, so a build the source m
 ### Vivarium link (`Vivarium/BookMaster/`)
 
 - `BookMasterClient` pushes to
-  `https://vivarium-personal.pages.dev/api/bookmaster/<route>`; the Pages Function holds `VIVARIUM_SECRET`.
+  `https://vivarium-reader.pages.dev/api/bookmaster/<route>`; the Pages Function holds `VIVARIUM_SECRET`.
   Route names must be in that function's `ROUTES` set. Since Vivarium migration 0024,
   redeem also mints a per-device key (`BMUser.deviceKey`, sent as `x-tl-key` on every call);
   once `VIVARIUM_REQUIRE_KEY = "1"` lands on Vivarium a missing or stale key answers
@@ -913,7 +913,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   Quest Log's locked room (`BMQuestLogRoomView.swift`; model and client in `BMQuestLogRoom.swift`, pure rules in `BMQuestLogChat.swift`,
   cipher in `BMQuestLogCrypto.swift` — Linux-checked): the passphrase step when the Keychain (`BMQuestLogVault`, this device only) holds
   none, a role step when Vivarium's chat answer (`questLogRole`) names none, then the room — its messages oldest first, opened on the
-  phone and sent sealed through Quest Log's API at `vivarium-personal.pages.dev/quest-log/api` (`chat`, `reactions` and `heartbeat`, every five
+  phone and sent sealed through Quest Log's API at `vivarium-reader.pages.dev/quest-log/api` (`chat`, `reactions` and `heartbeat`, every five
   seconds while open; typing every three; "Seen" reported as the newest message read). The recipe is Quest Log's own (`src/js/chat.js`,
   `chat-view.js`, `utils.js`): PBKDF2-HMAC-SHA256 100,000 rounds, salts `quest-log-auth-v1` (Bearer token, lower-case hex) and
   `quest-log-chat-salt-v1` (AES-GCM 256, 12-byte IV, base64 ciphertext + tag), checked by `BMQuestLogCrypto.selfTest()`; a row this key

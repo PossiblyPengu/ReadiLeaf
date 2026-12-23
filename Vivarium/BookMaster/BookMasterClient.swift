@@ -3,7 +3,7 @@ import Observation
 
 /// Vivarium sync.
 ///
-/// Every call goes through the Pages Function at `vivarium-personal.pages.dev`, the
+/// Every call goes through the Pages Function at `vivarium-reader.pages.dev`, the
 /// only place the bridge secret lives. Pushes the network can't take are parked
 /// in a small on-disk queue and replayed oldest-first: progress is a position,
 /// so a newer one replaces a queued one for the same book, while every session,
@@ -13,7 +13,7 @@ import Observation
 final class BookMaster {
     static let shared = BookMaster()
 
-    nonisolated static let bridge = URL(string: "https://vivarium-personal.pages.dev/api/bookmaster")!
+    nonisolated static let bridge = URL(string: "https://vivarium-reader.pages.dev/api/bookmaster")!
     nonisolated static let queueMax = 50
 
     private(set) var user: BMUser?

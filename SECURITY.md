@@ -29,7 +29,7 @@ and nothing here describes it.)
 
 ## The site
 
-`vivarium-personal.pages.dev` answers the two functions above, the install page, the privacy
+`vivarium-reader.pages.dev` answers the two functions above, the install page, the privacy
 policy, and the stable redirects to the IPAs, the app's update feeds and the store
 source FlareStore adds. Those pages carry `X-Content-Type-Options: nosniff`,
 `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a `Permissions-Policy` denying

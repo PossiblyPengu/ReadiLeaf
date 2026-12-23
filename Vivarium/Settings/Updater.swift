@@ -29,7 +29,7 @@ final class Updater: ObservableObject {
     static let shared = Updater()
 
     /// The one feed: every release, newest first. `docs/_redirects` points it at the rolling release.
-    private nonisolated static let feed = "https://vivarium-personal.pages.dev/update.json"
+    private nonisolated static let feed = "https://vivarium-reader.pages.dev/update.json"
 
     /// The last build the reader would rather not hear about again.
     nonisolated static let skippedKey = "updater-skip-build"
@@ -134,7 +134,7 @@ struct UpdatesSettingsPage: View {
     /// The one source FlareStore adds (`docs/_redirects`: every release, newest first, Vivarium Reader's own builds only),
     /// and the link that opens it there — the install page's Add to FlareStore. Its icon is the app's own
     /// (`AppIcon.appiconset/AppIcon.png`), the leaf that is an open book.
-    static let flareStoreSource = "https://vivarium-personal.pages.dev/flarestore.json"
+    static let flareStoreSource = "https://vivarium-reader.pages.dev/flarestore.json"
     static let flareStoreLink = URL(string: "flarestore://viewSource=\(flareStoreSource)")
 
     @EnvironmentObject private var library: LibraryStore

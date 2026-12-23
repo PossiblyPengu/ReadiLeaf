@@ -12,10 +12,10 @@ func runDeepLinkChecks() {
     check("the chat opens the chat", chat == .chat, "\(String(describing: chat))")
     check("…whatever follows its path", BMDeepLink.parse(u("vivarium-personal://open?app=bookmaster&path=%2Fchat%3Fx%3D1")) == .chat)
     if case let .web(app, url)? = BMDeepLink.parse(u("vivarium-personal://open?app=kindred&path=%2Ftoday")) {
-        check("a Kindred notice opens Kindred at its page", app == .kindred && url.absoluteString == "https://vivarium-personal.pages.dev/kindred/today", url.absoluteString)
+        check("a Kindred notice opens Kindred at its page", app == .kindred && url.absoluteString == "https://vivarium-reader.pages.dev/kindred/today", url.absoluteString)
     } else { check("a Kindred notice opens Kindred at its page", false) }
     if case let .web(app, url)? = BMDeepLink.parse(u("vivarium-personal://open?app=quest-log&path=%2Fquest-log")) {
-        check("a Quest Log notice opens Quest Log, once under /quest-log", app == .questLog && url.absoluteString == "https://vivarium-personal.pages.dev/quest-log", url.absoluteString)
+        check("a Quest Log notice opens Quest Log, once under /quest-log", app == .questLog && url.absoluteString == "https://vivarium-reader.pages.dev/quest-log", url.absoluteString)
     } else { check("a Quest Log notice opens Quest Log, once under /quest-log", false) }
     if case let .web(app, _)? = BMDeepLink.parse(u("vivarium-personal://open?app=bookmaster&path=%2Ftogether")) {
         check("a Vivarium notice opens Vivarium", app == .bookmaster)
@@ -24,7 +24,7 @@ func runDeepLinkChecks() {
     // ---- what a tap may not open: anyone can make this address
     check("nothing else is an open request",
           BMDeepLink.parse(u("vivarium-personal://link?code=abcdef0123456789")) == nil
-          && BMDeepLink.parse(u("https://vivarium-personal.pages.dev/chat")) == nil
+          && BMDeepLink.parse(u("https://vivarium-reader.pages.dev/chat")) == nil
           && BMDeepLink.parse(u("otherapp://open?app=kindred&path=%2Ftoday")) == nil
           && BMDeepLink.parse(u("vivarium-personal://open")) == nil
           && BMDeepLink.parse(u("vivarium-personal://open?app=kindred")) == nil
@@ -37,7 +37,7 @@ func runDeepLinkChecks() {
     check("a hostile path stays on our host or is refused",
           ["%2F%40evil.example%2F", "%2F.evil.example", "%2F%5C%5Cevil.example"].allSatisfy { path in
               if case let .web(_, url)? = BMDeepLink.parse(u("vivarium-personal://open?app=bookmaster&path=\(path)")) {
-                  return url.host == "vivarium-personal.pages.dev"
+                  return url.host == "vivarium-reader.pages.dev"
               }
               return true
           })

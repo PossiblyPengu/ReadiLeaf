@@ -25,7 +25,7 @@ These are the checks CI actually runs. Run the ones for the trees you touched.
 - `npm run lint` — ESLint over `functions/`, `tests/`, `scripts/` and `Tools/`, and `Tools/check-actor-constants.py` (a plain constant on a main-actor type must be `nonisolated`).
 - `npm run version:check` — fails if any generated version file has drifted.
 - `Checks/bookmaster/run.sh data` — ~2,500 pure-logic Swift checks, run by CI's `native-logic` job on Linux (a Swift 6 toolchain is needed; no Mac required).
-- The Cloudflare Pages deploy is gated on the checks: the vivarium-personal project is built by Cloudflare Pages from this repository on a push to main, and its build command runs `npm run lint && npm run version:check && npm test` before `docs/` (and `functions/`) are deployed, so a lint or test failure never ships. `deploy-cloudflare.yml` is a redeploy by hand (and prunes old deployments). iOS builds and releases run on GitHub Actions macOS runners — there is no local Mac.
+- The Cloudflare Pages deploy is gated on the checks: the vivarium-reader project is built by Cloudflare Pages from this repository on a push to main, and its build command runs `npm run lint && npm run version:check && npm test` before `docs/` (and `functions/`) are deployed, so a lint or test failure never ships. `deploy-cloudflare.yml` is a redeploy by hand (and prunes old deployments). iOS builds and releases run on GitHub Actions macOS runners — there is no local Mac.
 
 ## Version numbers
 
