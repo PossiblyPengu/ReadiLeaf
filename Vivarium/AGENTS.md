@@ -892,7 +892,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   Linux-checked): Profile's "Export your library" has Goodreads beside Spreadsheet (CSV) and Vivarium archive (JSON) — the three go
   through the bridge's `GET /vivarium/export` (`BookMaster.export(csv:)` / `exportGoodreads()` in `BookMasterPages.swift`), where
   `format=goodreads` answers Vivarium's web file (`goodreadsExport` in `functions/_lib/goodreads-export.ts`, its headers and
-  layout) and CSV and JSON stay as they were. The Goodreads file is saved as `bookmaster-goodreads-YYYY-MM-DD.csv` (the day in UTC,
+  layout) and CSV and JSON stay as they were. The Goodreads file is saved as `vivarium-goodreads-YYYY-MM-DD.csv` (the day in UTC,
   the web file's own name) in the app's temporary folder and offered to the share sheet (Files, AirDrop, another app); beneath the
   buttons `BMGoodreadsExportSteps` shows the numbered steps while the file is there — "Download Again" makes it again, "Open
   Goodreads" opens `goodreads.com/review/import` (its Import and Export page) in Safari, and the last step says how to upload it

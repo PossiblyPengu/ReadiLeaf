@@ -61,7 +61,7 @@ func runWebAppsChecks() {
           && BMWebApp.destination(noticeApp: "kindred", path: nil) == nil)
 
     // ---- what a download is saved as
-    check("a download keeps its own name", BMWebPolicy.safeFileName("bookmaster-library-2026-10-18.csv") == "bookmaster-library-2026-10-18.csv")
+    check("a download keeps its own name", BMWebPolicy.safeFileName("vivarium-library-2026-10-18.csv") == "vivarium-library-2026-10-18.csv")
     check("…without folders", BMWebPolicy.safeFileName("../../etc/passwd") == "passwd" && BMWebPolicy.safeFileName("a/b\\c.csv") == "c.csv")
     check("…or oddities, or an empty name",
           BMWebPolicy.safeFileName("na:me\n.csv") == "name.csv" && BMWebPolicy.safeFileName("") == "download"

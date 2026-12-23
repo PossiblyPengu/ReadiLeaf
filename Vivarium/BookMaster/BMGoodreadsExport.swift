@@ -10,9 +10,9 @@ enum BMGoodreadsExport {
     /// The bridge's own word for the layout (`/vivarium/export?format=goodreads`).
     static let format = "goodreads"
 
-    /// The name Vivarium's web gives the file: `bookmaster-goodreads-YYYY-MM-DD.csv`, the day in UTC.
+    /// The name Vivarium's web gives the file: `vivarium-goodreads-YYYY-MM-DD.csv`, the day in UTC.
     static func fileName(now: Date = Date()) -> String {
-        "bookmaster-goodreads-\(day.string(from: now)).csv"
+        "vivarium-goodreads-\(day.string(from: now)).csv"
     }
 
     private static let day: DateFormatter = {
