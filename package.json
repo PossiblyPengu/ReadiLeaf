@@ -2,7 +2,7 @@
   "name": "vivarium",
   "version": "2.20.0",
   "build": 95,
-  "description": "Vivarium Reader — an e-reader and audiobook player for iOS, linked to BookMaster",
+  "description": "Vivarium Reader — an e-reader and audiobook player for iOS, linked to Vivarium",
   "directories": {
     "doc": "docs"
   },

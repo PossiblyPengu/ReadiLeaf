@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// A big cover as a book standing in the light: BookMaster's solid cover (`BookCover solid`, `.book-solid` in its
+/// A big cover as a book standing in the light: Vivarium's solid cover (`BookCover solid`, `.book-solid` in its
 /// src/styles/app.css) — the front board, the page block set in from the boards with its fore-edge and head showing,
 /// the edges of both boards, the back board behind it all, and the spine, turned on the spine and seen from a little
 /// above. `BookSolid` is the geometry; each face here is drawn flat and mapped onto its place. It turns
-/// in on its spine as it shows (not under Reduce Motion) and comes to rest where BookMaster's does.
+/// in on its spine as it shows (not under Reduce Motion) and comes to rest where Vivarium's does.
 ///
 /// A finger on the book tilts it on its spine toward the touch — and, where the caller asks, leans it toward the touch
 /// top to bottom — and holding it down presses it slightly, so the standing book answers a hand instead of only being
-/// looked at. The heroes stand turned as BookMaster's do; the player's book faces you (`rest: 0`) and tilts further.
+/// looked at. The heroes stand turned as Vivarium's do; the player's book faces you (`rest: 0`) and tilts further.
 ///
 /// What makes it a thing and not a picture is its light, which is a window to the book's upper left: every face is
 /// brighter or dimmer as the turn takes it toward or from the light (`BookSolid.lit`); a glossy cover throws the window
@@ -23,7 +23,7 @@ struct BookSolidView: View {
     let cover: UIImage?
     /// Seconds before it turns in.
     var delay: Double = 0.15
-    /// The turn it comes to rest at: BookMaster's `--spin`, or 0 to face you.
+    /// The turn it comes to rest at: Vivarium's `--spin`, or 0 to face you.
     var rest: Double = BookSolidView.standing
     /// How far apart a finger at the left edge and one at the right edge turn the book, in degrees, and how far the
     /// top and the bottom lean it (0: not at all).
@@ -32,14 +32,14 @@ struct BookSolidView: View {
     /// A turn of the phone sways the book (not under Reduce Motion or Low Power Mode).
     var sways = true
 
-    /// Where the heroes stand — BookMaster's `--spin` — and how far from rest a book turns in.
+    /// Where the heroes stand — Vivarium's `--spin` — and how far from rest a book turns in.
     nonisolated static let standing = -30.0
     nonisolated static let turnIn = 40.0
     /// How far a finger at either edge turns the book on its spine.
     nonisolated static let defaultTilt = 14.0
-    /// The lean at rest (BookMaster's `-3°`).
+    /// The lean at rest (Vivarium's `-3°`).
     nonisolated static let restingLean = -3.0
-    /// How near and how high the viewer stands: nearer and higher than BookMaster's 5 and -0.25, so the fore-edge looms
+    /// How near and how high the viewer stands: nearer and higher than Vivarium's 5 and -0.25, so the fore-edge looms
     /// and more of the head shows — the book has depth.
     nonisolated static let distance = 4.2
     nonisolated static let eyeHeight = -0.32
@@ -140,7 +140,7 @@ struct SolidBook: View, Animatable {
     }
 
     /// The cloth of the spine, and of the back board and the boards' edges (darker: they face away from the light) —
-    /// the jacket's own for a book with no art, as BookMaster's `--cloth`; for a book with art the art's most prominent
+    /// the jacket's own for a book with no art, as Vivarium's `--cloth`; for a book with art the art's most prominent
     /// colour, the same the front board's spine strip takes (`BoardArt` tells `ptBound` it), so the book is one colour
     /// all round its spine as the flat covers are, the boards' edges a shade darker.
     private var spineCloth: Int {

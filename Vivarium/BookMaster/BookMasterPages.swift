@@ -1,13 +1,13 @@
 import Foundation
 
-/// What the BookMaster tab's native pages ask the bridge, each one route of BookMaster's
+/// What the Vivarium tab's native pages ask the bridge, each one route of Vivarium's
 /// `functions/_lib/routes/vivarium.ts`. Reads decode leniently (`BMNative.swift`); writes are posted as they are made
 /// and never queued — a page shows what came back.
 extension BookMaster {
     // MARK: Reads
 
     /// Streaks, goals and the latest badges. The goals it answers are mirrored into the phone's goal prefs, so
-    /// Vivarium Reader's year and month goals and Year in Books show BookMaster's.
+    /// Vivarium Reader's year and month goals and Year in Books show Vivarium's.
     func fetchOverview() async throws -> BMOverview {
         let overview = try await read("overview", as: BMOverview.self)
         #if DEBUG
@@ -77,12 +77,12 @@ extension BookMaster {
         return try await read("quotes", as: Reply.self).quotes
     }
 
-    /// The whole library: CSV for a spreadsheet, or BookMaster's JSON archive.
+    /// The whole library: CSV for a spreadsheet, or Vivarium's JSON archive.
     func export(csv: Bool) async throws -> Data {
         try await readData("export", query: csv ? ["format": "csv"] : [:])
     }
 
-    /// The shelf in Goodreads' own import layout — BookMaster's web file, which its importer reads.
+    /// The shelf in Goodreads' own import layout — Vivarium's web file, which its importer reads.
     func exportGoodreads() async throws -> Data {
         try await readData("export", query: ["format": BMGoodreadsExport.format])
     }
@@ -104,7 +104,7 @@ extension BookMaster {
         return try await read("chat", query: query)
     }
 
-    /// A message sent from Vivarium Reader — tagged as written here, and answered as BookMaster stored it.
+    /// A message sent from Vivarium Reader — tagged as written here, and answered as Vivarium stored it.
     func sendChat(_ text: String) async throws -> BMChatMessage {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
         #if DEBUG
@@ -123,7 +123,7 @@ extension BookMaster {
         return try JSONDecoder().decode(BMChatSendReply.self, from: data).message
     }
 
-    /// "I have seen everything up to here." BookMaster only ever moves it forward.
+    /// "I have seen everything up to here." Vivarium only ever moves it forward.
     func markChatRead(upTo: Int) async throws {
         #if DEBUG
         if isFake {
@@ -236,7 +236,7 @@ extension BookMaster {
         try await write("series-book", fields)
     }
 
-    /// A BookMaster catalogue book filed into a series by name (the library's own series): the bridge finds the
+    /// A Vivarium catalogue book filed into a series by name (the library's own series): the bridge finds the
     /// series by name, making it when there is none, and files the book at `position`. Returns the series' id.
     @discardableResult
     func fileBySeriesName(bookId: String, series: String, author: String?, position: Int?) async throws -> String? {

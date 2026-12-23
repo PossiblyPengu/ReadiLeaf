@@ -1,6 +1,6 @@
 import Foundation
 
-/// A book standing on a table, turned on its spine and seen from a little above: the solid BookMaster's big covers
+/// A book standing on a table, turned on its spine and seen from a little above: the solid Vivarium's big covers
 /// are (`.book-solid` in its src/styles/app.css — a front board, the page block set in from the boards, the back board
 /// behind them (the whole back), the spine, and the case's edge along the head — front board, spine and back board in
 /// one piece, wrapped round the pages as a real cover is; two loose boards' edges read as boards propped beside them). The CSS hands that to the browser's 3D; here each
@@ -57,20 +57,20 @@ struct BookSolid: Equatable {
     /// The book's face, as laid out (points).
     var width: Double
     var height: Double
-    /// Degrees it is turned on its spine: negative brings the fore-edge toward the viewer (BookMaster's -30°).
+    /// Degrees it is turned on its spine: negative brings the fore-edge toward the viewer (Vivarium's -30°).
     var spin: Double = -30
-    /// Degrees it leans on the horizontal axis (BookMaster's -3°).
+    /// Degrees it leans on the horizontal axis (Vivarium's -3°).
     var lean: Double = -3
     /// Degrees the front board has swung open on its hinge at the spine's front edge: 0 shut, 90 straight out
     /// toward the viewer, 180 lying open to the left of the spine.
     var open: Double = 0
     /// The whole book's thickness, one board's, and how far the boards stand proud of the pages — fractions of the
-    /// width, as BookMaster's `--t`, `--b` and `--sq`.
+    /// width, as Vivarium's `--t`, `--b` and `--sq`.
     var thickness = 0.15
     var board = 0.012
     var square = 0.01
-    /// How far away the viewer stands, in widths (BookMaster's 1100px perspective, over a hero about 220px wide), and
-    /// how high, as a fraction of the height measured down from the head (BookMaster's `perspective-origin: 50% -25%`).
+    /// How far away the viewer stands, in widths (Vivarium's 1100px perspective, over a hero about 220px wide), and
+    /// how high, as a fraction of the height measured down from the head (Vivarium's `perspective-origin: 50% -25%`).
     var distance = 5.0
     var eyeHeight = -0.25
 
@@ -244,9 +244,9 @@ struct BookSolid: Equatable {
     /// sit there. The face is a 2:3 cover as big as the box allows, made smaller only as far as the book turned to rest
     /// needs, and that resting book is what is centred — so a book turning in (`spin` away from the rest) turns in
     /// place, neither growing nor sliding as it goes. `lean` is how far it leans on the horizontal axis (the resting
-    /// book's is BookMaster's -3°); a finger leaning it does not move it in the box either.
+    /// book's is Vivarium's -3°); a finger leaning it does not move it in the box either.
     ///
-    /// `distance` and `eyeHeight` are how near and how high the viewer stands (the defaults are BookMaster's): nearer
+    /// `distance` and `eyeHeight` are how near and how high the viewer stands (the defaults are Vivarium's): nearer
     /// and higher make the fore-edge loom and show more of the head, a stronger sense of a thing with depth.
     static func fitted(boxWidth: Double, boxHeight: Double, spin: Double, rest: Double = -30, lean: Double = -3,
                        distance: Double = 5, eyeHeight: Double = -0.25) -> (solid: BookSolid, dx: Double, dy: Double) {

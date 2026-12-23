@@ -10,7 +10,7 @@ import CryptoKit
 /// the key its chat's AES-GCM uses (PBKDF2, another salt). The passphrase itself never leaves this phone.
 ///
 /// The recipe is the same as Quest Log's `deriveAuthToken` / `deriveChatKey` (`src/js/utils.js`, `src/js/chat.js`),
-/// BookMaster's old `secretChat.ts` and its `scripts/auth-token.mjs`, because a message written on either side has
+/// Vivarium's old `secretChat.ts` and its `scripts/auth-token.mjs`, because a message written on either side has
 /// to open on the other. `BMQuestLogCrypto.selfTest` holds Quest Log's known answers.
 enum BMQuestLogCrypto {
     static let authSalt = "quest-log-auth-v1"

@@ -3,11 +3,11 @@ import Observation
 import UIKit
 import UserNotifications
 
-/// Vivarium Reader's own notifications: what BookMaster says is waiting — a suggestion from the other reader, a chat
+/// Vivarium Reader's own notifications: what Vivarium says is waiting — a suggestion from the other reader, a chat
 /// message, news from Kindred or Quest Log — told as a banner while the app is open, kept in the inbox
 /// (`BMInboxStore`), and posted as a *local* notification when it is not.
 ///
-/// A sideloaded app has no push entitlement, so nothing arrives by itself: the app asks BookMaster every
+/// A sideloaded app has no push entitlement, so nothing arrives by itself: the app asks Vivarium every
 /// half minute while it is open (and in the background too, when the reader has asked it to stay
 /// connected — `BackgroundKeepAlive`), and otherwise whenever iOS wakes it for a background refresh
 /// (when, is its call, not ours). Anything it hasn't already mentioned is told.
@@ -28,7 +28,7 @@ final class Notifier {
     /// The banner on screen, and the ones waiting behind it.
     private(set) var banner: BMInboxItem?
     private var bannerQueue: [BMInboxItem] = []
-    /// The notice that says a chat message is waiting, as of the last look at BookMaster.
+    /// The notice that says a chat message is waiting, as of the last look at Vivarium.
     private(set) var chatNotice: BMNotice?
     /// The chat notice already opened, so its dot stays out until a newer message.
     private var chatSeenID: String?
@@ -102,7 +102,7 @@ final class Notifier {
 
     // MARK: Looking
 
-    /// Ask BookMaster what is waiting, and tell what is new: as a banner while the app is open, as a
+    /// Ask Vivarium what is waiting, and tell what is new: as a banner while the app is open, as a
     /// notification when it is not (`notify`: behind the app, where the reader allowed it). Answers how many new
     /// things were told — what Settings → Diagnostics' test of a push says, and 0 when there was nothing to tell.
     @discardableResult
@@ -210,7 +210,7 @@ final class Notifier {
         var failed = Set<String>()
         for item in items {
             // no trigger: deliver now, and the id is the inbox item's, so a tap opens it. Its own bold line ("Alex
-            // suggested a book", "5 new things on BookMaster", Kindred's or Quest Log's name), not the kind's
+            // suggested a book", "5 new things on Vivarium", Kindred's or Quest Log's name), not the kind's
             let took = await NoticePost.now(.together, title: item.title, body: item.body, item: item.id, id: item.id,
                                             moment: moment)
             if !took { failed.insert(item.id) }
@@ -254,7 +254,7 @@ final class Notifier {
         wasRefused = false
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
         // banners already on the lock screen belong to the account that just went away — but the app's own are not
-        // BookMaster's, and the library does not go with the account: only BookMaster's are taken (`NoticeKind`), so a
+        // Vivarium's, and the library does not go with the account: only Vivarium's are taken (`NoticeKind`), so a
         // reading timer still running keeps its Time's Up, a book that has come down keeps its notice, and the nights
         // and plans are made again after the sweep, so unlinking does not quietly end the evening reminder
         // (`Reminders`). Every pending and delivered one used to go, the running timer's with them.
@@ -262,7 +262,7 @@ final class Notifier {
             let center = UNUserNotificationCenter.current()
             let bookMasters: (String) -> Bool = { id in
                 let kind = NoticeKind.of(identifier: id)
-                // a delivered one from before the app named them all (a bare inbox id) is BookMaster's too
+                // a delivered one from before the app named them all (a bare inbox id) is Vivarium's too
                 return kind == nil || kind == .together || kind == .pushTest
             }
             let pending = await center.pendingNotificationRequests().map(\.identifier).filter(bookMasters)
@@ -292,7 +292,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     ) {
         let kind = NoticeKind.of(identifier: notification.request.identifier)
         Task { @MainActor in
-            // a BookMaster item has a banner of its own while the app is open; everything else asks the rules
+            // a Vivarium item has a banner of its own while the app is open; everything else asks the rules
             guard let kind, kind != .together else { return completionHandler([]) }
             let moment = NoticePost.Moment.now
             let show = NoticeKind.showsInFront(kind, bookOpen: moment.bookOpen, dayRead: moment.dayRead,

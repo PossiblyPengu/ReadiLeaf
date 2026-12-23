@@ -10,7 +10,7 @@ struct MetadataCandidate: Identifiable, Hashable, Codable {
     /// A blurb, when the source has one.
     var summary: String = ""
     var isbn: String?
-    /// Open Library work id — what BookMaster keeps on its catalogue rows.
+    /// Open Library work id — what Vivarium keeps on its catalogue rows.
     var openLibraryId: String?
     /// Jacket guesses, best first: the source's own cover, then Open Library's
     /// by ISBN and work id. `CoverFetch` walks the list until a real image
@@ -22,9 +22,9 @@ struct MetadataCandidate: Identifiable, Hashable, Codable {
     /// under a second source merges into one card (`dedupe`), and this says who
     /// was folded in, so the sources bar can still name them.
     var contributors: [String] = []
-    /// The BookMaster shelf row this is — applying it pins the book there, so a
+    /// The Vivarium shelf row this is — applying it pins the book there, so a
     /// later push can never write a duplicate. Found by matching the candidate
-    /// against the shelf copy the app keeps, not by asking BookMaster.
+    /// against the shelf copy the app keeps, not by asking Vivarium.
     var bookmasterId: String?
     /// The series the source names, and the book's place in it.
     var series: String?
@@ -32,7 +32,7 @@ struct MetadataCandidate: Identifiable, Hashable, Codable {
     /// A print page count, when the source has one — a median (Open Library)
     /// or the listed edition's (Google Books).
     var pages: Int?
-    /// The source's genres, when it names any — kept with the blurb and sent on to BookMaster's catalogue.
+    /// The source's genres, when it names any — kept with the blurb and sent on to Vivarium's catalogue.
     var genres: [String] = []
 
     /// `id` is only for the list on screen; what is kept on disk is the rest.
@@ -169,8 +169,8 @@ extension MetadataLookup {
     }
 }
 
-/// Book metadata lookup: the same catalogues BookMaster asks — Hardcover first, then Open Library, Google Books and
-/// Apple Books (through `CatalogueSearch`) to fill what it leaves out — never BookMaster itself. A match that lands on
+/// Book metadata lookup: the same catalogues Vivarium asks — Hardcover first, then Open Library, Google Books and
+/// Apple Books (through `CatalogueSearch`) to fill what it leaves out — never Vivarium itself. A match that lands on
 /// the reader's shelf is pinned from the shelf copy the app already keeps, so applying it can never push a duplicate.
 /// Only ever called on an explicit user action — the edit sheet's "Find Details", a bulk "Find details" on
 /// selected books, or the fill after a Goodreads import — never on a timer.
@@ -403,7 +403,7 @@ enum MetadataLookup {
 
     /// A candidate that names a book already on the reader's shelf is pinned
     /// to that row — so applying it can never push a duplicate — worked out
-    /// from the shelf copy the app keeps, not asked of BookMaster.
+    /// from the shelf copy the app keeps, not asked of Vivarium.
     @MainActor
     private static func pinToShelf(_ list: [MetadataCandidate]) -> [MetadataCandidate] {
         let rows = BookMaster.shared.shelfRows
@@ -649,7 +649,7 @@ enum MetadataLookup {
         // the details are filled in without being looked at, so a match has to be the book: its ISBN, or the title
         // with an author that agrees. A name with an author in it ("Dune - Frank Herbert") is held to that author,
         // either way round; a book with no author at all takes only a match that names one.
-        // "the book" is BookMaster's test (`BookMatch.sameBook`): the same title and author, the same volume of a run,
+        // "the book" is Vivarium's test (`BookMatch.sameBook`): the same title and author, the same volume of a run,
         // not a box set, summary, graphic novel or half of a split audiobook that shares the title, and not a
         // translation — each of which Hardcover has ranked first for a real book
         let fits = { (t: String, a: String, c: MetadataCandidate) -> Bool in
@@ -694,7 +694,7 @@ enum MetadataLookup {
             library.updateBookMaster(id) { $0.bookmasterId = pin }
             changed = true
         }
-        // what the lookup filled — its blurb and genres too — goes on to BookMaster's catalogue row for the book
+        // what the lookup filled — its blurb and genres too — goes on to Vivarium's catalogue row for the book
         if let pin = library.books.first(where: { $0.id == id })?.bookmasterId, !changes.isEmpty {
             await BookMaster.shared.pushCatalogueEdit(pin: pin, changes: changes)
         }
@@ -716,7 +716,7 @@ extension MetadataLookup {
         // a first sync of a big folder adds hundreds: the first forty are looked up now (the sources limit how often
         // they may be asked), the rest when their page is opened
         let ids = Array(ids.prefix(40))
-        // a book already on the reader's BookMaster shelf takes the jacket shown there before a lookup's
+        // a book already on the reader's Vivarium shelf takes the jacket shown there before a lookup's
         await BookMaster.shared.syncCovers(library, only: Set(ids))
         // three at a time: a folder of hundreds is not done one slow answer after another
         var next = 0

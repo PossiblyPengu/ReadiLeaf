@@ -11,7 +11,7 @@ enum PushToken {
         return data.map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Whether the app should ask iOS for a token: the reader wants notifications, and BookMaster is linked — with
+    /// Whether the app should ask iOS for a token: the reader wants notifications, and Vivarium is linked — with
     /// nothing to be told about, a token would sit on the phone for nobody.
     static func wanted(notifications: Bool, linked: Bool) -> Bool {
         notifications && linked

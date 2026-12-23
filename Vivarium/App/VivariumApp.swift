@@ -47,7 +47,7 @@ final class VivariumAppDelegate: NSObject, UIApplicationDelegate {
         Push.shared.failed(error)
     }
 
-    /// A push behind the app: BookMaster has something new, so the app looks and tells it through the one path
+    /// A push behind the app: Vivarium has something new, so the app looks and tells it through the one path
     /// everything else does (`Notifier`). A foreground push never gets here — the app's own poll covers that. iOS
     /// keeps the app awake until its handler is called.
     func application(
@@ -92,7 +92,7 @@ struct VivariumApp: App {
             RootView()
                 .environmentObject(library)
                 // "Open in Vivarium Reader" from Files, Mail, the share sheet…
-                // and `vivarium-personal://link?code=…`, BookMaster's pair flow coming home.
+                // and `vivarium-personal://link?code=…`, Vivarium's pair flow coming home.
                 .onOpenURL { url in
                     if let target = BMDeepLink.parse(url) {
                         // a `vivarium-personal://open` address: the chat, or a page of one of the web apps
@@ -152,7 +152,7 @@ struct VivariumApp: App {
                     }
                 }
                 // The heartbeat has its own task so the slow work below never delays
-                // it: BookMaster counts you as here for two minutes after a beat, and
+                // it: Vivarium counts you as here for two minutes after a beat, and
                 // a missed one gets a single retry so a dropped request never gaps the
                 // window. Keyed on "not in the background", so a brief .inactive
                 // (Control Center, an alert) does not cancel and restart anything.

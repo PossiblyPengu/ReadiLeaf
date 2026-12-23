@@ -37,14 +37,14 @@
         }
       }
     },
-    "BookMaster" : {
-      "comment" : "Settings → BookMaster, and the tab of the same name",
+    "Vivarium" : {
+      "comment" : "Settings → Vivarium, and the tab of the same name",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BookMaster"
+            "value" : "Vivarium"
           }
         }
       }

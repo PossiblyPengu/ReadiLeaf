@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// BookMaster sync.
+/// Vivarium sync.
 ///
 /// Every call goes through the Pages Function at `vivarium-personal.pages.dev`, the
 /// only place the bridge secret lives. Pushes the network can't take are parked
@@ -24,14 +24,14 @@ final class BookMaster {
 
     var isLinked: Bool { user != nil }
 
-    /// The reader's whole BookMaster shelf as of the last pull — kept so the Shelf screen opens at once, offline too.
+    /// The reader's whole Vivarium shelf as of the last pull — kept so the Shelf screen opens at once, offline too.
     private(set) var shelfRows: [BMShelfRow] = []
     private let shelfKey = "bm-shelf-rows"
 
     #if DEBUG
     /// CI simulator run: a made-up account with no server behind it. Every read is answered from what
     /// `DebugScenario` put here, and every write stays on the phone — so a linked screen can be photographed
-    /// without a BookMaster account, a bridge secret or a network, and nothing here ever reaches the network.
+    /// without a Vivarium account, a bridge secret or a network, and nothing here ever reaches the network.
     private(set) var isFake = false
     var debugTogether: BMTogether?
     /// The shared chat the made-up link answers from — what a sent message, a reaction or a read moves here.
@@ -183,7 +183,7 @@ final class BookMaster {
 
     // MARK: Linking
 
-    /// Spend a one-time code BookMaster minted for this device.
+    /// Spend a one-time code Vivarium minted for this device.
     func redeem(code: String) async throws {
         let body = try JSONSerialization.data(withJSONObject: ["code": code])
         let (data, status) = try await post("link", body: body)
@@ -287,10 +287,10 @@ final class BookMaster {
         if let id = reply.userBook?.id { pinned(id) }
     }
 
-    /// A finished stretch of reading; BookMaster logs it as a real session.
+    /// A finished stretch of reading; Vivarium logs it as a real session.
     /// True when it landed or is parked to send later; false when sync is off,
     /// the reader isn't linked, or the bridge refused it. `clientId` is the sitting's id here, sent as `client_id`
-    /// so BookMaster's row carries the same id (`ReadingHistorySync`) and the two logs count it once.
+    /// so Vivarium's row carries the same id (`ReadingHistorySync`) and the two logs count it once.
     @discardableResult
     func syncSession(
         ref: BMBookRef, percentStart: Double, percentEnd: Double,
@@ -317,7 +317,7 @@ final class BookMaster {
         return out.delivery != .failed
     }
 
-    /// A sitting put back by Undo after its removal reached BookMaster: pushed again as a session under this phone's
+    /// A sitting put back by Undo after its removal reached Vivarium: pushed again as a session under this phone's
     /// id (`client_id`), so it is the same sitting in both logs and the next pull links it again.
     func restoreHistorySession(_ session: ReadingSession, ref: BMBookRef) async {
         guard let user, syncEnabled else { return }
@@ -335,7 +335,7 @@ final class BookMaster {
         _ = await submit(kind: "session", title: ref.title, body: body, manual: true)
     }
 
-    /// A book's jacket, for BookMaster's shelf, saying what kind of cover it is. BookMaster's answer when it took the
+    /// A book's jacket, for Vivarium's shelf, saying what kind of cover it is. Vivarium's answer when it took the
     /// push (whether or not the cover beat the one there); nil when it could not be sent. Never parked: the next
     /// sync works out afresh what to send.
     func pushCover(ref: BMBookRef, jpeg: Data, state: CoverState) async -> BMCoverReply? {
@@ -350,10 +350,10 @@ final class BookMaster {
         return (try? JSONDecoder().decode(BMCoverReply.self, from: data)) ?? BMCoverReply(ok: true)
     }
 
-    /// Details edited here, on to BookMaster's catalogue row for a book on its shelf (`pin`): the title, author, pages,
+    /// Details edited here, on to Vivarium's catalogue row for a book on its shelf (`pin`): the title, author, pages,
     /// year, ISBN, blurb and genres the reader changed (`BMCatalogueEdit.changes`). Parked like a push when offline:
     /// what is held is only what changed, and the row is read — and the edit laid over it — at the moment it is sent
-    /// (`completeEdit`), so BookMaster's own blurb, genres, cover and later edits are not written over by a stale copy.
+    /// (`completeEdit`), so Vivarium's own blurb, genres, cover and later edits are not written over by a stale copy.
     func pushCatalogueEdit(pin: String, changes: [String: Any]) async {
         guard let user, syncEnabled, !changes.isEmpty else { return }
         #if DEBUG
@@ -371,26 +371,26 @@ final class BookMaster {
 
         var message: String {
             switch self {
-            case .sent: return "Quote sent to BookMaster"
-            case .queued: return "Quote saved — it will send when BookMaster is available"
+            case .sent: return "Quote sent to Vivarium"
+            case .queued: return "Quote saved — it will send when Vivarium is available"
             case .failed: return "Couldn’t send the quote"
             }
         }
     }
 
-    /// What sending a quote or note answered: how it went, and the BookMaster row's id when it was answered at once.
+    /// What sending a quote or note answered: how it went, and the Vivarium row's id when it was answered at once.
     struct QuoteSendResult: Equatable {
         var delivery: QuoteDelivery
         var remoteId: String?
     }
 
-    /// What sending a bookmark answered: how it went, and the BookMaster row's id.
+    /// What sending a bookmark answered: how it went, and the Vivarium row's id.
     struct BookmarkSendResult: Equatable {
         var delivery: QuoteDelivery
         var remoteId: String?
     }
 
-    /// Send a highlight or selection as a quote or note to BookMaster with its passage, place, note and colour.
+    /// Send a highlight or selection as a quote or note to Vivarium with its passage, place, note and colour.
     /// With `id` (a quote already there, a linked highlight) the row is updated in place.
     @discardableResult
     func postQuote(
@@ -426,9 +426,9 @@ final class BookMaster {
         return QuoteSendResult(delivery: result.delivery, remoteId: remote)
     }
 
-    /// A bookmark made here (`isNew`) or changed, sent to BookMaster as it stands. A new one goes under this
+    /// A bookmark made here (`isNew`) or changed, sent to Vivarium as it stands. A new one goes under this
     /// phone's id for it (`client_id`), so the row has the same id on both sides and an edit or a removal names
-    /// it even when the phone was offline; a changed one goes under its BookMaster id (`remoteBookmarkId`) and
+    /// it even when the phone was offline; a changed one goes under its Vivarium id (`remoteBookmarkId`) and
     /// updates that row. The bookmark's place here is its own: the answer only says which row it went under.
     /// Nil when not linked.
     @discardableResult
@@ -468,7 +468,7 @@ final class BookMaster {
         return BookmarkSendResult(delivery: result.delivery, remoteId: remote)
     }
 
-    /// A bookmark removed here: taken back on BookMaster under its row id, when it has one. Parked like any other
+    /// A bookmark removed here: taken back on Vivarium under its row id, when it has one. Parked like any other
     /// push when offline, so a removal made without a network is sent on the next flush.
     func removeBookmark(_ bookmark: Bookmark) async {
         guard let user, let remote = bookmark.remoteBookmarkId else { return }
@@ -518,7 +518,7 @@ final class BookMaster {
         return try JSONDecoder().decode(BMTogether.self, from: data)
     }
 
-    /// The shared thread on a book, gated the way BookMaster gates it: a note
+    /// The shared thread on a book, gated the way Vivarium gates it: a note
     /// left further on than you are arrives sealed unless `reveal` is set.
     func fetchComments(ref: BMBookRef, reveal: Bool = false) async throws -> BMThread {
         guard let user else { throw BMError.notLinked }
@@ -583,7 +583,7 @@ final class BookMaster {
         return data
     }
 
-    /// A shelf change the way BookMaster's PUT /library/:id makes it:
+    /// A shelf change the way Vivarium's PUT /library/:id makes it:
     /// pin the row for a status, rating or up-next change (or `unshelve`),
     /// or pass a `ref` to put a book on a shelf the way a push resolves it.
     /// `rating` is a double Optional — `.some(nil)` clears the stars.
@@ -647,9 +647,9 @@ final class BookMaster {
         if let data = try? JSONEncoder().encode(shelfRows) { defaults.set(data, forKey: shelfKey) }
     }
 
-    /// A catalogue book's series as BookMaster now has it — filed under `name` (`seriesId`), or taken out (`name`
+    /// A catalogue book's series as Vivarium now has it — filed under `name` (`seriesId`), or taken out (`name`
     /// nil): kept on its cached shelf rows ahead of the next pull, so a second pass neither files it again nor
-    /// unfiles what BookMaster no longer holds.
+    /// unfiles what Vivarium no longer holds.
     func noteSeries(_ name: String?, seriesId: String? = nil, position: Int?, forBookID bookID: String) {
         let trimmed = name?.trimmingCharacters(in: .whitespaces)
         let series = trimmed?.isEmpty == false ? trimmed : nil
@@ -668,7 +668,7 @@ final class BookMaster {
         if changed, let data = try? JSONEncoder().encode(shelfRows) { defaults.set(data, forKey: shelfKey) }
     }
 
-    /// The cover BookMaster says a row wears now (a cover push's answer), into the cached shelf — so the next sync
+    /// The cover Vivarium says a row wears now (a cover push's answer), into the cached shelf — so the next sync
     /// weighs the cover there as it is, not as the last pull saw it.
     func noteRowCover(_ pin: String, _ cover: BMCoverReply.Cover?) {
         guard let i = shelfRows.firstIndex(where: { $0.userBookId == pin }) else { return }
@@ -797,7 +797,7 @@ final class BookMaster {
         return outcomes
     }
 
-    /// A parked edit made ready to send: the catalogue row as BookMaster has it now, with the edit laid over it
+    /// A parked edit made ready to send: the catalogue row as Vivarium has it now, with the edit laid over it
     /// (`BMCatalogueEdit.merged`). Throws when the network won't answer (the edit stays parked); `.wait` for a struggling
     /// server or a link not yet declared dead; `.dead` when the shelf row is gone or the row cannot be edited.
     private func completeEdit(_ body: Data) async throws -> EditStep {
@@ -823,7 +823,7 @@ final class BookMaster {
         return .ready(out)
     }
 
-    /// BookMaster's answer to an edit — the catalogue row as it now stands — into the cached shelf, so what the app
+    /// Vivarium's answer to an edit — the catalogue row as it now stands — into the cached shelf, so what the app
     /// shows and matches against is right before the next pull.
     private func noteCatalogueRow(_ data: Data) {
         guard let row = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -913,11 +913,11 @@ final class BookMaster {
         try? FileManager.default.removeItem(at: queueURL)
         if !warnedBroken {
             warnedBroken = true
-            notice = "BookMaster link broke — link again in Settings"
+            notice = "Vivarium link broke — link again in Settings"
         }
     }
 
-    /// A pinned shelf row that is gone (deleted on BookMaster, or pinned by a
+    /// A pinned shelf row that is gone (deleted on Vivarium, or pinned by a
     /// reader who has since unlinked) answers 404 forever. Retry once without
     /// the pin so the title and author re-resolve it; the reply carries the
     /// right pin, which the caller stores.
@@ -979,8 +979,8 @@ final class BookMaster {
 
     // MARK: The native pages
 
-    /// A read for one of the BookMaster tab's pages: the route asked as the reader, its answer decoded. A refusal is
-    /// handled as everywhere else (a dead link is counted; the message shown is BookMaster's own).
+    /// A read for one of the Vivarium tab's pages: the route asked as the reader, its answer decoded. A refusal is
+    /// handled as everywhere else (a dead link is counted; the message shown is Vivarium's own).
     func read<T: Decodable>(_ path: String, query: [String: String] = [:], as type: T.Type = T.self) async throws -> T {
         try JSONDecoder().decode(T.self, from: try await readData(path, query: query))
     }

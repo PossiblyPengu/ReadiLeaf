@@ -1,12 +1,12 @@
 import Foundation
 
-/// Reading goals shared with BookMaster: Vivarium Reader's year goal is BookMaster's yearly goal (books, pages or hours),
-/// and its month goal is BookMaster's monthly books goal. A pull mirrors BookMaster's goals (`ReadingGoals`), and an
+/// Reading goals shared with Vivarium: Vivarium Reader's year goal is Vivarium's yearly goal (books, pages or hours),
+/// and its month goal is Vivarium's monthly books goal. A pull mirrors Vivarium's goals (`ReadingGoals`), and an
 /// edit here goes up through the bridge's `goal` route so both apps keep one set.
 extension BookMaster {
-    /// Mirror BookMaster's goals into the phone's goal prefs for `now`'s year and month. BookMaster's year goal (if any)
+    /// Mirror Vivarium's goals into the phone's goal prefs for `now`'s year and month. Vivarium's year goal (if any)
     /// becomes Vivarium Reader's, and its monthly books goal becomes Vivarium Reader's month goal; a goal there with none clears one
-    /// already shared; a local goal BookMaster has not seen yet is sent up when there is none there.
+    /// already shared; a local goal Vivarium has not seen yet is sent up when there is none there.
     func applyGoals(_ goals: [BMGoal], now: Date = Date(), calendar: Calendar = .current) {
         let year = calendar.component(.year, from: now)
         let month = calendar.component(.month, from: now)
@@ -40,8 +40,8 @@ extension BookMaster {
         }
     }
 
-    /// BookMaster's goals as they are now (`overview`), mirrored into the phone's goal prefs. Called with every shelf
-    /// pull and whenever BookMaster's overview is opened, so a goal made or cleared on the web reaches here.
+    /// Vivarium's goals as they are now (`overview`), mirrored into the phone's goal prefs. Called with every shelf
+    /// pull and whenever Vivarium's overview is opened, so a goal made or cleared on the web reaches here.
     func pullGoals() async {
         guard let user else { return }
         #if DEBUG
@@ -53,8 +53,8 @@ extension BookMaster {
     }
 
     /// The reader chose their year's goal here — from Settings or the Reading tab's card. Saved here at once and, linked,
-    /// sent to BookMaster (`goal`) as the one yearly goal for this year; an amount of 0 clears it there. A kind changed
-    /// clears the year's old kind there too, so BookMaster keeps one yearly goal.
+    /// sent to Vivarium (`goal`) as the one yearly goal for this year; an amount of 0 clears it there. A kind changed
+    /// clears the year's old kind there too, so Vivarium keeps one yearly goal.
     @discardableResult
     func setYearGoal(
         kind: ReadingYear.Goal.Kind, amount: Int, now: Date = Date(), calendar: Calendar = .current
@@ -88,7 +88,7 @@ extension BookMaster {
         }
     }
 
-    /// The reader chose this month's books goal here: saved at once and, linked, sent to BookMaster as its monthly
+    /// The reader chose this month's books goal here: saved at once and, linked, sent to Vivarium as its monthly
     /// books goal for this month; 0 clears it there.
     @discardableResult
     func setMonthGoal(
@@ -118,7 +118,7 @@ extension BookMaster {
         }
     }
 
-    /// A goal taken back on the BookMaster tab's Progress page: if it was this year's year goal or this month's books
+    /// A goal taken back on the Vivarium tab's Progress page: if it was this year's year goal or this month's books
     /// goal, the phone's goal is cleared with it so the Reading tab and Year in Books follow at once.
     func noteGoalRemoved(_ goal: BMGoal, now: Date = Date(), calendar: Calendar = .current) {
         let year = calendar.component(.year, from: now)
@@ -133,7 +133,7 @@ extension BookMaster {
         }
     }
 
-    /// The goal of this kind and period taken back on BookMaster (`goal` with remove), for a goal cleared here.
+    /// The goal of this kind and period taken back on Vivarium (`goal` with remove), for a goal cleared here.
     func clearGoal(type: String, year: Int, month: Int? = nil) async throws {
         var fields: [String: Any] = ["type": type, "year": year, "remove": true]
         if let month { fields["month"] = month }

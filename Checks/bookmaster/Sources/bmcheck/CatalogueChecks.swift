@@ -1,7 +1,7 @@
 import Foundation
 
 /// The catalogue matching and ranking ports — BookMatching.swift and
-/// BookRanking.swift run the cases BookMaster's own tests set for
+/// BookRanking.swift run the cases Vivarium's own tests set for
 /// shared/matching.ts and shared/ranking.ts, so a hit lands in the same
 /// place whichever app asked.
 private func hit(_ title: String, _ author: String, cover: String? = nil,

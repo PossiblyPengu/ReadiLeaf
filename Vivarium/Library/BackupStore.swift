@@ -86,7 +86,7 @@ final class BackupStore {
 
     /// Every preference the app keeps — the reader's theme, type, goals, appearance, audio, read-aloud voices — as one
     /// plist, base64 in the index. What belongs to this phone or to an account stays out: a folder's security-scoped
-    /// bookmark (it means nothing on another phone), BookMaster's own account, shelf and queue, and anything that names
+    /// bookmark (it means nothing on another phone), Vivarium's own account, shelf and queue, and anything that names
     /// a credential, which the Keychain holds and a backup never carries.
     static func preferences() -> String? {
         var kept: [String: Any] = [:]
@@ -377,7 +377,7 @@ final class BackupStore {
               var book = try? JSONDecoder().decode(Book.self, from: data)
         else { throw BackupError.missingIndex }
         guard !library.books.contains(where: { $0.id == book.id }) else { throw BackupError.alreadyHaveIt }
-        // a backup can come from another BookMaster account — its shelf pins
+        // a backup can come from another Vivarium account — its shelf pins
         // are that reader's, so the next pull re-matches them for this one
         book.bookmasterId = nil
         book.bmStatus = nil

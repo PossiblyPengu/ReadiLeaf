@@ -7,7 +7,7 @@ import Foundation
 /// (`Notifications/NoticePost.swift`) is the only place one is actually made, and `NotificationDelegate` asks this
 /// register what to do with one that arrives. A new notification is a case here, not a prefix somewhere.
 enum NoticeKind: String, CaseIterable {
-    /// A BookMaster item: a suggestion from the other reader, a chat message, news from Kindred or Quest Log
+    /// A Vivarium item: a suggestion from the other reader, a chat message, news from Kindred or Quest Log
     /// (`Notifier`). Its identifier is the inbox item's own, so it wears those two names.
     case together
     /// The reminder to read, at the hour the reader picked (`Reminders`).
@@ -29,7 +29,7 @@ enum NoticeKind: String, CaseIterable {
     var id: String { rawValue }
 
     /// What its notifications are called in iOS's list. The first is the one a new one is made with; the rest are
-    /// what this kind wears when another app names it — a BookMaster item's id is the inbox item's.
+    /// what this kind wears when another app names it — a Vivarium item's id is the inbox item's.
     var prefixes: [String] {
         switch self {
         case .together: return ["nudge:", "notice:"]
@@ -67,7 +67,7 @@ enum NoticeKind: String, CaseIterable {
     /// What it says in bold on the lock screen.
     var title: String {
         switch self {
-        case .together: return "BookMaster"
+        case .together: return "Vivarium"
         case .read: return "Time to Read"
         case .plan: return "A Plan Is Running Out"
         case .download: return "Downloaded"
@@ -130,7 +130,7 @@ enum NoticeKind: String, CaseIterable {
         case book(UUID)
         /// The inbox item it stands for.
         case item(String)
-        /// The Together tab, for a BookMaster one that names nothing.
+        /// The Together tab, for a Vivarium one that names nothing.
         case together
         /// The Reading tab: where the day's goal is shown.
         case reading
@@ -138,9 +138,9 @@ enum NoticeKind: String, CaseIterable {
         case library
     }
 
-    /// Where a tap on one of this kind leads, read from what it carries. Every kind but a BookMaster item names
-    /// the book it is about; an item opens itself; a BookMaster one that named nothing — a pile ("3 new things"), a
-    /// test — goes to Together. The app's own are not BookMaster's and never lead there, linked or not: one that names
+    /// Where a tap on one of this kind leads, read from what it carries. Every kind but a Vivarium item names
+    /// the book it is about; an item opens itself; a Vivarium one that named nothing — a pile ("3 new things"), a
+    /// test — goes to Together. The app's own are not Vivarium's and never lead there, linked or not: one that names
     /// no book (the reminder with nothing in progress) opens the library, and Goal Reached the Reading tab, where the
     /// day's goal is.
     static func destination(_ kind: NoticeKind, info: [String: String]) -> Destination {

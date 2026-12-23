@@ -66,7 +66,7 @@ struct ReadingSection: View {
 }
 
 /// Settings → Goals & stats' year goal: a number of books finished, pages read or hours read and listened to —
-/// BookMaster's yearly goal when linked, and this phone's own otherwise. Off unless the reader sets one.
+/// Vivarium's yearly goal when linked, and this phone's own otherwise. Off unless the reader sets one.
 struct YearGoalSection: View {
     @AppStorage("annual-goal-kind") private var annualKind = ReadingYear.Goal.Kind.books.rawValue
     @AppStorage("annual-goal-amount") private var annualAmount = 0
@@ -74,7 +74,7 @@ struct YearGoalSection: View {
     private var kind: ReadingYear.Goal.Kind { ReadingYear.Goal.Kind(rawValue: annualKind) ?? .books }
 
     /// Moving the kind puts the amount back to Off: 20 books is no 20 hours. Changing it clears the old yearly goal
-    /// on BookMaster with it when linked.
+    /// on Vivarium with it when linked.
     private var kindBinding: Binding<String> {
         Binding(
             get: { annualKind },
@@ -87,7 +87,7 @@ struct YearGoalSection: View {
             })
     }
 
-    /// Choosing the amount saves it here and sends it to BookMaster when linked; Off clears it.
+    /// Choosing the amount saves it here and sends it to Vivarium when linked; Off clears it.
     private var amountBinding: Binding<Int> {
         Binding(
             get: { annualAmount },
@@ -112,13 +112,13 @@ struct YearGoalSection: View {
             PTRunningHead(title: "This year")
         } footer: {
             Text(annualAmount > 0
-                 ? "The Year in Books recap and Reading Stats count towards it — BookMaster keeps the same goal."
+                 ? "The Year in Books recap and Reading Stats count towards it — Vivarium keeps the same goal."
                  : "A number of books finished, pages read, or hours read and listened to, for the year.")
         }
     }
 }
 
-/// Settings → Goals & stats' month goal: BookMaster's monthly books goal when linked, and this phone's own otherwise.
+/// Settings → Goals & stats' month goal: Vivarium's monthly books goal when linked, and this phone's own otherwise.
 struct MonthGoalSection: View {
     @AppStorage("monthly-goal-books") private var monthly = 0
 
@@ -144,7 +144,7 @@ struct MonthGoalSection: View {
         } footer: {
             Text(monthly > 0
                  ? "The Reading tab's goal card counts the books finished this month towards it."
-                 : "A number of books finished this month, shared with BookMaster.")
+                 : "A number of books finished this month, shared with Vivarium.")
         }
     }
 }

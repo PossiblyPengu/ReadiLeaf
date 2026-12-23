@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The numbered steps to take BookMaster's Goodreads file to Goodreads — shown beneath the export once the
+/// The numbered steps to take Vivarium's Goodreads file to Goodreads — shown beneath the export once the
 /// file is saved: download the file again, open Goodreads' Import and Export page, and upload it there.
 struct BMGoodreadsExportSteps: View {
     let fileName: String

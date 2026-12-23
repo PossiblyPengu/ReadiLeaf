@@ -52,7 +52,7 @@ func runAudioQueueChecks() {
     check("an empty line says nothing",
           AudioQueueOrder.summary(items: [], titles: [a: "Dune"]) == nil)
 
-    // the line here and BookMaster's Up next are one list
+    // the line here and Vivarium's Up next are one list
     func book(_ title: String, audio: Bool) -> Book {
         let file = audio ? "x.m4b" : "x.epub"
         return Book(id: UUID(), title: title, author: "Frank Herbert", fileName: file,
@@ -67,20 +67,20 @@ func runAudioQueueChecks() {
     let piranesi = book("Piranesi", audio: false)
     let shelf = [row("m", "Dune Messiah", audio: true, upNext: 2), row("d", "Dune", audio: true, upNext: 1),
                  row("p", "Piranesi", audio: false, upNext: 3)]
-    check("the line takes BookMaster's Up next in its order — the audiobooks only",
+    check("the line takes Vivarium's Up next in its order — the audiobooks only",
           BMShelf.queueOrder(rows: shelf, books: [dune, messiah, piranesi]) == [dune.id, messiah.id],
           "\(BMShelf.queueOrder(rows: shelf, books: [dune, messiah, piranesi]))")
-    check("an audiobook BookMaster has on Up next that is not on the phone waits on the shelf, not the line",
+    check("an audiobook Vivarium has on Up next that is not on the phone waits on the shelf, not the line",
           BMShelf.queueOrder(rows: [row("h", "Hyperion", audio: true, upNext: 1)], books: [dune]).isEmpty)
-    check("a book put on the line is written to BookMaster's Up next in the same order",
+    check("a book put on the line is written to Vivarium's Up next in the same order",
           BMShelf.upNextWrite(queue: [messiah.id, dune.id], books: [dune, messiah, piranesi], rows: shelf)
               == ["ub-m", "ub-d", "ub-p"],
           "\(String(describing: BMShelf.upNextWrite(queue: [messiah.id, dune.id], books: [dune, messiah, piranesi], rows: shelf)))")
-    check("a line BookMaster already holds is not written again",
+    check("a line Vivarium already holds is not written again",
           BMShelf.upNextWrite(queue: [dune.id, messiah.id], books: [dune, messiah, piranesi], rows: shelf) == nil)
-    check("clearing the line leaves an ebook on BookMaster's Up next",
+    check("clearing the line leaves an ebook on Vivarium's Up next",
           BMShelf.upNextWrite(queue: [], books: [dune, messiah, piranesi], rows: shelf) == ["ub-p"])
-    check("a book taken off the line leaves BookMaster's Up next, the ebook staying",
+    check("a book taken off the line leaves Vivarium's Up next, the ebook staying",
           BMShelf.upNextWrite(queue: [messiah.id], books: [dune, messiah, piranesi], rows: shelf) == ["ub-m", "ub-p"],
           "\(String(describing: BMShelf.upNextWrite(queue: [messiah.id], books: [dune, messiah, piranesi], rows: shelf)))")
 }

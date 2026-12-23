@@ -1,6 +1,6 @@
 import Foundation
 
-// Checks for the BookMaster shelf the app shows: which rows are not on this iPhone, how they group, and
+// Checks for the Vivarium shelf the app shows: which rows are not on this iPhone, how they group, and
 // that a cached row still reads. No servers needed.
 
 private func row(_ id: String, _ title: String, _ author: String?, _ status: String, upNext: Int? = nil,
@@ -12,7 +12,7 @@ private func row(_ id: String, _ title: String, _ author: String?, _ status: Str
 
 @MainActor
 func runShelfChecks() {
-    section("The BookMaster shelf inside the app")
+    section("The Vivarium shelf inside the app")
     var dune = Book(id: UUID(), title: "Dune", author: "Frank Herbert", fileName: "d.epub", fileNames: ["d.epub"], addedAt: Date())
     var pinned = Book(id: UUID(), title: "A file called something else", author: "", fileName: "p.epub", fileNames: ["p.epub"], addedAt: Date())
     pinned.bookmasterId = "ub-pin"
@@ -55,7 +55,7 @@ func runShelfChecks() {
     let groups = BMShelf.groups(missing)
     check("groups run Up next, Reading, Want to read, Finished, Other — and empty ones are left out",
           groups.map(\.title) == ["Up next", "Finished", "Other"], "\(groups.map(\.title))")
-    check("Up next keeps BookMaster's own order", groups.first?.rows.map(\.userBookId) == ["ub-persuasion", "ub-emma"])
+    check("Up next keeps Vivarium's own order", groups.first?.rows.map(\.userBookId) == ["ub-persuasion", "ub-emma"])
     check("a row that is up next is not also listed under its status",
           !groups.contains { $0.title == "Want to read" })
     check("every row is in exactly one group", groups.flatMap(\.rows).count == missing.count)

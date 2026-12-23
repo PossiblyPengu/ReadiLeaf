@@ -57,9 +57,9 @@ enum DebugScenario {
         }
     }
 
-    /// A made-up BookMaster link for the simulator (`BMFake`): a whole shelf (one book of which is in the seeded
+    /// A made-up Vivarium link for the simulator (`BMFake`): a whole shelf (one book of which is in the seeded
     /// library), a partner with a suggestion waiting and notices from the rest of the suite, and a thread on a book's
-    /// notes. With it the app is *linked* — the BookMaster tab, the shelf, the partner strip, the chat dot, the settings
+    /// notes. With it the app is *linked* — the Vivarium tab, the shelf, the partner strip, the chat dot, the settings
     /// rows and every push work — and no request ever leaves the phone (`BookMaster.isFake`, DEBUG only).
     private static func linkForPhotos() {
         BookMaster.shared.debugLink(shelf: BMFake.shelf, together: BMFake.together, thread: BMFake.thread)
@@ -178,7 +178,7 @@ enum DebugScenario {
         switch screen {
         case "library", "search": selectTab(.library)
         case "reading": selectTab(.reading)
-        // the BookMaster tab's pages, drawn natively (with `-PTDebugLinked 1` they read the made-up account)
+        // the Vivarium tab's pages, drawn natively (with `-PTDebugLinked 1` they read the made-up account)
         case "stats", "progress": router.showBookMaster(.progress)
         case "together": router.showBookMaster(.together)
         case "shelf": router.showBookMaster(.shelf)
@@ -250,7 +250,7 @@ enum DebugScenario {
         case "player": if let audio { PlaybackCoordinator.shared.start(audio, library: library); selectTab(.reading) }
         case "link": router.showLink = true
         case "resume":
-            // BookMaster has Alice at 62% and this phone has never opened her: opening asks
+            // Vivarium has Alice at 62% and this phone has never opened her: opening asks
             if let alice = library.books.first(where: { $0.title.hasPrefix("Alice") }) {
                 library.updateBookMaster(alice.id) { $0.bmRemotePercent = 62; $0.bmStatus = "reading" }
                 router.open(library.books.first { $0.id == alice.id } ?? alice, library: library)

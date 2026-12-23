@@ -4,10 +4,11 @@
  *
  * Pages Function over Workers AI (the `AI` binding in wrangler.toml). The app posts
  * one request's text — only what the reader has already read — and gets the model's
- * answer back; nothing is stored. The reader's BookMaster username (`x-tl-user`) and
- * device key (`x-tl-key`) are checked with BookMaster before the model is asked, so
+ * answer back; nothing is stored. The reader's Vivarium username (`x-tl-user`) and
+ * device key (`x-tl-key`) are checked with Vivarium before the model is asked, so
  * only linked readers can use it.
  */
+import { webOrigin } from "../_lib/web.js";
 
 export const DEFAULT_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 const MAX_SYSTEM = 2_000;
@@ -20,11 +21,10 @@ const json = (status, body) =>
     headers: { "content-type": "application/json" },
   });
 
-const BM = (env) => env.BOOKMASTER_URL || "https://bookmaster.pages.dev";
 const KEY_TTL = 60 * 60 * 1000;
 const REFUSAL_TTL = 60 * 1000;
 const known = new Map();
-// A rejected pair is remembered for a minute too, so one bad key being hammered is one BookMaster call, not thousands.
+// A rejected pair is remembered for a minute too, so one bad key being hammered is one Vivarium call, not thousands.
 const refused = new Map();
 
 // Best-effort local quotas per isolate, backed by shared KV windows when STORY_QUOTA is bound. Memory alone cannot
@@ -68,13 +68,13 @@ async function overSharedLimit(env, key, limit, window) {
   }
   return false;
 }
-// BookMaster answers any of its reader routes with 404 "Unknown reader" unless the key
+// Vivarium answers any of its reader routes with 404 "Unknown reader" unless the key
 // is the one it minted for that username. A good pair is remembered for an hour.
 async function readerOk(env, user, key) {
   const id = `${user}\n${key}`;
   if ((known.get(id) ?? 0) > Date.now()) return true;
   if ((refused.get(id) ?? 0) > Date.now()) return false;
-  const url = new URL(`${BM(env)}/api/vivarium/quotes`);
+  const url = new URL(`${webOrigin(env)}/api/vivarium/quotes`);
   url.searchParams.set("username", user);
   url.searchParams.set("ub", "-");
   const res = await fetch(url, {
@@ -86,7 +86,7 @@ async function readerOk(env, user, key) {
     refused.set(id, Date.now() + REFUSAL_TTL);
     return false;
   }
-  if (!res.ok) throw new Error(`BookMaster answered ${res.status}`);
+  if (!res.ok) throw new Error(`Vivarium answered ${res.status}`);
   if (known.size > 1000) known.clear();
   known.set(id, Date.now() + KEY_TTL);
   return true;
@@ -101,8 +101,8 @@ export const onRequestPost = async ({ request, env }) => {
   const key = request.headers.get("x-tl-key") || "";
   const user = request.headers.get("x-tl-user") || "";
   if (key.length < 16 || key.length > 256 || !user || user.length > 64)
-    return json(401, { error: "Link BookMaster to use this" });
-  // counted before BookMaster is asked, so a flood is stopped here rather than at the bridge
+    return json(401, { error: "Link Vivarium to use this" });
+  // counted before Vivarium is asked, so a flood is stopped here rather than at the bridge
   const address = request.headers.get("cf-connecting-ip") || "unknown";
   const windows = [
     [`r:${user}:m`, LIMITS.readerMinute, MINUTE],
@@ -116,9 +116,9 @@ export const onRequestPost = async ({ request, env }) => {
     return json(429, TOO_MANY);
   if (inFlight >= MAX_IN_FLIGHT) return json(429, { error: "Busy — try again in a moment." });
   try {
-    if (!(await readerOk(env, user, key))) return json(401, { error: "Link BookMaster to use this" });
+    if (!(await readerOk(env, user, key))) return json(401, { error: "Link Vivarium to use this" });
   } catch {
-    return json(503, { error: "BookMaster can't be reached. Try again later." });
+    return json(503, { error: "Vivarium can't be reached. Try again later." });
   }
 
   let body;

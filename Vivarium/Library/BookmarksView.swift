@@ -199,7 +199,7 @@ struct BookmarksView: View {
         }
     }
 
-    /// Forget one bookmark: it goes from the book that kept it, and from this list with it — and from BookMaster
+    /// Forget one bookmark: it goes from the book that kept it, and from this list with it — and from Vivarium
     /// when it is there.
     private func remove(_ item: Item) {
         library.mutate(item.book.id) { $0.bookmarks.removeAll { $0.id == item.bookmark.id } }

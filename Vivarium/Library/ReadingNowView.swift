@@ -223,7 +223,7 @@ struct ReadingNowView: View {
 
 /// The book you are in, on the screen's poured surface: the suite's leaf green with its cover standing on it, the title
 /// in the display serif and what is left of it in white, a white bar for where you are, and a white pill to go back in —
-/// the same hero BookMaster opens on. An audiobook on the go beside the book being read gets one of its own, the same.
+/// the same hero Vivarium opens on. An audiobook on the go beside the book being read gets one of its own, the same.
 struct ContinueStage: View {
     let book: Book
     let cover: UIImage?

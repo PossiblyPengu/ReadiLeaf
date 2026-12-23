@@ -2,7 +2,7 @@ import Foundation
 
 // Checks for the chat's pure half: whether the suite's feed says a message waits, the floating button,
 // and the shared room's messages, reactions, paging and day-and-burst layout. (The screen and the bridge
-// are checked by the build and BookMaster's own tests.)
+// are checked by the build and Vivarium's own tests.)
 
 @MainActor
 func runChatChecks() {

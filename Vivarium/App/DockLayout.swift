@@ -4,7 +4,7 @@ import Foundation
 /// places* in one continuous move and not as one picture replaced by another:
 ///
 ///   open     [ strip ]              the strip stands above the tab row, on one surface
-///            [ Read  Library  BookMaster ]
+///            [ Read  Library  Vivarium ]
 ///   folded   [ ◉ ][ strip ]         the tabs have drawn in to the one you are on, and the strip has dropped into their row
 ///
 /// `fold` runs from 0 (open) to 1 (folded) and every position here is a straight line between the two ends, so the dock

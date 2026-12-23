@@ -1,7 +1,7 @@
 import Foundation
 
 /// Hardcover's catalogue (hardcover.app, GraphQL): good modern coverage, series, and community-chosen jackets — the
-/// catalogue book details come from first, here and in BookMaster (`functions/_lib/hardcover.ts`, the same request and
+/// catalogue book details come from first, here and in Vivarium (`functions/_lib/hardcover.ts`, the same request and
 /// the same reading of the answer); the others fill what it leaves out.
 /// This is the pure part — the request body and the reading of the answer — so the Linux checks can run it.
 /// The network and the reader's token are in `HardcoverClient`.
@@ -46,7 +46,7 @@ enum HardcoverCore {
     }
 
     /// Whether an ISBN was issued for an English-language book: the 978-0, 978-1 and 979-8 groups (0 and 1 as an
-    /// ISBN-10) — BookMaster's `isEnglishIsbn`. Both readers read in English, and Goodreads matches a book by its
+    /// ISBN-10) — Vivarium's `isEnglishIsbn`. Both readers read in English, and Goodreads matches a book by its
     /// ISBN, so a translation's would put the book there in Spanish.
     static func isEnglish(_ isbn: String) -> Bool {
         isbn.count == 13

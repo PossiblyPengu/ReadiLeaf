@@ -13,7 +13,7 @@ struct RootView: View {
     @State private var finishedID: UUID?
     /// The dock's own state: folded or open, who has asked it to step aside, how tall it stands.
     @State private var dock = DockState()
-    /// The audiobooks waiting to play — observed so a change made to the line writes BookMaster's Up next.
+    /// The audiobooks waiting to play — observed so a change made to the line writes Vivarium's Up next.
     @State private var queue = AudioQueue.shared
     /// A cover and the book's page opened from it are matched in this, so the page grows out of the cover (iOS 18).
     @Namespace private var zoom
@@ -96,8 +96,8 @@ struct RootView: View {
             .onChange(of: library.books.map(\.id), initial: true) { _, ids in
                 AudioQueue.shared.prune(available: Set(ids))
             }
-            // the line and BookMaster's Up next are one list: a change made here writes the line to BookMaster in
-            // the same order (a pull's own change matches what BookMaster holds, so nothing is sent back)
+            // the line and Vivarium's Up next are one list: a change made here writes the line to Vivarium in
+            // the same order (a pull's own change matches what Vivarium holds, so nothing is sent back)
             .onChange(of: queue.items) { _, items in
                 Task { await bookMaster.syncQueue(items, library: library) }
             }
@@ -124,7 +124,7 @@ struct RootView: View {
         playback.start(book, library: library, playing: true)
     }
 
-    /// Where presence says the reader is: the tab, and on BookMaster's which page.
+    /// Where presence says the reader is: the tab, and on Vivarium's which page.
     private func sayWhere() {
         switch router.tab {
         case .bookmaster: bookMaster.place = router.bmPage == .progress ? "stats" : "bookmaster"
@@ -240,14 +240,14 @@ struct RootView: View {
             }
     }
 
-    /// BookMaster's sign-in; the code it ends with is spent here and the shelf pulled.
+    /// Vivarium's sign-in; the code it ends with is spent here and the shelf pulled.
     private var linkSheet: some View {
         BookMasterLinkSheet(
             onCode: { code in
                 router.showLink = false
                 Task {
                     if let message = await BookMasterLinker.shared.finish(code: code) {
-                        bookMaster.notice = "Couldn’t link BookMaster: \(message)"
+                        bookMaster.notice = "Couldn’t link Vivarium: \(message)"
                     } else {
                         // the pull settles the covers too (`syncCovers`)
                         await bookMaster.pullShelf(into: library)
@@ -355,7 +355,7 @@ struct RootView: View {
         BookEditSheet(book: book)
     }
 
-    /// What went wrong, BookMaster's notice and the "continue from BookMaster?" question. (Removing a book is asked
+    /// What went wrong, Vivarium's notice and the "continue from Vivarium?" question. (Removing a book is asked
     /// over the book itself — a cover, Book Info's row, the select bar: `RemoveBookDialog`.)
     private func alerts<V: View>(_ content: V) -> some View {
         content
@@ -369,13 +369,13 @@ struct RootView: View {
             } message: {
                 Text(library.lastError ?? "")
             }
-            .alert((bookMaster.notice ?? "BookMaster").ptAlertTitle(or: "BookMaster"), isPresented: noticeShown) {
+            .alert((bookMaster.notice ?? "Vivarium").ptAlertTitle(or: "Vivarium"), isPresented: noticeShown) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(bookMaster.notice ?? "")
             }
             .alert(
-                "Continue from BookMaster?",
+                "Continue from Vivarium?",
                 isPresented: resumeShown,
                 presenting: router.resumePrompt
             ) { prompt in
@@ -402,7 +402,7 @@ struct RootView: View {
     private static func resumeMessage(_ prompt: ResumePrompt) -> String {
         let remote = ResumeOffer.label(prompt.fraction)
         let here = ResumeOffer.label(prompt.book.progression ?? 0)
-        return "BookMaster has you \(remote) of the way through “\(prompt.book.title)”. This device is at \(here)."
+        return "Vivarium has you \(remote) of the way through “\(prompt.book.title)”. This device is at \(here)."
     }
 
     // MARK: Shells

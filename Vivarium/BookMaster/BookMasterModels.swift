@@ -5,7 +5,7 @@ import Security
 
 /// The reader this device is linked as. The bridge secret lives in the Pages
 /// Function; `deviceKey` is this device's own credential, minted at link and
-/// sent as X-TL-Key — BookMaster requires it once VIVARIUM_REQUIRE_KEY is on.
+/// sent as X-TL-Key — Vivarium requires it once VIVARIUM_REQUIRE_KEY is on.
 struct BMUser: Codable, Equatable {
     var username: String
     var displayName: String?
@@ -18,7 +18,7 @@ struct BMUser: Codable, Equatable {
     }
 }
 
-/// The per-device key BookMaster mints at link. A credential, so it lives in the
+/// The per-device key Vivarium mints at link. A credential, so it lives in the
 /// Keychain — this device only, while it is unlocked — rather than inside the account
 /// record in the settings plist. (The check build has no Keychain: there the key simply
 /// is not persisted, which changes nothing a check can see.)
@@ -80,21 +80,21 @@ struct BMPushReply: Decodable {
 
 /// The fields every push uses to say which book it means — identity first,
 /// then the catalogue facts this copy already knows, so a push fills gaps in
-/// BookMaster's row rather than leaving them for a later lookup.
+/// Vivarium's row rather than leaving them for a later lookup.
 struct BMBookRef: Encodable {
     var title: String
     var author: String
     var isbn: String?
     var openLibraryId: String?
-    /// The shelf row BookMaster gave back last time; pinning beats guessing.
+    /// The shelf row Vivarium gave back last time; pinning beats guessing.
     var userBookId: String?
     var bookDescription: String?
     var publishedYear: Int?
-    /// A real page count, when the file has one — BookMaster converts the
+    /// A real page count, when the file has one — Vivarium converts the
     /// pushed percent into pages so a PDF or a page-listed EPUB can say
     /// "page 138 of 320" rather than a bare 43%.
     var totalPages: Int?
-    /// The book's genres, when this copy knows them — a row BookMaster makes from a push keeps them, and an
+    /// The book's genres, when this copy knows them — a row Vivarium makes from a push keeps them, and an
     /// existing row only where it has none (`fillBookGaps`).
     var genres: [String]? = nil
 
@@ -132,8 +132,8 @@ struct BMProgressPush: Encodable {
     }
 }
 
-/// A jacket for BookMaster to show on the shelf: the book fields at the top level, then the image and what kind of
-/// cover it is (`CoverRule`) — BookMaster takes it only where it beats the cover the book has there.
+/// A jacket for Vivarium to show on the shelf: the book fields at the top level, then the image and what kind of
+/// cover it is (`CoverRule`) — Vivarium takes it only where it beats the cover the book has there.
 struct BMCoverPush: Encodable {
     var username: String
     var book: BMBookRef
@@ -157,14 +157,14 @@ struct BMCoverPush: Encodable {
         try c.encode(coverB64, forKey: .coverB64)
         try c.encode(coverMime, forKey: .coverMime)
         try c.encode((state.source ?? .file).rawValue, forKey: .coverSource)
-        // a whole number of ms, as BookMaster keeps it
+        // a whole number of ms, as Vivarium keeps it
         if let at = state.at { try c.encode(Int64(at.rounded()), forKey: .coverAt) }
         try c.encode(state.square, forKey: .coverSquare)
     }
 }
 
-/// BookMaster's answer to a cover push: whether it took it, and the cover the book wears there now either way.
-/// A BookMaster from before the rule answers only `ok`.
+/// Vivarium's answer to a cover push: whether it took it, and the cover the book wears there now either way.
+/// A Vivarium from before the rule answers only `ok`.
 struct BMCoverReply: Decodable, Equatable {
     struct Cover: Decodable, Equatable {
         var url: String?
@@ -186,8 +186,8 @@ struct BMSessionPush: Encodable {
     var durationMinutes: Int?
     /// When the stretch ended, in milliseconds since 1970 — what the bridge requires.
     var at: Double
-    /// The sitting's id on this phone (32 hex letters), which BookMaster keeps as the row's own id so the two logs
-    /// hold one sitting under one id. A BookMaster from before this ignores it and makes its own id.
+    /// The sitting's id on this phone (32 hex letters), which Vivarium keeps as the row's own id so the two logs
+    /// hold one sitting under one id. A Vivarium from before this ignores it and makes its own id.
     var clientId: String? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -215,13 +215,13 @@ struct BMQuotePush: Encodable {
     var book: BMBookRef
     var content: String
     var percent: Double?
-    /// The note kept under the passage on BookMaster, when it has one.
+    /// The note kept under the passage on Vivarium, when it has one.
     var note: String?
     /// The highlight's colour (`HighlightColor` raw value: yellow, green, blue, pink, purple).
     var color: String?
     /// `quote` (a passage) or `note` (a note on the book with no passage).
     var type: String?
-    /// An existing BookMaster quote or note to update in place (a linked highlight edited here).
+    /// An existing Vivarium quote or note to update in place (a linked highlight edited here).
     var id: String?
 
     enum CodingKeys: String, CodingKey { case username, content, percent, note, color, type, id }
@@ -239,7 +239,7 @@ struct BMQuotePush: Encodable {
     }
 }
 
-/// A bookmark pushed to BookMaster: the book fields at the top level (as every push carries them), then the
+/// A bookmark pushed to Vivarium: the book fields at the top level (as every push carries them), then the
 /// bookmark's own title, place, note and colour. `title` is the book's — the bookmark's comes as `bookmark_title`.
 struct BMBookmarkPush: Encodable {
     var username: String
@@ -248,14 +248,14 @@ struct BMBookmarkPush: Encodable {
     var bookmarkTitle: String
     /// The page's place, as a Readium `Locator` in JSON; nil for an audiobook's moment.
     var locator: String?
-    /// 0…100 through the book — the bridge's percent shape, turned back to 0…1 by BookMaster.
+    /// 0…100 through the book — the bridge's percent shape, turned back to 0…1 by Vivarium.
     var percent: Double?
     /// The moment in an audiobook, in seconds from the start of the book.
     var audioPosition: Double?
     var note: String?
     /// The bookmark's colour (`HighlightColor` raw value: yellow, green, blue, pink, purple).
     var color: String?
-    /// An existing BookMaster bookmark to update in place; nil for a new one.
+    /// An existing Vivarium bookmark to update in place; nil for a new one.
     var id: String?
     /// A new bookmark's row id: the bookmark's own id here (32 hex letters), so both sides keep one id.
     var clientId: String?
@@ -292,8 +292,8 @@ enum BMError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notLinked: return "Not linked to BookMaster"
-        case let .server(code, message): return message ?? "BookMaster answered \(code)"
+        case .notLinked: return "Not linked to Vivarium"
+        case let .server(code, message): return message ?? "Vivarium answered \(code)"
         }
     }
 }
@@ -436,7 +436,7 @@ struct BMShelfWriteReply: Decodable {
     var newAchievements: [BMAchievement]?
 }
 
-/// What the row means for a status change. `abandoned` is BookMaster's word
+/// What the row means for a status change. `abandoned` is Vivarium's word
 /// for the shelf a reader set a book aside on.
 enum BMShelfStatus: String, CaseIterable, Identifiable {
     case wantToRead = "want_to_read"
@@ -511,7 +511,7 @@ struct BMImportPreview: Decodable, Hashable {
         sample = c.list("sample")
     }
 
-    /// The shelves the preview counts, in BookMaster's own shelf order — each with its label and count.
+    /// The shelves the preview counts, in Vivarium's own shelf order — each with its label and count.
     var shelves: [(status: BMShelfStatus, count: Int)] {
         var out: [(status: BMShelfStatus, count: Int)] = []
         for status in BMShelfStatus.allCases {

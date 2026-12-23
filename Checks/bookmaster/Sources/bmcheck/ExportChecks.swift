@@ -1,7 +1,7 @@
 import Foundation
 
 // Checks for the Goodreads export on the phone: the page Goodreads takes it on, the bridge's layout word, the
-// filename BookMaster's web saves it under, and the made-up export reading back through the app's own parser.
+// filename Vivarium's web saves it under, and the made-up export reading back through the app's own parser.
 
 @MainActor
 func runExportChecks() {
@@ -14,7 +14,7 @@ func runExportChecks() {
 
     let iso = ISO8601DateFormatter()
     let noon = iso.date(from: "2026-12-09T12:00:00Z")!
-    check("the file is named as BookMaster's web names it, the day in UTC",
+    check("the file is named as Vivarium's web names it, the day in UTC",
           BMGoodreadsExport.fileName(now: noon) == "bookmaster-goodreads-2026-12-09.csv",
           BMGoodreadsExport.fileName(now: noon))
     let late = iso.date(from: "2026-12-09T23:30:00-08:00")!

@@ -2,7 +2,7 @@ import Foundation
 
 /// One book's sittings in the reading log, for Book Info's **Your history**: newest first, each with the day it was
 /// read, how long it lasted, whether it was a listen, and where in the book it stopped — with the first and last time
-/// the book was read. A finish recorded on BookMaster with no sitting here (a finish marker, no minutes) has its row
+/// the book was read. A finish recorded on Vivarium with no sitting here (a finish marker, no minutes) has its row
 /// too. Pure, like `ReadingStats`: the sittings come in, nothing else does.
 struct ReadingHistory: Equatable {
     struct Sitting: Equatable, Identifiable {
@@ -13,7 +13,7 @@ struct ReadingHistory: Equatable {
         var audio: Bool
         /// 0…1 through the book when it ended.
         var stopped: Double
-        /// Whether it finished the book — a finish marker from BookMaster finished it with no time on it.
+        /// Whether it finished the book — a finish marker from Vivarium finished it with no time on it.
         var finished: Bool = false
 
         /// "62% in" — where the sitting left the book; empty when it did not say.

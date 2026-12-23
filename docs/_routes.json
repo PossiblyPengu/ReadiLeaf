@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/Vivarium.ipa",
+    "/update.json",
+    "/flarestore.json",
+    "/about",
+    "/about.html",
+    "/privacy",
+    "/privacy.html",
+    "/backup-format.md",
+    "/icons/*"
+  ]
+}

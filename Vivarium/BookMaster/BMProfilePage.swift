@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Profile — the reader on BookMaster, drawn as a page of the almanac: the name the other reader sees (changed here),
+/// Profile — the reader on Vivarium, drawn as a page of the almanac: the name the other reader sees (changed here),
 /// the counts, every quote and note kept, the library exported as a spreadsheet, in Goodreads' layout or as
-/// BookMaster's archive (with the steps to take the Goodreads file there), the chat and the other apps, and
-/// BookMaster's own site for whatever it has that is not drawn here.
+/// Vivarium's archive (with the steps to take the Goodreads file there), the chat and the other apps, and
+/// Vivarium's own site for whatever it has that is not drawn here.
 struct BMProfilePage: View {
     /// Which export is being made, so its button says so and the others wait.
     private enum Exported: Equatable {
@@ -20,7 +20,7 @@ struct BMProfilePage: View {
     private let bookMaster = BookMaster.shared
 
     var body: some View {
-        BMPageScroll(above: "BookMaster", title: name,
+        BMPageScroll(above: "Vivarium", title: name,
                      deck: "The reader — the name the other reader sees, the quotes you keep and the library’s export.",
                      refresh: load) {
             if let stats = overview?.stats { figures(stats) }
@@ -49,7 +49,7 @@ struct BMProfilePage: View {
                 }
                 .buttonStyle(PressableStyle())
                 Button { export(.json) } label: {
-                    row(exporting == .json ? "Exporting…" : "BookMaster archive (JSON)", symbol: "archivebox")
+                    row(exporting == .json ? "Exporting…" : "Vivarium archive (JSON)", symbol: "archivebox")
                 }
                 .buttonStyle(PressableStyle())
             }
@@ -72,7 +72,7 @@ struct BMProfilePage: View {
                     .buttonStyle(PressableStyle())
                 }
                 Button { router.browser = BMWebLaunch(app: .bookmaster, url: nil) } label: {
-                    row("BookMaster on the web", symbol: "safari")
+                    row("Vivarium on the web", symbol: "safari")
                 }
                 .buttonStyle(PressableStyle())
                 Button { router.showSettings = true } label: {
@@ -133,8 +133,8 @@ struct BMProfilePage: View {
         bookMaster.attempt { try await bookMaster.rename(wanted) }
     }
 
-    /// The library as BookMaster exports it, into a file for the share sheet (Files, Numbers, AirDrop). The
-    /// Goodreads layout is BookMaster's web file, and the steps to take it to Goodreads show beneath the buttons.
+    /// The library as Vivarium exports it, into a file for the share sheet (Files, Numbers, AirDrop). The
+    /// Goodreads layout is Vivarium's web file, and the steps to take it to Goodreads show beneath the buttons.
     private func export(_ kind: Exported) {
         exporting = kind
         Task {
@@ -145,10 +145,10 @@ struct BMProfilePage: View {
                 switch kind {
                 case .csv:
                     data = try await bookMaster.export(csv: true)
-                    name = "BookMaster-\(day()).csv"
+                    name = "Vivarium-\(day()).csv"
                 case .json:
                     data = try await bookMaster.export(csv: false)
-                    name = "BookMaster-\(day()).json"
+                    name = "Vivarium-\(day()).json"
                 case .goodreads:
                     data = try await bookMaster.exportGoodreads()
                     name = BMGoodreadsExport.fileName()
@@ -189,7 +189,7 @@ struct BMKeptPage: View {    @State private var kept: [BMKept]?
                     PTEmpty {
                         Label("No Quotes Yet", systemImage: "quote.opening")
                     } description: {
-                        Text("Quotes you keep from your books — here, in the reader, or in BookMaster — gather here.")
+                        Text("Quotes you keep from your books — here, in the reader, or in Vivarium — gather here.")
                     }
                 } else if shown.isEmpty {
                     PTEmpty.search(text: query)

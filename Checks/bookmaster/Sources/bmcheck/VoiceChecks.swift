@@ -204,7 +204,7 @@ func runReadingSpanChecks() {
 
     var peek = ReadingSpan(startingAt: 0.40)
     peek.jumped(); peek.moved(to: 0.998)
-    check("a peek at the last page is not 'finished' for BookMaster", peek.reachedByJump && peek.reportable(0.998) == 0.99 && peek.reportable(0.5) == 0.5)
+    check("a peek at the last page is not 'finished' for Vivarium", peek.reachedByJump && peek.reportable(0.998) == 0.99 && peek.reportable(0.5) == 0.5)
     peek.moved(to: 1.0)
     check("…until the last page is reached by reading on", !peek.reachedByJump && peek.reportable(1.0) == 1.0 && peek.span > 0)
 

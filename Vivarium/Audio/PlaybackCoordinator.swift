@@ -21,7 +21,7 @@ final class PlaybackCoordinator {
     /// queue does when one audiobook finishes and the next is waiting.
     func start(_ book: Book, library: LibraryStore, playing: Bool = false) {
         if bookID == book.id, let player {
-            // a restart or a jump to BookMaster's place may have changed the record since it loaded
+            // a restart or a jump to Vivarium's place may have changed the record since it loaded
             player.adopt(library.books.first { $0.id == book.id } ?? book)
             if let moment = AudioStartAt.takeMoment(for: book.id) {
                 // a bookmark's moment: plays from there, never only going to it

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// BookMaster's shelf, drawn here as a page of the almanac: the copy the app keeps (`BookMaster.shelfRows`), filtered,
-/// searched and ordered as BookMaster's library page is (`BMShelfView`). Every entry opens its own page (`BMBookScreen`);
+/// Vivarium's shelf, drawn here as a page of the almanac: the copy the app keeps (`BookMaster.shelfRows`), filtered,
+/// searched and ordered as Vivarium's library page is (`BMShelfView`). Every entry opens its own page (`BMBookScreen`);
 /// its hold menu reads it here when this iPhone has it, moves it to another shelf, puts it on Up next, or takes it off.
 struct BMShelfPage: View {
     @EnvironmentObject private var library: LibraryStore
@@ -26,7 +26,7 @@ struct BMShelfPage: View {
                 PTEmpty {
                     Label("Nothing on the Shelf", systemImage: "books.vertical")
                 } description: {
-                    Text("Books you add here, in BookMaster or with Find a Book show up on your shelf.")
+                    Text("Books you add here, in Vivarium or with Find a Book show up on your shelf.")
                 }
                 .padding(.top, 30)
             } else if shown.isEmpty {
@@ -152,7 +152,7 @@ struct BMTogetherPage: View {
                         .foregroundStyle(Color.ptMuted)
                 }
             } else {
-                Text("When someone joins you on BookMaster, their reading and suggestions show up here.")
+                Text("When someone joins you on Vivarium, their reading and suggestions show up here.")
                     .font(.subheadline)
                     .foregroundStyle(Color.ptMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -209,7 +209,7 @@ struct BMTogetherPage: View {
         .padding(.top, 10)
     }
 
-    /// Accepting shelves the book on Want to read (BookMaster does it) and pulls the shelf so it is there at once;
+    /// Accepting shelves the book on Want to read (Vivarium does it) and pulls the shelf so it is there at once;
     /// either way the suggestion is gone, and its notification is read.
     private func answer(_ nudge: BMNudge, accept: Bool) {
         answering.insert(nudge.id)
@@ -319,8 +319,8 @@ struct BMTogetherPage: View {
     }
 }
 
-/// The reading figures the Reading tab shows — one history with BookMaster's (`ReadingLog`, `ReadingHistorySync`), so
-/// what this page says agrees with BookMaster's Progress and Wrapped.
+/// The reading figures the Reading tab shows — one history with Vivarium's (`ReadingLog`, `ReadingHistorySync`), so
+/// what this page says agrees with Vivarium's Progress and Wrapped.
 struct BMPhoneStatsPage: View {
     @ObservedObject private var log = ReadingLog.shared
 
@@ -328,7 +328,7 @@ struct BMPhoneStatsPage: View {
 
     var body: some View {
         BMPageScroll(above: "Progress", title: "On This iPhone",
-                     deck: "The reading record, shared with BookMaster — sittings from here and there in one history.", refresh: {}) {
+                     deck: "The reading record, shared with Vivarium — sittings from here and there in one history.", refresh: {}) {
             // the day against its goal, the streak and the week — the card the Reading tab shows, with the goals it
             // sets and the fuller sheet behind it
             ReadingGoalCard()

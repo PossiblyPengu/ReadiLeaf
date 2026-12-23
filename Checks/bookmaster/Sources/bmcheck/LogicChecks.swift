@@ -1,6 +1,6 @@
 import Foundation
 
-// Checks for the app's pure logic: audiobook chapters, the BookMaster resume
+// Checks for the app's pure logic: audiobook chapters, the Vivarium resume
 // offer and the notification plan. No servers needed.
 
 private func chapter(_ id: Int, _ title: String, _ start: Double, _ end: Double) -> AudioChapter {
@@ -74,7 +74,7 @@ func runLogic() {
     check("previous: at the head of the first stays", AudioChapters.previousTarget(position: 1, in: list) == 0)
     check("previous: none without chapters", AudioChapters.previousTarget(position: 1, in: []) == nil)
 
-    section("BookMaster resume offer")
+    section("Vivarium resume offer")
     func book(progression: Double?, remote: Double?, status: String? = "reading", dismissed: Date? = nil) -> Book {
         var b = Book(id: UUID(), title: "Dune", author: "Frank Herbert", fileName: "x.epub", fileNames: ["x.epub"], addedAt: Date())
         b.progression = progression
@@ -83,7 +83,7 @@ func runLogic() {
         b.resumeDismissedAt = dismissed
         return b
     }
-    check("offered when BookMaster is well ahead", ResumeOffer.target(for: book(progression: 0.18, remote: 62)) == 0.62)
+    check("offered when Vivarium is well ahead", ResumeOffer.target(for: book(progression: 0.18, remote: 62)) == 0.62)
     check("offered for a book never opened here", ResumeOffer.target(for: book(progression: nil, remote: 40)) == 0.4)
     check("not offered when this device is ahead", ResumeOffer.target(for: book(progression: 0.7, remote: 62)) == nil)
     check("not offered when level", ResumeOffer.target(for: book(progression: 0.62, remote: 62)) == nil)
@@ -91,10 +91,10 @@ func runLogic() {
     check("offered at exactly the margin", ResumeOffer.target(for: book(progression: 0.60, remote: 62)) == 0.62)
     check("not offered with no remote position", ResumeOffer.target(for: book(progression: 0.1, remote: nil)) == nil)
     check("not offered for a zero remote position", ResumeOffer.target(for: book(progression: nil, remote: 0)) == nil)
-    check("not offered once finished on BookMaster", ResumeOffer.target(for: book(progression: 0.1, remote: 100, status: "read")) == nil)
+    check("not offered once finished on Vivarium", ResumeOffer.target(for: book(progression: 0.1, remote: 100, status: "read")) == nil)
     check("not offered when given up on", ResumeOffer.target(for: book(progression: 0.1, remote: 50, status: "dnf")) == nil)
-    check("not offered when abandoned on BookMaster", ResumeOffer.target(for: book(progression: 0.1, remote: 50, status: "abandoned")) == nil)
-    check("not offered when BookMaster says it is all the way through", ResumeOffer.target(for: book(progression: 0.1, remote: 99.5)) == nil)
+    check("not offered when abandoned on Vivarium", ResumeOffer.target(for: book(progression: 0.1, remote: 50, status: "abandoned")) == nil)
+    check("not offered when Vivarium says it is all the way through", ResumeOffer.target(for: book(progression: 0.1, remote: 99.5)) == nil)
     check("want-to-read with a position still offers", ResumeOffer.target(for: book(progression: 0.1, remote: 30, status: "want_to_read")) == 0.3)
     check("a non-finite remote value is ignored", ResumeOffer.target(for: book(progression: 0.1, remote: .infinity)) == nil)
 
@@ -108,11 +108,11 @@ func runLogic() {
     jumped.locatorJSON = "{\"href\":\"ch3.xhtml\"}"
     jumped.audioPosition = 1_234
     ResumeOffer.accept(&jumped, fraction: 0.62)
-    check("accepting moves the book to BookMaster's place", jumped.progression == 0.62)
+    check("accepting moves the book to Vivarium's place", jumped.progression == 0.62)
     check("accepting drops the saved locator and audio second", jumped.locatorJSON == nil && jumped.audioPosition == nil)
     check("accepting clears the decline", jumped.resumeDismissedAt == nil)
 
-    section("BookMaster page count")
+    section("Vivarium page count")
     var paged = book(progression: 0.1, remote: nil)
     paged.pages = 300
     let pagedRef = String(data: try! JSONEncoder().encode(paged.bookMasterRef), encoding: .utf8)!
@@ -160,11 +160,11 @@ func runLogic() {
     ]
     let noticed = NotificationPlan.plan(nudges: [], notices: notices, seen: ["notice:n1"])
     check("a new notice from another app is announced", noticed.items.count == 1 && noticed.items[0].title == "Kindred" && noticed.items[0].body == "A new entry", "\(noticed.items)")
-    check("app names", NotificationPlan.appName("quest-log") == "Quest Log" && NotificationPlan.appName("bookmaster") == "BookMaster"
-          && NotificationPlan.appName("") == "BookMaster" && NotificationPlan.appName("some-new_app") == "Some New App")
+    check("app names", NotificationPlan.appName("quest-log") == "Quest Log" && NotificationPlan.appName("bookmaster") == "Vivarium"
+          && NotificationPlan.appName("") == "Vivarium" && NotificationPlan.appName("some-new_app") == "Some New App")
 
     let pile = NotificationPlan.plan(nudges: (1...5).map { nudge("p\($0)") }, notices: [], seen: [])
-    check("a pile of new things becomes one notification", pile.items.count == 1 && pile.items[0].title == "5 new things on BookMaster", "\(pile.items)")
+    check("a pile of new things becomes one notification", pile.items.count == 1 && pile.items[0].title == "5 new things on Vivarium", "\(pile.items)")
     check("…and all of them are remembered", pile.seen.count == 5)
     let three = NotificationPlan.plan(nudges: (1...3).map { nudge("q\($0)") }, notices: [], seen: [])
     check("three is still three", three.items.count == 3)
@@ -476,7 +476,7 @@ func runLogic() {
     let legacy = try? JSONDecoder().decode([Book].self, from: Data(old.utf8))
     check("a highlight from before colours decodes (no colour, no note)", legacy?.first?.highlights.first?.color == nil && legacy?.first?.highlights.first?.note == nil && legacy?.first?.highlights.first?.text == "old")
     check("…with its early-build date repaired", abs((legacy?.first?.highlights.first?.createdAt.timeIntervalSince(made)) ?? 9e9) < 2)
-    check("…and was never sent to BookMaster as a quote", legacy?.first?.highlights.first?.quoted == nil)
+    check("…and was never sent to Vivarium as a quote", legacy?.first?.highlights.first?.quoted == nil)
     var sentOne = Highlight(locatorJSON: "{}", text: "a line")
     sentOne.quoted = true
     let sentRound = try? JSONDecoder().decode([Highlight].self, from: JSONEncoder().encode([sentOne]))
@@ -631,13 +631,13 @@ func runTrendChecks() {
 
 @MainActor
 func runLinkURLChecks() {
-    section("BookMaster link addresses")
+    section("Vivarium link addresses")
     let code = "0123456789abcdef0123456789abcdef"
     func u(_ s: String) -> URL { URL(string: s)! }
 
-    check("the flow starts on BookMaster's link page", BMLinkURL.start.host == "bookmaster.pages.dev" && BMLinkURL.start.path == "/link/vivarium", BMLinkURL.start.absoluteString)
+    check("the flow starts on Vivarium's link page", BMLinkURL.start.host == "vivarium-personal.pages.dev" && BMLinkURL.start.path == "/link/vivarium", BMLinkURL.start.absoluteString)
     let from = URLComponents(url: BMLinkURL.start, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "from" }?.value
-    check("…telling it production Vivarium Reader asked (an origin BookMaster accepts)", from == "https://vivarium-personal.pages.dev", from ?? "nil")
+    check("…telling it production Vivarium Reader asked (an origin Vivarium accepts)", from == "https://vivarium-personal.pages.dev", from ?? "nil")
 
     check("the return address yields the code", BMLinkURL.code(fromReturn: u("https://vivarium-personal.pages.dev/?bm-link=\(code)")) == code)
     check("a preview build's address does too", BMLinkURL.code(fromReturn: u("https://feature-x.vivarium-personal.pages.dev/?bm-link=\(code)")) == code)
@@ -656,11 +656,11 @@ func runLinkURLChecks() {
     check("…and only for this scheme", BMLinkURL.code(fromAppURL: u("other://link?code=\(code)")) == nil)
     check("either shape through code(from:)", BMLinkURL.code(from: u("vivarium-personal://link?code=\(code)")) == code
           && BMLinkURL.code(from: u("https://vivarium-personal.pages.dev/?bm-link=\(code)")) == code
-          && BMLinkURL.code(from: u("https://bookmaster.pages.dev/dashboard")) == nil)
+          && BMLinkURL.code(from: u("https://vivarium-personal.pages.dev/dashboard")) == nil)
 
-    check("BookMaster's pages open in the sheet", BMLinkURL.isBookMasterPage(u("https://bookmaster.pages.dev/link/vivarium?from=x")))
-    check("nothing else does", !BMLinkURL.isBookMasterPage(u("https://evil.example/")) && !BMLinkURL.isBookMasterPage(u("https://bookmaster.pages.dev.evil.example/"))
-          && !BMLinkURL.isBookMasterPage(u("http://bookmaster.pages.dev/")) && !BMLinkURL.isBookMasterPage(u("https://sub.bookmaster.pages.dev/")))
+    check("Vivarium's pages open in the sheet", BMLinkURL.isBookMasterPage(u("https://vivarium-personal.pages.dev/link/vivarium?from=x")))
+    check("nothing else does", !BMLinkURL.isBookMasterPage(u("https://evil.example/")) && !BMLinkURL.isBookMasterPage(u("https://vivarium-personal.pages.dev.evil.example/"))
+          && !BMLinkURL.isBookMasterPage(u("http://vivarium-personal.pages.dev/")) && !BMLinkURL.isBookMasterPage(u("https://sub.vivarium-personal.pages.dev/")))
 }
 
 private extension JumpHistory {

@@ -50,7 +50,7 @@ is.
 | `fileMeta` | object | `{ [fileKey]: { name, size, type } }`. `size` must equal the entry's byte length; `name` is the original file name (iOS uses its extension); `type` is the MIME type. |
 | `kv` | object | Web settings and the shelf list (`collections`), minus `watch:` keys. **Web-only today** — iOS ignores it. |
 | `readingLog` | array | iOS-only: reading sittings for stats and streaks. The web ignores it. |
-| `preferences` | string | iOS-only: the app's own settings — reader theme and type, goals, appearance, audio and read-aloud, voices — as a base64 property list, restored with the books. A credential (the Keychain holds those), a security-scoped folder bookmark and BookMaster's account, shelf and queue are never in it. A backup from before it existed restores without them. The web ignores it. |
+| `preferences` | string | iOS-only: the app's own settings — reader theme and type, goals, appearance, audio and read-aloud, voices — as a base64 property list, restored with the books. A credential (the Keychain holds those), a security-scoped folder bookmark and Vivarium's account, shelf and queue are never in it. A backup from before it existed restores without them. The web ignores it. |
 | `filesIncluded` | bool | iOS-only: false when the backup was made without the book files (the default). Informational — a restore works from the entries that are there. The web ignores it. |
 | `platform` | `"ios"` | iOS-only. Present, every record is decoded as a native `Book`; absent, records are web records (detected by `fileKey`/`fileKeys`). The web ignores it. |
 

@@ -1,6 +1,6 @@
 import Foundation
 
-// Checks for BookMaster's Goodreads and StoryGraph import, parsed on the phone: the CSV reader, the columns
+// Checks for Vivarium's Goodreads and StoryGraph import, parsed on the phone: the CSV reader, the columns
 // and shelf names of both services, the rows the bridge receives, and the bridge's preview and import answers.
 
 @MainActor
@@ -68,7 +68,7 @@ func runImportChecks() {
                    row(["Title": "C", "Author": "X", "Exclusive Shelf": "to-read"]),
                    row(["Title": "D", "Author": "X", "Exclusive Shelf": "something-custom"]),
                    row(["Title": "E", "Author": "X", "Exclusive Shelf": "abandoned"])].joined(separator: "\n")
-    check("Goodreads: each exclusive shelf maps to BookMaster's shelf, an unknown one to Want to read",
+    check("Goodreads: each exclusive shelf maps to Vivarium's shelf, an unknown one to Want to read",
           BMImport.parse(shelves).books.map(\.status) == ["read", "reading", "want_to_read", "want_to_read", "abandoned"])
 
     let custom = [header, row(["Title": "A", "Author": "X", "Bookshelves": "\"constructor, tostring\"",
@@ -272,7 +272,7 @@ func runImportChecks() {
     let longReview = "x" + String(repeating: "y", count: BMImport.maxReview + 50)
     let longParsed = BMImport.parse([header, row(["Title": "A", "Author": "X", "My Review": longReview])]
         .joined(separator: "\n"))
-    check("a review longer than BookMaster keeps is cut there, as its web import cuts it",
+    check("a review longer than Vivarium keeps is cut there, as its web import cuts it",
           longParsed.books.first?.review?.utf16.count == BMImport.maxReview)
 
     let previewJSON = Data("""
@@ -281,7 +281,7 @@ func runImportChecks() {
     {"title":"Emma","author":"Jane Austen","status":"want_to_read"}]}
     """.utf8)
     if let preview = try? JSONDecoder().decode(BMImportPreview.self, from: previewJSON) {
-        check("the bridge's preview is read: its counts, its shelves in BookMaster's order, and its samples",
+        check("the bridge's preview is read: its counts, its shelves in Vivarium's order, and its samples",
               preview.total == 4 && preview.alreadyHave == 1 && preview.willAdd == 3
                   && preview.shelves.map { $0.status.rawValue } == ["want_to_read", "reading", "read"]
                   && preview.shelves.map { $0.count } == [1, 1, 2]

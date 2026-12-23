@@ -28,6 +28,7 @@ export default [
         DOMParser: "readonly",
         fetch: "readonly",
         Response: "readonly",
+        Headers: "readonly",
         Request: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",

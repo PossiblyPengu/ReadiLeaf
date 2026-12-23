@@ -1,9 +1,9 @@
 import Foundation
 
-/// The suite's three web apps, opened inside Vivarium Reader — BookMaster, Kindred and Quest Log in the browser —
+/// The suite's three web apps, opened inside Vivarium Reader — Vivarium, Kindred and Quest Log in the browser —
 /// and the rules for where they may go. Pure — no WebKit — so the rules can be checked off-device.
 ///
-/// All three are served from BookMaster's address (BookMaster at the root, Kindred under
+/// All three are served from one address (Vivarium at the root, Kindred under
 /// `/kindred/`, Quest Log under `/quest-log/`), so one browser and one sign-in cover the set, and a
 /// link from one to another stays inside it. Anything else is not ours to show: it opens in Safari.
 enum BMWebApp: String, CaseIterable, Identifiable {
@@ -15,7 +15,7 @@ enum BMWebApp: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .bookmaster: return "BookMaster"
+        case .bookmaster: return "Vivarium"
         case .kindred: return "Kindred"
         case .questLog: return "Quest Log"
         }
@@ -31,7 +31,7 @@ enum BMWebApp: String, CaseIterable, Identifiable {
     }
 
     /// What a notice's path is relative to. Kindred's notices say `/today`, which is `/kindred/today` on the shared
-    /// host; Quest Log's already say `/quest-log` (BookMaster's `useAppOrigins` joins them the same way:
+    /// host; Quest Log's already say `/quest-log` (Vivarium's `useAppOrigins` joins them the same way:
     /// Kindred's origin includes its folder, Quest Log's is the bare host).
     var noticePrefix: String {
         switch self {
@@ -61,7 +61,7 @@ enum BMWebApp: String, CaseIterable, Identifiable {
     private static func url(_ path: String) -> URL {
         var parts = URLComponents()
         parts.scheme = "https"
-        parts.host = BMLinkURL.bookMasterHost
+        parts.host = BMLinkURL.webHost
         parts.path = path
         return parts.url!
     }
@@ -83,14 +83,14 @@ enum BMWebApp: String, CaseIterable, Identifiable {
         else { return nil }
         var parts = URLComponents()
         parts.scheme = "https"
-        parts.host = BMLinkURL.bookMasterHost
+        parts.host = BMLinkURL.webHost
         var rest = path
         if let q = rest.firstIndex(of: "?") {
             parts.percentEncodedQuery = String(rest[rest.index(after: q)...])
             rest = String(rest[..<q])
         }
         parts.percentEncodedPath = app.noticePrefix + rest
-        guard let url = parts.url, url.host?.lowercased() == BMLinkURL.bookMasterHost else { return nil }
+        guard let url = parts.url, url.host?.lowercased() == BMLinkURL.webHost else { return nil }
         return url
     }
 
@@ -102,22 +102,22 @@ enum BMWebApp: String, CaseIterable, Identifiable {
         return (BMWebApp.app(for: url), url)
     }
 
-    /// A BookMaster page that only hands the reader on to another app — "Linking Kindred…" — and has
+    /// A Vivarium page that only hands the reader on to another app — "Linking Kindred…" — and has
     /// nothing to come back to once it has.
     static func isHandoff(_ url: URL?) -> Bool {
-        guard let url, url.host?.lowercased() == BMLinkURL.bookMasterHost else { return false }
+        guard let url, url.host?.lowercased() == BMLinkURL.webHost else { return false }
         return url.path.hasPrefix("/link/")
     }
 }
 
-/// BookMaster addresses: one on its host, and one asked to be drawn alone (`?in=vivarium` — BookMaster then leaves out
+/// Vivarium addresses: one on its host, and one asked to be drawn alone (`?in=vivarium` — Vivarium then leaves out
 /// its own bars, bell, banners and chat button) for a page shown over the app.
 enum BMWebNav {
-    /// A page on BookMaster's host, with what it is asked.
+    /// A page on Vivarium's host, with what it is asked.
     static func address(_ path: String, query: [URLQueryItem] = []) -> URL {
         var parts = URLComponents()
         parts.scheme = "https"
-        parts.host = BMLinkURL.bookMasterHost
+        parts.host = BMLinkURL.webHost
         parts.path = path
         if !query.isEmpty { parts.queryItems = query }
         return parts.url!
@@ -155,7 +155,7 @@ enum BMWebPolicy {
     static func decide(_ url: URL, mainFrame: Bool) -> Decision {
         switch url.scheme?.lowercased() {
         case "https":
-            if url.host?.lowercased() == BMLinkURL.bookMasterHost { return .allow }
+            if url.host?.lowercased() == BMLinkURL.webHost { return .allow }
             return mainFrame ? .external : .allow
         case "http":
             // never shown here, even for our own host — iOS would refuse the load anyway

@@ -1,11 +1,11 @@
 import Foundation
 
-/// `vivarium-personal://open?app=<app>&path=<path>` — what a notification's tap carries when BookMaster is
-/// told to open Vivarium Reader. `app` and `path` are a suite notice's own (BookMaster's `SuiteNotice`):
+/// `vivarium-personal://open?app=<app>&path=<path>` — what a notification's tap carries when Vivarium is
+/// told to open Vivarium Reader. `app` and `path` are a suite notice's own (Vivarium's `SuiteNotice`):
 /// which app it is from, and a path inside it.
 ///
 /// Anyone can make such an address, so it can only ever reach one of the three web apps on
-/// BookMaster's own host, or the native chat — nothing else (`BMWebApp.url` decides that).
+/// Vivarium's own host, or the native chat — nothing else (`BMWebApp.url` decides that).
 /// Pure, so the rules can be checked off-device.
 enum BMDeepLink {
     enum Target: Equatable {

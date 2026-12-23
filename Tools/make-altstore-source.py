@@ -146,7 +146,7 @@ def number(row):
 raw = f"https://raw.githubusercontent.com/{repo}/main"
 description = (
     "A reader and audiobook player for your own book files — EPUB, PDF, comics and audiobooks — with neural and "
-    "device read-aloud voices and word, line and sentence highlighting. BookMaster tracks your reading."
+    "device read-aloud voices and word, line and sentence highlighting. Vivarium tracks your reading."
 )
 notes = f"Vivarium Reader {version}. See the repository for what changed."
 if notes_file:

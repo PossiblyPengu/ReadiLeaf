@@ -4,14 +4,18 @@ Vivarium Reader is an iPhone app. Read this file first, then the reference for t
 
 | Tree | What it is |
 |---|---|
-| `Vivarium/`, `Vivarium.xcodeproj/`, `project.yml`, `Resources/` | **Vivarium Reader**, the native SwiftUI reader and audiobook player, built on Readium 3.11.0 and linked to BookMaster. This is where features go — the Xcode project is at the top of the repository. |
+| `Vivarium/`, `Vivarium.xcodeproj/`, `project.yml`, `Resources/` | **Vivarium Reader**, the native SwiftUI reader and audiobook player, built on Readium 3.11.0 and linked to Vivarium. This is where features go — the Xcode project is at the top of the repository. |
 | `Checks/`, `Tools/`, `screens-baseline/` | Its logic checks (run on Linux), its build, screenshot and publishing scripts (`publish-release.sh` publishes every green build on main as a release, with its IPA and the `update.json` feed the app's Settings → Updates reads (`make-update-feed.py`); `make-altstore-source.py` writes the one `altstore.json` store source FlareStore adds, every release newest first), and the pinned screenshots. |
-| `docs/` | What the Cloudflare Pages site serves besides the functions: the install page (`about.html`, also at `/`), the privacy policy, the stable redirects to the IPAs (installed with FlareStore, or Sideloadly from a computer), the `update*.json` feeds the app reads, the `/flarestore*.json` store source and a `sw.js` that only retires the old web app. **There is no web app.** The PWA that lived here was removed (the last commit with it is `f251bbf`); do not rebuild it. |
-| `functions/` + `wrangler.toml` | Cloudflare Pages Functions: the BookMaster bridge (`/api/bookmaster/*`) and `/api/story` (the server fallback for “The Story So Far” / “Who’s This?”). Both are needed by the app. |
+| `docs/` | What the Cloudflare Pages site serves itself: the install page (`about.html`, at `/about`), the privacy policy, the stable redirects to the IPAs (installed with FlareStore, or Sideloadly from a computer), the `update*.json` feeds the app reads and the `/flarestore*.json` store source. `_routes.json` keeps all of these clear of the relay below; a page or redirect added here is added there. |
+| `functions/` + `wrangler.toml` | Cloudflare Pages Functions: the Vivarium bridge (`/api/bookmaster/*`) and `/api/story` (the server fallback for “The Story So Far” / “Who’s This?”), both needed by the app; and `[[path]].js`, which relays every other request to Vivarium on the web. **The web app's code lives in its own private repository (BookMaster, its first name) and never comes here: this repository is public.** |
 
 **Always read `Vivarium/AGENTS.md` before changing anything under `Vivarium/`.** It holds the build and
-release pipeline, the Readium gotchas, the Liquid Glass UI rules, the BookMaster link, and the
+release pipeline, the Readium gotchas, the Liquid Glass UI rules, the Vivarium link, and the
 read-aloud / audio internals.
+
+Vivarium on the web was called BookMaster until December 2026. Everything people read says Vivarium; the code keeps the
+first name — the `Vivarium/BookMaster/` folder, `BookMasterClient` and the `BM…` types, `bookmaster` ids, `/api/bookmaster`,
+the database — because the apps pass those to each other.
 
 ## Gates
 

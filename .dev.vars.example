@@ -1,10 +1,10 @@
 # Copy to .dev.vars and fill in. .dev.vars is gitignored.
 # Feeds `wrangler pages dev` for the bridge function in functions/.
-# The full suite matrix lives in BookMaster's SECRETS.md.
+# The full suite matrix lives in the BookMaster repository's SECRETS.md.
 
-# Required: the bridge credential. Must equal BookMaster's VIVARIUM_SECRET —
+# Required: the bridge credential. Must equal Vivarium's VIVARIUM_SECRET —
 # the function sends it as Bearer to every /api/vivarium/* route.
 VIVARIUM_SECRET=change-me
 
-# Optional: point the bridge at a local BookMaster instead of production.
+# Optional: point the bridge at a local Vivarium instead of production.
 # BOOKMASTER_URL=http://localhost:8788

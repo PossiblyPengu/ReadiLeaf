@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The BookMaster tab — the reader's reading year, bound as a book: its contents at the root (the year book's cover
+/// The Vivarium tab — the reader's reading year, bound as a book: its contents at the root (the year book's cover
 /// and its chapters) and, opened from there, a page for each chapter (`BMPage`), drawn natively from what the bridge
 /// answers (`BMNative.swift`, `BookMasterPages.swift`). A book, a series, the notifications, the badges and the quotes
 /// open below a chapter (`AppRouter.bmPath` of `BMDestination`). The title names the chapter on screen in a menu of the
@@ -72,7 +72,7 @@ struct BookMasterTabView: View {
                 .accessibilityLabel(unread > 0 ? "Notifications, \(unread) unread" : "Notifications")
             }
             ToolbarItem(placement: .topBarLeading) {
-                // the other apps: BookMaster is this tab
+                // the other apps: Vivarium is this tab
                 Menu {
                     ForEach(BMWebApp.allCases.filter { $0 != .bookmaster }) { app in
                         Button { router.browser = BMWebLaunch(app: app, url: nil) } label: {
@@ -122,7 +122,7 @@ struct BookMasterTabView: View {
             }
             .foregroundStyle(.primary)
         }
-        .accessibilityLabel("BookMaster chapter")
+        .accessibilityLabel("Vivarium chapter")
         .accessibilityValue(router.bmPage?.title ?? "Contents")
     }
 }
@@ -145,7 +145,7 @@ struct BMWebBrowserScreen: View {
     }
 }
 
-/// What a BookMaster tab shows before an account is linked: the pitch, on the suite's poured hero, and the way in.
+/// What a Vivarium tab shows before an account is linked: the pitch, on the suite's poured hero, and the way in.
 struct BMLinkPrompt: View {
     @Environment(AppRouter.self) private var router
 
@@ -157,13 +157,13 @@ struct BMLinkPrompt: View {
                     .frame(width: 44, height: 44)
                     .background(Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                     .accessibilityHidden(true)
-                PTEyebrow("BookMaster", colour: .white.opacity(0.92))
+                PTEyebrow("Vivarium", colour: .white.opacity(0.92))
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Your reading life, together")
                     .font(.ptDisplay(.largeTitle))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Link BookMaster to see your shelf, streaks and the other reader.")
+                Text("Link Vivarium to see your shelf, streaks and the other reader.")
                     .font(.body)
                     .foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
@@ -176,7 +176,7 @@ struct BMLinkPrompt: View {
             .font(.subheadline.weight(.medium))
             .foregroundStyle(.white.opacity(0.92))
             Button { router.showLink = true } label: {
-                Label("Link BookMaster", systemImage: "link")
+                Label("Link Vivarium", systemImage: "link")
                     .frame(maxWidth: .infinity)
                     // hug the button's edges at giant text instead of breaking mid-title
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)

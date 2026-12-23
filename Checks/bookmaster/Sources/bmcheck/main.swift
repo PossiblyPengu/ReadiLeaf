@@ -3,8 +3,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// Drives the app's real BookMaster client against a live local stack:
-//   Swift client -> Vivarium Reader Pages Function (:8789) -> BookMaster (:8788) -> D1
+// Drives the app's real Vivarium client against a live local stack:
+//   Swift client -> Vivarium Reader Pages Function (:8789) -> Vivarium (:8788) -> D1
 
 setvbuf(stdout, nil, _IONBF, 0)
 let harness = ProcessInfo.processInfo.environment["BM_HARNESS"] ?? FileManager.default.currentDirectoryPath
@@ -122,8 +122,8 @@ func runData() async {
     } else { check("minimal record decodes", false) }
     var pinned = mk(); pinned.bookmasterId = "abc"; pinned.bmStatus = "reading"; pinned.bmRating = 4; pinned.bmRemotePercent = 12.5; pinned.bmUpNext = true
     if let d = try? enc.encode([pinned]), let back = try? JSONDecoder().decode([Book].self, from: d).first {
-        check("BookMaster fields survive a save", back.bookmasterId == "abc" && back.bmStatus == "reading" && back.bmRating == 4 && back.bmRemotePercent == 12.5 && back.bmUpNext == true)
-    } else { check("BookMaster fields round trip", false) }
+        check("Vivarium fields survive a save", back.bookmasterId == "abc" && back.bmStatus == "reading" && back.bmRating == 4 && back.bmRemotePercent == 12.5 && back.bmUpNext == true)
+    } else { check("Vivarium fields round trip", false) }
 
     section("Authors")
     check("Last, First -> First Last", sendableAuthor("Herbert, Frank") == "Frank Herbert")
@@ -232,9 +232,9 @@ func run() async {
 
     // ------------------------------------------------------------------ link
     section("Link")
-    // the code BookMaster really minted, as BookMaster's own return address carries it
+    // the code Vivarium really minted, as Vivarium's own return address carries it
     // (vivariumLinkUrl in src/lib/presence.ts: `<from>/?bm-link=<code>`)
-    check("the app reads the real minted code off BookMaster's return address",
+    check("the app reads the real minted code off Vivarium's return address",
           URL(string: "https://vivarium-personal.pages.dev/?bm-link=\(code)").flatMap(BMLinkURL.code(from:)) == code, code)
     check("…and off a preview build's address",
           URL(string: "https://abc123.vivarium-personal.pages.dev/?bm-link=\(code)").flatMap(BMLinkURL.code(from:)) == code)
@@ -313,7 +313,7 @@ func run() async {
         check("no nudges yet", t.nudges.isEmpty)
     } catch { check("together decodes", false, "\(error)") }
 
-    // Kristen suggests a book to pengu through BookMaster's own API
+    // Kristen suggests a book to pengu through Vivarium's own API
     let bid = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     _ = q("insert into books (id, title, author) values ('\(bid)', 'Hyperion', 'Dan Simmons')")
     let nudgeResp = sh("curl -s -b \(work)/cj2 -X POST http://127.0.0.1:8788/api/nudges -H 'content-type: application/json' -d '{\"book_id\":\"\(bid)\",\"note\":\"you will love this\"}'")
@@ -359,7 +359,7 @@ func run() async {
         check("own comment readable and recognised", mine?.content == "Slow start but worth it")
     } catch { check("fetch the thread", false, "\(error)") }
 
-    // pengu accepts Kristen's suggestion on BookMaster itself — it lands on his Want to Read shelf, which the pull below matches
+    // pengu accepts Kristen's suggestion on Vivarium itself — it lands on his Want to Read shelf, which the pull below matches
     if let nudgeId {
         let accepted = sh("curl -s -b \(work)/cj1 -X POST http://127.0.0.1:8788/api/nudges/\(nudgeId)/accept")
         check("setup: pengu accepts the suggestion", accepted.contains("\"ok\":true"), accepted)
@@ -388,7 +388,7 @@ func run() async {
     check("Hyperion matches its want_to_read row", lib.books[3].bmStatus == "want_to_read", "\(String(describing: lib.books[3].bmStatus))")
     check("a stale pin is replaced by the matched row", lib.books[4].bookmasterId == pin, "\(String(describing: lib.books[4].bookmasterId))")
     check("shelf status and position copied", lib.books[0].bmStatus == "reading" && lib.books[0].bmRemotePercent != nil, "\(String(describing: lib.books[0].bmStatus)) \(String(describing: lib.books[0].bmRemotePercent))")
-    check("BookMaster's blurb and genres come down with the shelf, over what this copy had",
+    check("Vivarium's blurb and genres come down with the shelf, over what this copy had",
           lib.books[0].bookDescription == "Arrakis, the desert planet." && lib.books[0].genres == ["Science fiction", "Fantasy"],
           "\(String(describing: lib.books[0].bookDescription)) \(lib.books[0].genres)")
     check("a shelf pull also brings the shared reading history (`pullHistory`)", historyPullsStarted > 0, "\(historyPullsStarted)")
@@ -406,7 +406,7 @@ func run() async {
     } catch { check("comments with a dead pin", false, "\(error)") }
 
     // ---------------------------------------------------------------- covers
-    // the real push, through the bridge, weighed by BookMaster's own rule (shared/covers.ts) — the same cases
+    // the real push, through the bridge, weighed by Vivarium's own rule (shared/covers.ts) — the same cases
     // contracts/covers.json holds both apps to
     section("Covers")
     check("a shelf pull starts the cover sync", coverSyncsStarted > 0, "\(coverSyncsStarted)")
@@ -415,17 +415,17 @@ func run() async {
     q("update books set cover_url = 'https://covers.openlibrary.org/b/id/7-L.jpg', cover_source = 'found', cover_at = 5, cover_square = 0 where title = 'Dune'")
     let fileAt = 1790000030000.0
     let up = await bm.pushCover(ref: ref, jpeg: pixel, state: CoverState(source: .file, at: fileAt, square: false))
-    check("the book's own art beats BookMaster's lookup", up?.applied == true && up?.cover?.source == "file" && up?.cover?.at == fileAt,
+    check("the book's own art beats Vivarium's lookup", up?.applied == true && up?.cover?.source == "file" && up?.cover?.at == fileAt,
           "\(String(describing: up))")
     check("…and the answer's link is one the phone can fetch", up?.cover?.url?.hasPrefix("http") == true, up?.cover?.url ?? "nil")
     var row = q(duneCover).first
-    check("…stored and served by BookMaster", s(row, "cover_source") == "file" && s(row, "cover_at") == "1790000030000"
+    check("…stored and served by Vivarium", s(row, "cover_source") == "file" && s(row, "cover_at") == "1790000030000"
             && s(row, "n") == "1" && s(row, "cover_url")?.hasPrefix("/api/covers/") == true, "\(String(describing: row))")
     let lookup = await bm.pushCover(ref: ref, jpeg: pixel, state: CoverState(source: .found, at: fileAt + 5, square: false))
     check("a lookup sent up does not replace it, and the answer says what stays",
           lookup?.applied == false && lookup?.cover?.source == "file" && lookup?.cover?.at == fileAt, "\(String(describing: lookup))")
 
-    // a jacket picked on BookMaster's own book page
+    // a jacket picked on Vivarium's own book page
     q("update books set cover_url = 'https://covers.openlibrary.org/b/id/8-L.jpg', cover_source = 'pick', cover_at = 1790000040000 where title = 'Dune'")
     let coverLib = LibraryStore()
     var phoneDune = Book(id: UUID(), title: "Dune", author: "Frank Herbert", fileName: "d.epub", fileNames: ["d.epub"], addedAt: Date())
@@ -525,7 +525,7 @@ func run() async {
         check("the edit is the seven facts that changed", Set(changes.keys) == Set(BMCatalogueEdit.keys), "\(changes.keys.sorted())")
         if let editPin { await bm.pushCatalogueEdit(pin: editPin, changes: changes) }
         let row = q("select title, author, total_pages, published_year, isbn, genres, description, cover_url from books where title like 'Piranesi%'").first
-        check("BookMaster's catalogue row has the new title", s(row, "title") == "Piranesi: A Novel", "\(String(describing: row))")
+        check("Vivarium's catalogue row has the new title", s(row, "title") == "Piranesi: A Novel", "\(String(describing: row))")
         check("…author", s(row, "author") == "Susanna Mary Clarke", s(row, "author") ?? "nil")
         check("…pages, year and ISBN", s(row, "total_pages") == "300" && s(row, "published_year") == "2021" && s(row, "isbn") == "9781635575637", "\(String(describing: row))")
         check("…its blurb and genres too", s(row, "description") == "A house by the sea, and a statue." && s(row, "genres") == "[\"Fantasy\",\"Literary Fiction\"]", "\(String(describing: row))")
@@ -533,13 +533,13 @@ func run() async {
         check("the edit is in the app's cached shelf row too", bm.shelfRows.isEmpty || bm.shelfRows.first { $0.userBookId == editPin }?.title == "Piranesi: A Novel")
         check("…with its blurb and genres", bm.shelfRows.isEmpty || bm.shelfRows.first { $0.userBookId == editPin }?.genres == ["Fantasy", "Literary Fiction"])
 
-        // a change made on BookMaster's own page since is not written over by an edit of something else
-        q("update books set title='Piranesi (edited on BookMaster)' where title like 'Piranesi%'")
+        // a change made on Vivarium's own page since is not written over by an edit of something else
+        q("update books set title='Piranesi (edited on Vivarium)' where title like 'Piranesi%'")
         var later = edited
         later.isbn = nil
         if let editPin { await bm.pushCatalogueEdit(pin: editPin, changes: BMCatalogueEdit.changes(from: edited, to: later)) }
         let after = q("select title, isbn, total_pages, genres, description from books where title like 'Piranesi%'").first
-        check("a fact the reader did not touch keeps BookMaster's own value", s(after, "title") == "Piranesi (edited on BookMaster)", "\(String(describing: after))")
+        check("a fact the reader did not touch keeps Vivarium's own value", s(after, "title") == "Piranesi (edited on Vivarium)", "\(String(describing: after))")
         check("a cleared ISBN is cleared there too", s(after, "isbn") == nil && s(after, "total_pages") == "300", "\(String(describing: after))")
         check("the blurb and genres the edit did not touch are sent back, not cleared",
               s(after, "description") == "A house by the sea, and a statue." && s(after, "genres") == "[\"Fantasy\",\"Literary Fiction\"]", "\(String(describing: after))")
@@ -547,12 +547,12 @@ func run() async {
         // a row that is not on the shelf cannot be edited and does not stay parked
         await bm.pushCatalogueEdit(pin: "no-such-row", changes: ["title": "Nobody's"])
         check("an edit for a row that is gone is dropped", q("select id from books where title = 'Nobody''s'").isEmpty)
-    } catch { check("a book edited here is edited on BookMaster", false, "\(error)") }
+    } catch { check("a book edited here is edited on Vivarium", false, "\(error)") }
 
     // ---------------------------------------------------------------- outage
     section("Outage and recovery")
     _ = sh("'\(harness)/stack.sh' stop-bm-only >/dev/null 2>&1")
-    check("BookMaster is down", waitForBookMaster(up: false, seconds: 20))
+    check("Vivarium is down", waitForBookMaster(up: false, seconds: 20))
     // keep the Vivarium Reader bridge alive (it was started with its own workerd) — restart it if the kill took it too
     // (asked of the bridge function itself: the site's front page only forwards to the install page)
     let bridgeUp = { sh("curl -s -m 2 http://127.0.0.1:8789/api/bookmaster/-").contains("Unknown bridge route") }
@@ -574,7 +574,7 @@ func run() async {
     let queueJSON2 = (try? Data(contentsOf: URL(fileURLWithPath: queueFile))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
     check("newer progress replaces the parked progress (still 3 entries)", queueJSON2.count == 3, "\(queueJSON2.count)")
     check("the replacement joins at the back", queueJSON2.map { $0["kind"] as? String ?? "" } == ["session", "quote", "progress"], "\(queueJSON2.map { $0["kind"] ?? "?" })")
-    // details edited while BookMaster is down: parked as what changed, one entry however many edits, and made against
+    // details edited while Vivarium is down: parked as what changed, one entry however many edits, and made against
     // the row as it is when it is finally sent
     if let editPin {
         await bm.pushCatalogueEdit(pin: editPin, changes: ["title": "Piranesi, edited offline"])
@@ -584,7 +584,7 @@ func run() async {
     }
 
     _ = sh("'\(harness)/stack.sh' start-bm >/dev/null 2>&1 </dev/null")
-    check("BookMaster is back", waitForBookMaster(up: true, seconds: 60))
+    check("Vivarium is back", waitForBookMaster(up: true, seconds: 60))
     await bm.flush()
     let sessionsAfter = (q("select count(*) c from reading_sessions").first?["c"] as? Int) ?? -1
     let quotesAfter = (q("select count(*) c from quotes").first?["c"] as? Int) ?? -1

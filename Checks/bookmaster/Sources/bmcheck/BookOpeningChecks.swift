@@ -2,7 +2,7 @@ import Foundation
 
 /// A book opened from its cover (`BookOpening`, drawn by `BookOpeningLayer`): the cover leaves the shelf, grows to the
 /// screen and swings open on its spine. These hold the timeline to its shape — where it starts and ends, that it only
-/// ever moves one way, when the cover starts to swing — and say when a book opens that way at all. BookMaster's
+/// ever moves one way, when the cover starts to swing — and say when a book opens that way at all. Vivarium's
 /// `src/lib/bookOpening.ts` has the same numbers and its own tests.
 func runBookOpeningChecks() {
     section("A book opening from its cover")
@@ -98,7 +98,7 @@ func runBookOpeningChecks() {
           && !BookOpening.wanted(from: Box(x: -200, y: 100, width: 108, height: 162), screen: screen, reduceMotion: false), "")
     check("not from a speck (a cover not laid out)",
           !BookOpening.wanted(from: Box(x: 20, y: 20, width: 0, height: 0), screen: screen, reduceMotion: false), "")
-    check("the timings are the ones BookMaster uses", BookOpening.duration == 0.7 && BookOpening.fade == 0.25
+    check("the timings are the ones Vivarium uses", BookOpening.duration == 0.7 && BookOpening.fade == 0.25
           && BookOpening.grown == 0.7 && BookOpening.swingFrom == 0.12 && BookOpening.perspective == 1400
           && BookOpening.eyeWidths == 3.5, "")
 }

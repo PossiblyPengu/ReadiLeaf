@@ -2,12 +2,12 @@ import Foundation
 
 /// A cover for every book that arrives without one — a file with no art inside, a book added from Drive by name.
 ///
-/// BookMaster first: when the book is on the reader's shelf there, the jacket that shelf shows comes down (a pick made
-/// there, the art another phone sent up, the one BookMaster's own lookup found), so both apps show the same cover.
-/// Otherwise the catalogues are asked, as BookMaster asks them when a book is added there — Apple's publisher art
+/// Vivarium first: when the book is on the reader's shelf there, the jacket that shelf shows comes down (a pick made
+/// there, the art another phone sent up, the one Vivarium's own lookup found), so both apps show the same cover.
+/// Otherwise the catalogues are asked, as Vivarium asks them when a book is added there — Apple's publisher art
 /// first, Open Library's where Apple has none (`CatalogueSearch`) — and only a match that really is the book counts
 /// (`MetadataLookup.sureMatch`). What is found is a lookup's (`found`): the book's own art, or a pick, replaces it,
-/// and it goes on to BookMaster at the next sync where the shelf has none.
+/// and it goes on to Vivarium at the next sync where the shelf has none.
 ///
 /// Every cover is the physical book's, a jacket: an audiobook's square art is looked past for one (`portraitCovers`) —
 /// the same book's ebook on the shelf, else the catalogues' print edition — and a lookup never brings square art in.

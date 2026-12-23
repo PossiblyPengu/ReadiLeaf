@@ -46,7 +46,7 @@ enum NoticePost {
     }
 
     /// A notification's content, worded the way its kind is. `title` is the bold line when the thing told has one of
-    /// its own — a BookMaster item's "Alex suggested a book", "5 new things on BookMaster" — and the kind's otherwise.
+    /// its own — a Vivarium item's "Alex suggested a book", "5 new things on Vivarium" — and the kind's otherwise.
     static func notification(_ kind: NoticeKind, title: String? = nil, body: String, book: UUID? = nil,
                              item: String? = nil, sound: UNNotificationSound? = .default) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()

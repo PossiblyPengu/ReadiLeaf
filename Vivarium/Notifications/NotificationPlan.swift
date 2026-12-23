@@ -1,6 +1,6 @@
 import Foundation
 
-/// What to tell the reader about, given what BookMaster says is waiting and what
+/// What to tell the reader about, given what Vivarium says is waiting and what
 /// they have already been told. Pure logic — the Notifier does the asking and the
 /// posting — so the rules can be checked off-device.
 enum NotificationPlan {
@@ -32,7 +32,7 @@ enum NotificationPlan {
         if items.count > batchAbove {
             let summary = Item(
                 id: "batch",
-                title: "\(items.count) new things on BookMaster",
+                title: "\(items.count) new things on Vivarium",
                 body: "Open the Together tab to see them.")
             return ([summary], current)
         }
@@ -61,8 +61,8 @@ enum NotificationPlan {
     /// "quest-log" → "Quest Log"; the suite's own names are kept as written.
     static func appName(_ slug: String) -> String {
         switch slug {
-        case "": return "BookMaster"
-        case "bookmaster": return "BookMaster"
+        case "": return "Vivarium"
+        case "bookmaster": return "Vivarium"
         case "kindred": return "Kindred"
         case "quest-log", "questlog": return "Quest Log"
         default:

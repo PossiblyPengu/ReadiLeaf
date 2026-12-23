@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The chat: BookMaster's shared room and Quest Log's locked room, both drawn natively — the conversation with
+/// The chat: Vivarium's shared room and Quest Log's locked room, both drawn natively — the conversation with
 /// the other reader, the box to write in, what a held message offers, and "Seen" as the other reader reads.
 /// Quest Log's room asks for its passphrase and opens its words here (`BMQuestLogRoomView`, `BMQuestLogRoom.swift`,
-/// `BMQuestLogChat.swift`, `BMQuestLogCrypto.swift`); BookMaster never holds them. The unread dot on the floating
+/// `BMQuestLogChat.swift`, `BMQuestLogCrypto.swift`); Vivarium never holds them. The unread dot on the floating
 /// button and in the notices clears while this is open, and new messages arrive while it is open without a reload.
 struct BMChatScreen: View {
     @Environment(\.dismiss) private var dismiss
@@ -37,7 +37,7 @@ struct BMChatScreen: View {
         return name
     }
 
-    /// The name the header shows: BookMaster's for the shared room; for Quest Log's, BookMaster's or the one
+    /// The name the header shows: Vivarium's for the shared room; for Quest Log's, Vivarium's or the one
     /// its room was given before.
     private var titleName: String? {
         if room == .questLog { return partnerName ?? questLog.partnerTitle }
@@ -63,8 +63,8 @@ struct BMChatScreen: View {
 
     private var emptyText: String {
         partnerName != nil
-            ? "It reaches them wherever they are — BookMaster, Kindred, Quest Log or Vivarium Reader."
-            : "You are the only one here so far. This fills in once your partner has a BookMaster account."
+            ? "It reaches them wherever they are — Vivarium, Kindred, Quest Log or Vivarium Reader."
+            : "You are the only one here so far. This fills in once your partner has a Vivarium account."
     }
 
     private var pollKey: String {

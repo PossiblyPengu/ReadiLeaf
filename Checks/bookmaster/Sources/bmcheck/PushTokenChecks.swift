@@ -13,7 +13,7 @@ func pushTokenChecks() {
     check("nothing from iOS is no token", PushToken.hex(Data()) == nil)
 
     section("When to ask for a token")
-    check("notifications on and BookMaster linked", PushToken.wanted(notifications: true, linked: true))
+    check("notifications on and Vivarium linked", PushToken.wanted(notifications: true, linked: true))
     check("nothing is told about without the link", !PushToken.wanted(notifications: true, linked: false))
     check("nor without the reader asking", !PushToken.wanted(notifications: false, linked: true))
     check("nor with neither", !PushToken.wanted(notifications: false, linked: false))

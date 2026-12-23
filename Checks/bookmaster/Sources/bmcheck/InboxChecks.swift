@@ -17,7 +17,7 @@ func runInboxChecks() {
     check("a suggestion and the notices become items, unread, worded like their notifications",
           items.map(\.id) == ["nudge:n1", "notice:bookmaster:chat:42", "notice:quest-log:1"]
           && items[0].title == "Sam suggested a book" && items[0].body == "Piranesi by Susanna Clarke — “You would love it”"
-          && items[1].title == "BookMaster" && items[1].body == "Sam: how is it?"
+          && items[1].title == "Vivarium" && items[1].body == "Sam: how is it?"
           && items[2].title == "Quest Log" && items.allSatisfy { !$0.read && $0.at == t0 }, "\(items.map(\.title))")
 
     // ---- keeping the history
@@ -47,10 +47,10 @@ func runInboxChecks() {
     check("a suggestion goes to Together", BMInbox.destination(for: items[0]) == .together)
     check("a chat message goes to the chat", BMInbox.destination(for: items[1]) == .chat)
     if case let .web(app, url) = BMInbox.destination(for: items[2]) {
-        check("a Quest Log notice opens Quest Log, once under /quest-log", app == .questLog && url.absoluteString == "https://bookmaster.pages.dev/quest-log", url.absoluteString)
+        check("a Quest Log notice opens Quest Log, once under /quest-log", app == .questLog && url.absoluteString == "https://vivarium-personal.pages.dev/quest-log", url.absoluteString)
     } else { check("a Quest Log notice opens Quest Log", false) }
     if case let .web(app, url) = BMInbox.destination(for: BMInbox.items(nudges: [], notices: [kindred], now: t0)[0]) {
-        check("a Kindred notice opens Kindred at its page", app == .kindred && url.absoluteString == "https://bookmaster.pages.dev/kindred/ask", url.absoluteString)
+        check("a Kindred notice opens Kindred at its page", app == .kindred && url.absoluteString == "https://vivarium-personal.pages.dev/kindred/ask", url.absoluteString)
     } else { check("a Kindred notice opens Kindred", false) }
     let odd = BMInboxItem(id: "notice:x", app: "kindred", title: "t", body: "b", path: "https://evil.example/", at: 1, read: false)
     check("an address that is not a page of ours leads nowhere but Together", BMInbox.destination(for: odd) == .together)

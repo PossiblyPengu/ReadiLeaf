@@ -2,7 +2,7 @@ import Foundation
 
 /// Whose dot it is, before it is read. Everything waiting in Quest Log is blue and square — its own
 /// accent, and a shape a colour-blind reader can tell too; everything else is round and in the app's
-/// accent. BookMaster, Kindred and Quest Log keep the same rule (`suiteTone` there).
+/// accent. Vivarium, Kindred and Quest Log keep the same rule (`suiteTone` there).
 enum BMDotTone: Equatable {
     case regular, questLog
 }

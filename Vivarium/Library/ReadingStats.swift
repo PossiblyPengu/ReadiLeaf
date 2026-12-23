@@ -1,6 +1,6 @@
 import Foundation
 
-/// One sitting with a book, kept on this device whether or not BookMaster is linked.
+/// One sitting with a book, kept on this device whether or not Vivarium is linked.
 struct ReadingSession: Codable, Identifiable, Hashable {
     var id = UUID()
     var bookID: UUID
@@ -19,10 +19,10 @@ struct ReadingSession: Codable, Identifiable, Hashable {
     var voiceMinutesAt1x: Double? = nil
     var voiceSpan: Double? = nil
 
-    /// The id of this sitting on BookMaster (`reading_sessions.id`), so a sitting pushed from here can be removed
+    /// The id of this sitting on Vivarium (`reading_sessions.id`), so a sitting pushed from here can be removed
     /// there, and a pull can deduplicate by id instead of counting the same sitting twice.
     var remoteId: String? = nil
-    /// Pages read in this sitting — BookMaster's count, so a shared pages goal counts the same pages here; nil when
+    /// Pages read in this sitting — Vivarium's count, so a shared pages goal counts the same pages here; nil when
     /// it is not known (a sitting from before this field, or a book with no page count).
     var pages: Int? = nil
 
@@ -33,7 +33,7 @@ struct ReadingSession: Codable, Identifiable, Hashable {
     /// already finished — opened again to look a passage up — is not another finish.
     var finishedBook: Bool { progressStart < 0.995 && progressEnd >= 0.995 }
 
-    /// The pages BookMaster counts for a sitting between two percents — the same rule as its `/vivarium/session`
+    /// The pages Vivarium counts for a sitting between two percents — the same rule as its `/vivarium/session`
     /// route: pages of the book when it has a page count, otherwise the percents themselves (0–100). A sitting that
     /// covered no ground is no pages.
     static func pages(start: Double, end: Double, totalPages: Int?) -> Int {
@@ -297,7 +297,7 @@ struct ReadingCalendar: Equatable {
 
     /// One day as the log holds it now: its sittings, oldest first, and the minutes they add up to — a sitting
     /// deleted while its day is open goes from it here, and a sitting with no minutes is not reading (a finish
-    /// marker from BookMaster is kept, with its no minutes).
+    /// marker from Vivarium is kept, with its no minutes).
     static func day(_ date: Date, in sessions: [ReadingSession], calendar: Calendar = .current) -> Day {
         let taken = sessions
             .filter {
@@ -345,7 +345,7 @@ struct ReadingMonth: Equatable {
                 run = 0
                 continue
             }
-            // a finish carried in from BookMaster (a finish marker, no minutes) still finished its book this month
+            // a finish carried in from Vivarium (a finish marker, no minutes) still finished its book this month
             for sitting in day.sessions where sitting.finishedBook { finished.insert(sitting.bookID) }
             guard day.minutes.isFinite, day.minutes > 0 else {
                 run = 0
@@ -648,7 +648,7 @@ struct ReadingYear: Equatable {
     var daysRead = 0
     /// The books a sitting in it reached the end of.
     var booksFinished = 0
-    /// The pages its sittings read, where BookMaster's count is known.
+    /// The pages its sittings read, where Vivarium's count is known.
     var pagesRead = 0
     var longestStreak = 0
     /// The month read most, nil for a year nothing was read in.
@@ -701,7 +701,7 @@ struct ReadingYear: Equatable {
                 }
             }
             // a sitting that read on to the end of the book finished it — and so does a finish marker carried in
-            // from BookMaster (no minutes, all of the book)
+            // from Vivarium (no minutes, all of the book)
             if session.finishedBook { finished.insert(session.bookID) }
         }
 
@@ -732,7 +732,7 @@ struct ReadingYear: Equatable {
     }
 
     /// The books finished in a month of `year` — one per book a sitting reached the end of there (`ReadingSession.finishedBook`),
-    /// the same count BookMaster's monthly books goal keeps.
+    /// the same count Vivarium's monthly books goal keeps.
     static func booksFinished(
         _ sessions: [ReadingSession], year: Int, month: Int, calendar: Calendar = .current
     ) -> Int {
@@ -786,7 +786,7 @@ extension ReadingYear {
                 case .hours: return Goal.hourAmounts
                 }
             }
-            /// What BookMaster calls this kind of yearly goal.
+            /// What Vivarium calls this kind of yearly goal.
             var bridgeType: String {
                 switch self {
                 case .books: return "yearly_books"

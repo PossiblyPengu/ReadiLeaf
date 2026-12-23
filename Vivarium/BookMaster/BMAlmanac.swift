@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The BookMaster tab is the reader's reading year, bound as a book: not a dashboard of stacked lists but an almanac,
+/// The Vivarium tab is the reader's reading year, bound as a book: not a dashboard of stacked lists but an almanac,
 /// a page at a time. Every page is drawn from these pieces — the running head, the masthead, the sections ruled by
 /// hairlines rather than boxed in cards — and the tab's root is the year book's cover and its contents.
 
@@ -28,7 +28,7 @@ struct BMRunningHead: View {
             if let chapter {
                 return "Chapter \(BMChapter.roman(BMChapter.number(of: chapter))) · \(chapter.title)"
             }
-            return above ?? "BookMaster"
+            return above ?? "Vivarium"
         }()
         return VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {

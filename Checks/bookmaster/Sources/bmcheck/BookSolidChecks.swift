@@ -1,7 +1,7 @@
 import Foundation
 
 /// The standing book on Book Info and the Reading tab (`BookSolidView`) is drawn by hand: each face projected here and
-/// mapped onto its place. These hold the geometry to the book BookMaster's CSS draws — which faces show from where, in
+/// mapped onto its place. These hold the geometry to the book Vivarium's CSS draws — which faces show from where, in
 /// which order, that each map lands its face's corners where they belong, and that the book stands in its box.
 func runBookSolidChecks() {
     section("The standing book")
@@ -12,7 +12,7 @@ func runBookSolidChecks() {
     }
     func shows(_ solid: BookSolid) -> [BookSolid.Face] { solid.faces.map(\.face) }
 
-    // at rest, as BookMaster stands it: turned -30° on the spine, leaning -3°, seen from above the head
+    // at rest, as Vivarium stands it: turned -30° on the spine, leaning -3°, seen from above the head
     let book = BookSolid(width: 200, height: 300)
     let rest = shows(book)
     check("at rest the cover, the page block's fore-edge and its head show", [.front, .pages, .head].allSatisfy(rest.contains),
@@ -193,7 +193,7 @@ func runBookSolidChecks() {
           "\(roomy.solid.width)")
     check("an empty box stands no book", BookSolid.fitted(boxWidth: 0, boxHeight: 300, spin: -30).solid.width == 0)
 
-    // the boards' edges: BookMaster's `color-mix(in srgb, cloth 70%, #000)`
+    // the boards' edges: Vivarium's `color-mix(in srgb, cloth 70%, #000)`
     check("a board's edge is its cloth at 70%", BookJacket.boardEdge(BookJacket.defaultCloth) == 0x29201A,
           String(BookJacket.boardEdge(BookJacket.defaultCloth), radix: 16))
     check("…white goes to 70% grey, black stays black",

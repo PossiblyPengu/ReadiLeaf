@@ -1,6 +1,6 @@
 import Foundation
 
-/// ISBN handling for matching books across Vivarium Reader and BookMaster.
+/// ISBN handling for matching books across Vivarium Reader and Vivarium.
 enum ISBN {
     /// "978-0-441-17271-9", "urn:isbn:0441172717", "ISBN 0-441-17271-7" → the digits
     /// (and a trailing X) when the length and check digit are right, else nil.

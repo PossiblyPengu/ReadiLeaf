@@ -16,16 +16,16 @@ enum BookRemoval {
         let withFiles = books.filter { canRemoveFile($0, inCloud: inCloud, missing: missing) }
         if books.count == 1, let book = withFiles.first {
             return book.drive != nil
-                ? "Removing the download frees the space and keeps the book, your place and notes, to download again. Removing it from the library takes it all. Your BookMaster shelf isn’t touched."
-                : "Removing the file frees the space and keeps the book — your place, highlights and notes — to read again when you give it the file back. Removing it from the library takes it all. Your BookMaster shelf isn’t touched."
+                ? "Removing the download frees the space and keeps the book, your place and notes, to download again. Removing it from the library takes it all. Your Vivarium shelf isn’t touched."
+                : "Removing the file frees the space and keeps the book — your place, highlights and notes — to read again when you give it the file back. Removing it from the library takes it all. Your Vivarium shelf isn’t touched."
         }
         // a book whose file has gone has none to delete
         if withFiles.isEmpty {
             return books.count == 1
-                ? "Its place, highlights and notes go with it. Your BookMaster shelf isn’t touched."
-                : "Their places, highlights and notes go with them. Your BookMaster shelf isn’t touched."
+                ? "Its place, highlights and notes go with it. Your Vivarium shelf isn’t touched."
+                : "Their places, highlights and notes go with them. Your Vivarium shelf isn’t touched."
         }
-        return "Removing the files frees the space and keeps the books, with your places and notes. Removing them from the library takes it all, files included. Your BookMaster shelf isn’t touched."
+        return "Removing the files frees the space and keeps the books, with your places and notes. Removing them from the library takes it all, files included. Your Vivarium shelf isn’t touched."
     }
 }
 

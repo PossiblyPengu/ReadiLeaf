@@ -6,7 +6,7 @@ import UIKit
 /// there — the book there turns to face the reader and grows to fill the screen, its front board swinging open on its
 /// spine over the first page in the reader's own colour; the reader is put up under it (`AppRouter.openingCovered`),
 /// the book's page is put away under it once it covers the screen (`AppRouter.openingFilled`), and the page then fades
-/// into the reader. The timeline is `BookOpening`'s (Linux-checked, and BookMaster's `src/lib/bookOpening.ts` has the
+/// into the reader. The timeline is `BookOpening`'s (Linux-checked, and Vivarium's `src/lib/bookOpening.ts` has the
 /// same numbers). Under Reduce Motion, or from a book that is not on the screen, nothing is drawn and the reader comes
 /// up at once. Nothing under it can be touched while it runs (about a second).
 struct BookOpeningLayer: View {

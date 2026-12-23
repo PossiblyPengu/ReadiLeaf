@@ -85,14 +85,14 @@ final class AudioPlayer: ObservableObject {
     private var lastSavedPosition: TimeInterval = -1
     private var lastChapterIndex: Int?
     private var artworkItem: MPMediaItemArtwork?
-    /// Where and when this listen began, for the BookMaster session push.
+    /// Where and when this listen began, for the Vivarium session push.
     private var sessionStart: (at: Date, progression: Double)?
     /// Set once the files have been measured and the starting place found. Until then there is
     /// no position to save — an early close would have written "the start" over the real one.
     private var opened = false
     private var closed = false
     /// What was last written to the library, to tell a change from outside (a restart, a jump to
-    /// BookMaster's place) from our own saves.
+    /// Vivarium's place) from our own saves.
     private var checkpoint = PlaybackProgress()
     private var libraryChanges: AnyCancellable?
     /// Watches the library's cover counter so a jacket changed mid-listen
@@ -307,7 +307,7 @@ final class AudioPlayer: ObservableObject {
     }
 
     /// The library's record of this book changed from outside — a restart, "Go to N%" from
-    /// BookMaster's offer — while the player was already loaded: follow it, rather than carry on
+    /// Vivarium's offer — while the player was already loaded: follow it, rather than carry on
     /// from the old place and write that back over it.
     /// The book as this player holds it.
     var record: Book { book }
@@ -367,7 +367,7 @@ final class AudioPlayer: ObservableObject {
         return bookmark
     }
 
-    /// A bookmark's BookMaster id as its push answered — the row it went under, or none when the bridge refused it.
+    /// A bookmark's Vivarium id as its push answered — the row it went under, or none when the bridge refused it.
     private func noteBookmarkRemote(_ id: UUID, _ remote: String?, in bookID: UUID) {
         library.mutate(bookID) { book in
             guard let i = book.bookmarks.firstIndex(where: { $0.id == id }),
@@ -901,7 +901,7 @@ final class AudioPlayer: ObservableObject {
         library.updateBookMaster(book.id) { $0.bookmasterId = id }
     }
 
-    /// Tell BookMaster how far this listen got. Under half a percent is not a session.
+    /// Tell Vivarium how far this listen got. Under half a percent is not a session.
     private func endBookMasterSession() {
         guard let start = sessionStart, duration > 0 else { return }
         sessionStart = nil

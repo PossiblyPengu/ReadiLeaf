@@ -6,7 +6,7 @@ import FoundationModels
 /// What writes "The Story So Far" and "Who's This?", only when asked. Apple's model (iOS 26 with Apple Intelligence)
 /// goes first, on the phone. Where it refuses — novels have sex and violence, and even its permissive mode turns some
 /// of it down — or where it isn't there, the server (`StoryServer`) answers instead, if the reader allows it and
-/// BookMaster is linked. Where neither can answer the two are not offered at all.
+/// Vivarium is linked. Where neither can answer the two are not offered at all.
 enum StoryAI {
     static var appleIsAvailable: Bool {
         #if canImport(FoundationModels)
@@ -53,7 +53,7 @@ enum StoryAI {
                 Log.event("story", "Apple's model failed; the server is asked: \(failure)")
             } catch {
                 guard key != nil else {
-                    throw Failure.other("Apple Intelligence couldn’t complete this request. Try again later, or link BookMaster and turn on Summarize What Apple Won’t in Settings → Reading.")
+                    throw Failure.other("Apple Intelligence couldn’t complete this request. Try again later, or link Vivarium and turn on Summarize What Apple Won’t in Settings → Reading.")
                 }
                 Log.error("story", "Apple's model failed; the server is asked: \(error.localizedDescription)")
             }
@@ -99,7 +99,7 @@ enum StoryAI {
                 case .guardrailViolation, .refusal: throw Failure.declined
                 default:
                     Log.error("story", "Foundation Models generation failed (availability: \(model.availability)): \(error.localizedDescription)")
-                    throw Failure.other("Apple Intelligence couldn’t complete this request. Try again later, or link BookMaster and turn on Summarize What Apple Won’t in Settings → Reading.")
+                    throw Failure.other("Apple Intelligence couldn’t complete this request. Try again later, or link Vivarium and turn on Summarize What Apple Won’t in Settings → Reading.")
                 }
             }
         }
@@ -443,13 +443,13 @@ final class StoryTeller: ObservableObject {
     static func describe(_ error: Error) -> String {
         switch error as? StoryAI.Failure {
         case .unavailable:
-            return "Apple Intelligence isn’t available here. Link BookMaster and turn on Summarize What Apple Won’t (Settings → Reading) to use the server."
+            return "Apple Intelligence isn’t available here. Link Vivarium and turn on Summarize What Apple Won’t (Settings → Reading) to use the server."
         case .appleIntelligenceNotEnabled:
-            return "Turn on Apple Intelligence in Settings, or link BookMaster and turn on Summarize What Apple Won’t (Settings → Reading)."
+            return "Turn on Apple Intelligence in Settings, or link Vivarium and turn on Summarize What Apple Won’t (Settings → Reading)."
         case .deviceNotEligible:
-            return "This device can’t use Apple Intelligence. Link BookMaster and turn on Summarize What Apple Won’t (Settings → Reading) to use the server."
+            return "This device can’t use Apple Intelligence. Link Vivarium and turn on Summarize What Apple Won’t (Settings → Reading) to use the server."
         case .modelNotReady:
-            return "Apple Intelligence is still getting ready. Try again later, or link BookMaster and turn on Summarize What Apple Won’t (Settings → Reading)."
+            return "Apple Intelligence is still getting ready. Try again later, or link Vivarium and turn on Summarize What Apple Won’t (Settings → Reading)."
         case .tooLong: return "That was more than the model can read at once."
         case .declined: return "The model wouldn’t answer about this part of the book."
         case .other(let message): return message

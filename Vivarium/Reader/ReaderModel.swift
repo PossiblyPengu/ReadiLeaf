@@ -45,7 +45,7 @@ final class ReaderModel: ObservableObject {
                     guard was, !playing else { return }
                     // paused or ended: the place the voice got to is written now, not at its next slow save
                     if self.savesForVoice { self.scheduleSave() }
-                    // and BookMaster is told it now — a pause from the lock screen or the headphones ends no sitting,
+                    // and Vivarium is told it now — a pause from the lock screen or the headphones ends no sitting,
                     // so nothing else would send it until the book is next opened (the 15-minute send is only a net)
                     self.pushProgress(every: 0)
                 }
@@ -165,7 +165,7 @@ final class ReaderModel: ObservableObject {
     /// Where read-aloud has carried the book while the reader was away: the page is behind it until the reader is
     /// back and has caught up, so the navigator's own location is not the place to save.
     private var narrationAhead: Locator?
-    /// Where and when this sitting began, for the BookMaster session push.
+    /// Where and when this sitting began, for the Vivarium session push.
     private var sessionStart: (at: Date, progression: Double)?
     /// The last page turn or return to the book — a book left open on a table stops counting five minutes after it.
     private var lastActivityAt = Date()
@@ -255,7 +255,7 @@ final class ReaderModel: ObservableObject {
     }
 
     /// The library's record of the book changed: take in what changed there and not here. A place changed there on
-    /// purpose (Start Over, Mark as Finished, Want to Read on the shelf, BookMaster's place taken) wins over this
+    /// purpose (Start Over, Mark as Finished, Want to Read on the shelf, Vivarium's place taken) wins over this
     /// reader's: the voice stops — reading on, it would carry the old place straight back — and a book started
     /// over (or sent to a new place) goes there.
     private func libraryChanged() {
@@ -328,7 +328,7 @@ final class ReaderModel: ObservableObject {
             if let requested = OpenAt.take(for: book.id), let place = await Self.resolve(requested, in: publication) {
                 initial = place
             }
-            // no saved place but a progression (a jump to where BookMaster has
+            // no saved place but a progression (a jump to where Vivarium has
             // the book, or a restored backup): find that point in the book
             if initial == nil, let progression = book.progression, progression > 0.001 {
                 initial = await publication.locate(progression: min(progression, 0.999))
@@ -773,7 +773,7 @@ final class ReaderModel: ObservableObject {
 
     /// While a finger-tracked curl holds the navigator: the page underneath
     /// has already been moved to wherever the leaf lands, so position saves,
-    /// jump history and BookMaster sync must wait for it to settle — or be
+    /// jump history and Vivarium sync must wait for it to settle — or be
     /// put back on cancel.
     private(set) var curling = false
     /// Where the reader was when the leaf was caught — the place to return to
@@ -925,7 +925,7 @@ final class ReaderModel: ObservableObject {
         }
     }
 
-    /// Learn the file's real page count once, so pushes to BookMaster can carry
+    /// Learn the file's real page count once, so pushes to Vivarium can carry
     /// `total_pages` and a page-less ebook's percent stops being its only
     /// position. PDFs and comics page honestly (one locator per page); an EPUB
     /// answers only when it ships a page list — a reflowed position list is
@@ -1073,7 +1073,7 @@ final class ReaderModel: ObservableObject {
         return progression
     }
 
-    /// The end of the story is on the page and was read to: the book is finished — saved as all of it, and BookMaster
+    /// The end of the story is on the page and was read to: the book is finished — saved as all of it, and Vivarium
     /// told now.
     private func reachedEnd() {
         endReached = true
@@ -1356,7 +1356,7 @@ final class ReaderModel: ObservableObject {
         flushSave()
     }
 
-    /// A bookmark just made here goes to BookMaster under the id it is kept in (`client_id`), when linked. Its
+    /// A bookmark just made here goes to Vivarium under the id it is kept in (`client_id`), when linked. Its
     /// place here is its own: the answer only says which row it went under, or that the bridge refused it, which
     /// leaves it as this phone's own (no remote id) so a pull does not take it for one removed there.
     private func pushNewBookmark(_ bookmark: Bookmark) {
@@ -1421,7 +1421,7 @@ final class ReaderModel: ObservableObject {
     }
 
     /// A bookmark's note and colour saved from its sheet: onto the page's own bookmark, and written with the book
-    /// — and changed on BookMaster when it is already there.
+    /// — and changed on Vivarium when it is already there.
     func setBookmarkNote(_ id: UUID, note: String?, color: HighlightColor) {
         guard let i = book.bookmarks.firstIndex(where: { $0.id == id }) else { return }
         let saved = BookmarkNote.saving(note, color: color, on: book.bookmarks[i])
@@ -1628,7 +1628,7 @@ final class ReaderModel: ObservableObject {
 
     // MARK: - Highlights
 
-    /// Send the selected passage to BookMaster as a quote on this book.
+    /// Send the selected passage to Vivarium as a quote on this book.
     private func quoteSelection() {
         guard let picked = takeSelection() else { return }
         quote(picked)
@@ -1846,7 +1846,7 @@ final class ReaderModel: ObservableObject {
         go(to: link)
     }
 
-    /// With "Send new highlights as quotes" on, a new highlight goes to BookMaster as well — once, with its note and
+    /// With "Send new highlights as quotes" on, a new highlight goes to Vivarium as well — once, with its note and
     /// colour. A passage that could not be sent stays unmarked, so it is not mistaken for sent.
     private func autoQuote(_ highlight: Highlight) {
         let text = highlight.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1870,7 +1870,7 @@ final class ReaderModel: ObservableObject {
         flushSave()
     }
 
-    /// Keep an already-sent highlight's quote or note on BookMaster in step with an edit to its note or colour.
+    /// Keep an already-sent highlight's quote or note on Vivarium in step with an edit to its note or colour.
     private func syncQuotedHighlight(_ highlight: Highlight) {
         guard BookMaster.shared.isLinked, let remote = highlight.remoteQuoteId else { return }
         let text = highlight.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1990,7 +1990,7 @@ final class ReaderModel: ObservableObject {
         flushSave()
     }
 
-    /// Send a highlight to BookMaster as a quote.
+    /// Send a highlight to Vivarium as a quote.
     /// Returns the result's message, for the editor sheet to show inline (an alert can't present over a sheet).
     func quoteHighlight(_ highlight: Highlight) async -> BookMaster.QuoteDelivery? {
         let text = highlight.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2174,7 +2174,7 @@ final class ReaderModel: ObservableObject {
     }
 
     /// Read-aloud's place: where the voice is, is where the reader is — saved, and told to
-    /// BookMaster as a page turn would be, and kept ahead of the page until the page reaches it.
+    /// Vivarium as a page turn would be, and kept ahead of the page until the page reaches it.
     func narrated(to locator: Locator) {
         // a report that outlived its own session (a delegate call queued before the stop)
         // must not take the place back — the catch-up page has it
@@ -2336,7 +2336,7 @@ final class ReaderModel: ObservableObject {
         }
     }
 
-    /// Tell BookMaster how far this sitting got — called when the reader is
+    /// Tell Vivarium how far this sitting got — called when the reader is
     /// left or the app goes to the background, not on every save. The pages
     /// counted are the ones turned to, not the distance between where the
     /// sitting began and ended: jumping from 10% to 50% and closing the book
@@ -2344,7 +2344,7 @@ final class ReaderModel: ObservableObject {
     func endSession() {
         guard let start = sessionStart else { return }
         sessionStart = nil
-        // a book removed while it was open: no sitting to log, no place to tell BookMaster
+        // a book removed while it was open: no sitting to log, no place to tell Vivarium
         guard library.books.contains(where: { $0.id == book.id }) else { return }
         let end = book.progression ?? start.progression
         let span = min(reading.span, 1)
@@ -2484,7 +2484,7 @@ extension ReaderModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
         pushProgress()
     }
 
-    /// Tell BookMaster how far the book has got, when that has changed enough to be worth a call — at most every
+    /// Tell Vivarium how far the book has got, when that has changed enough to be worth a call — at most every
     /// `interval` seconds.
     fileprivate func pushProgress(every interval: TimeInterval = 30) {
         let ref = book.bookMasterRef
@@ -2502,7 +2502,7 @@ extension ReaderModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
     }
 
     /// While a voice reads, the place moves every few seconds, and a push every half minute woke the radio for the
-    /// whole of a listen behind the lock. The place goes to BookMaster when the voice pauses (`readAloud`'s playing
+    /// whole of a listen behind the lock. The place goes to Vivarium when the voice pauses (`readAloud`'s playing
     /// sink) and when the listening ends (`endSession` forces it); this is the net for what neither catches — iOS
     /// ending the app in the middle of a long listen — and lets a reading partner see the place move meanwhile.
     private static let voiceProgressEvery: TimeInterval = 900

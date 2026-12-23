@@ -138,7 +138,7 @@ struct SettingsView: View {
             }
         } footer: {
             if !bookMaster.isLinked {
-                Text("Link BookMaster to sync your place, chat, and follow the other reader.")
+                Text("Link Vivarium to sync your place, chat, and follow the other reader.")
             }
         }
     }
@@ -191,7 +191,7 @@ struct SettingsView: View {
     }
 
     /// The reminder's hour when there is one — the notification most people come here for — else whether
-    /// BookMaster's reach the phone while Vivarium Reader is closed.
+    /// Vivarium's reach the phone while Vivarium Reader is closed.
     private var notificationsDetail: String? {
         if readReminder, let at = ReadingReminder.moment(on: Date(), minutes: reminderMinutes) {
             return "Reminder at \(at.formatted(date: .omitted, time: .shortened))"
@@ -214,7 +214,7 @@ struct SettingsView: View {
     /// finds Appearance and "token" finds Library & import. Keep in step with the pages.
     private var entries: [SettingsEntry] {
         var all: [SettingsEntry] = [
-            SettingsEntry(page: .bookmaster, title: "BookMaster", symbol: "link", tint: .ptAccent,
+            SettingsEntry(page: .bookmaster, title: "Vivarium", symbol: "link", tint: .ptAccent,
                           words: ["Account", "Link", "Unlink", "Sync", "Progress", "Sessions", "Covers", "Quotes",
                                   "Other reader"]),
             SettingsEntry(page: nil, title: "Appearance", symbol: "circle.lefthalf.filled", tint: .ptPlum,
@@ -322,7 +322,7 @@ private struct SettingsEntry {
 /// The account at the top of Settings: who this iPhone is linked to, on a poured tile with their initial, or the way
 /// to link one.
 struct SettingsAccountRow: View {
-    /// nil while BookMaster isn't linked.
+    /// nil while Vivarium isn't linked.
     let name: String?
     var syncing = true
 
@@ -339,12 +339,12 @@ struct SettingsAccountRow: View {
             }
             .ptTile(size: 52)
             VStack(alignment: .leading, spacing: 3) {
-                Text(name ?? "Link BookMaster")
+                Text(name ?? "Link Vivarium")
                     .font(.ptDisplay(.title3))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
-                Text(name == nil ? "Your shelf, goals and the other reader" : syncing ? "BookMaster · syncing your reading"
-                                                                                         : "BookMaster · sync paused")
+                Text(name == nil ? "Your shelf, goals and the other reader" : syncing ? "Vivarium · syncing your reading"
+                                                                                         : "Vivarium · sync paused")
                     .font(.subheadline)
                     .foregroundStyle(Color.ptMuted)
             }

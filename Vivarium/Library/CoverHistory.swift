@@ -2,7 +2,7 @@ import Foundation
 
 /// The covers a book wore before its current one, newest first, kept on this phone so a pick can be undone.
 ///
-/// The history is this device's own: it is never sent to BookMaster (only the current cover is), and a book's
+/// The history is this device's own: it is never sent to Vivarium (only the current cover is), and a book's
 /// earlier jackets are removed with the book. Pure Foundation so the Linux checks can run the rule.
 enum CoverHistory {
     /// How many earlier covers a book keeps. A cover replaced by mistake stays undoable; older ones are let go.

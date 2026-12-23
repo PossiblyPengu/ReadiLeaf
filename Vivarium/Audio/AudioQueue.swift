@@ -65,8 +65,8 @@ final class AudioQueue {
         items.removeAll { $0 == id }
     }
 
-    /// The line as BookMaster's Up next has it after a shelf pull: the shelf's audiobooks, in their order. Nothing is
-    /// written back — the line came from BookMaster (`BMShelf.upNextWrite` is what is sent the other way).
+    /// The line as Vivarium's Up next has it after a shelf pull: the shelf's audiobooks, in their order. Nothing is
+    /// written back — the line came from Vivarium (`BMShelf.upNextWrite` is what is sent the other way).
     func apply(_ ids: [UUID]) {
         if items != ids { items = ids }
     }

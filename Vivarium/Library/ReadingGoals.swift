@@ -1,12 +1,12 @@
 import Foundation
 
-/// Reading goals shared with BookMaster: Vivarium Reader's year goal is BookMaster's yearly goal (books, pages or hours)
-/// and its month goal is BookMaster's monthly books goal. Pure — the mapping and what a pull does to the phone's
+/// Reading goals shared with Vivarium: Vivarium Reader's year goal is Vivarium's yearly goal (books, pages or hours)
+/// and its month goal is Vivarium's monthly books goal. Pure — the mapping and what a pull does to the phone's
 /// goals — so Checks runs it on Linux.
 enum ReadingGoals {
     static let monthType = "monthly_books"
 
-    /// The Vivarium Reader year kind a BookMaster yearly goal type is, nil for anything else.
+    /// The Vivarium Reader year kind a Vivarium yearly goal type is, nil for anything else.
     static func kind(for type: String) -> ReadingYear.Goal.Kind? {
         switch type {
         case "yearly_books": return .books
@@ -18,12 +18,12 @@ enum ReadingGoals {
 
     static func type(for kind: ReadingYear.Goal.Kind) -> String { kind.bridgeType }
 
-    /// The yearly goal BookMaster has for `year` — one of books, pages or hours; nil when none.
+    /// The yearly goal Vivarium has for `year` — one of books, pages or hours; nil when none.
     static func yearGoal(in goals: [BMGoal], year: Int) -> BMGoal? {
         goals.first { kind(for: $0.type) != nil && ($0.year ?? year) == year }
     }
 
-    /// The month's books goal BookMaster has for `year` and `month`; nil when none.
+    /// The month's books goal Vivarium has for `year` and `month`; nil when none.
     static func monthGoal(in goals: [BMGoal], year: Int, month: Int) -> BMGoal? {
         goals.first {
             $0.type == monthType && ($0.year ?? year) == year
@@ -31,14 +31,14 @@ enum ReadingGoals {
         }
     }
 
-    /// The year goal Vivarium Reader shows and edits, from BookMaster's goal.
+    /// The year goal Vivarium Reader shows and edits, from Vivarium's goal.
     static func goal(from goal: BMGoal) -> ReadingYear.Goal? {
         guard let kind = kind(for: goal.type) else { return nil }
         return ReadingYear.Goal(kind: kind, amount: max(goal.target, 1))
     }
 
-    /// What the phone's year goal should be after reading BookMaster's goals: a goal there becomes the local goal
-    /// and is marked shared; no goal there clears one already shared; a local goal BookMaster has not seen yet is
+    /// What the phone's year goal should be after reading Vivarium's goals: a goal there becomes the local goal
+    /// and is marked shared; no goal there clears one already shared; a local goal Vivarium has not seen yet is
     /// kept and sent up (`migrate`).
     struct YearMirror: Equatable {
         var kind: ReadingYear.Goal.Kind
@@ -63,7 +63,7 @@ enum ReadingGoals {
         return YearMirror(kind: localKind, amount: localAmount, shared: shared, migrate: false)
     }
 
-    /// What the phone's month goal should be after reading BookMaster's goals, as `mirrorYear` does for the year.
+    /// What the phone's month goal should be after reading Vivarium's goals, as `mirrorYear` does for the year.
     struct MonthMirror: Equatable {
         var amount: Int
         var shared: Bool
