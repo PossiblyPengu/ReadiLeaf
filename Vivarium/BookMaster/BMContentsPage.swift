@@ -11,7 +11,7 @@ struct BMContentsPage: View {
         [
             (.today, "What you are reading today, and what comes next."),
             (.shelf, "Every book you keep — want to read, reading, read, set aside."),
-            (.together, "The other reader, what they suggest, and what they are reading."),
+            (.together, "How your reading compares with the other reader’s, what they suggest, and what they are reading."),
             (.progress, "Your level, your figures, your goals and your badges."),
             (.find, "Search the catalogues, or scan a barcode."),
             (.series, "The series you are part-way through, in order."),

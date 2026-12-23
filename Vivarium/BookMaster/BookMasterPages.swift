@@ -40,11 +40,10 @@ extension BookMaster {
         return try await read("book", query: query)
     }
 
-    /// The other reader's shelf and their year; `status` narrows it to one shelf.
-    func fetchTheirShelf(status: String? = nil) async throws -> BMTheirShelf {
-        var query: [String: String] = [:]
-        if let status { query["status"] = status }
-        return try await read("partner-shelf", query: query)
+    /// The other reader's shelf and their year, asked with what the page's shelf is browsing by
+    /// (`BMTheirShelfView.query`: the shelf, the search, the order and the page).
+    func fetchTheirShelf(query: [String: String] = [:]) async throws -> BMTheirShelf {
+        try await read("partner-shelf", query: query)
     }
 
     /// The year in books (this year when `year` is nil).
@@ -250,5 +249,47 @@ extension BookMaster {
     /// One of the reader's own entries taken back: a sitting, a quote or a note on a book.
     func removeEntry(kind: String, id: String) async throws {
         try await write("remove", ["kind": kind, "id": id])
+    }
+
+    // MARK: Reading log
+
+    /// The bookmark moved from a book's page — or the book finished, or a re-read started: the bridge's
+    /// `progress` route. `status` is `"read"` to finish the book, `"reading"` to start a finished book over
+    /// (back to page one, the read count kept), or nil to move the bookmark alone; `listenedMinutes` is the
+    /// minute got to in a timed audiobook. Answers with any badges it earned — the page shows them itself.
+    @discardableResult
+    func logProgress(ref: BMBookRef, percent: Double, format: String, status: String? = nil,
+                     listenedMinutes: Int? = nil) async throws -> [BMAchievement] {
+        guard let user else { throw BMError.notLinked }
+        let payload = BMProgressPush(username: user.username, book: ref, percent: percent, format: format,
+                                     status: status, listenedMinutes: listenedMinutes)
+        guard let data = try? JSONEncoder().encode(payload),
+              let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return [] }
+        let answer = try await write("progress", fields, announcing: false)
+        return (try? JSONDecoder().decode(BMPushReply.self, from: answer))?.newAchievements ?? []
+    }
+
+    /// A sitting logged from a book's page: the bridge's `session` route, which writes BookMaster's own
+    /// reading_sessions row and moves the bookmark forward to meet it. `percentStart`/`percentEnd` run 0–100
+    /// through the book; a timed audiobook's sitting also carries the minutes it ran from and to, and
+    /// `duration` is how long it took. `clientId` is this phone's id for the sitting, so a retried write is
+    /// still one row. Answers with the sitting as BookMaster stored it (nil when it moved no ground) and any
+    /// badges it earned.
+    func logSession(ref: BMBookRef, percentStart: Double, percentEnd: Double,
+                    listenedStart: Int? = nil, listenedEnd: Int? = nil,
+                    duration: Int? = nil, at: Date = Date(), clientId: UUID? = nil) async throws -> BMSessionLog {
+        guard let user else { throw BMError.notLinked }
+        let payload = BMSessionPush(
+            username: user.username, book: ref, percentStart: percentStart, percentEnd: percentEnd,
+            durationMinutes: duration.flatMap { $0 > 0 ? min($0, 24 * 60) : nil },
+            at: (at.timeIntervalSince1970 * 1000).rounded(),
+            clientId: clientId.map(ReadingHistorySync.remoteID(for:)),
+            listenedStart: listenedStart, listenedEnd: listenedEnd)
+        guard let data = try? JSONEncoder().encode(payload),
+              let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return BMSessionLog(session: nil) }
+        let answer = try await write("session", fields, announcing: false)
+        return (try? JSONDecoder().decode(BMSessionLog.self, from: answer)) ?? BMSessionLog(session: nil)
     }
 }

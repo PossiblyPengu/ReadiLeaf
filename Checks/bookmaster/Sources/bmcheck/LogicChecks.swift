@@ -635,7 +635,7 @@ func runLinkURLChecks() {
     let code = "0123456789abcdef0123456789abcdef"
     func u(_ s: String) -> URL { URL(string: s)! }
 
-    check("the flow starts on BookMaster's link page", BMLinkURL.start.host == "bookmaster.pages.dev" && BMLinkURL.start.path == "/link/vivarium", BMLinkURL.start.absoluteString)
+    check("the flow starts on Vivarium's link page", BMLinkURL.start.host == "vivarium-personal.pages.dev" && BMLinkURL.start.path == "/link/vivarium", BMLinkURL.start.absoluteString)
     let from = URLComponents(url: BMLinkURL.start, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "from" }?.value
     check("…telling it production Vivarium Reader asked (an origin BookMaster accepts)", from == "https://vivarium-personal.pages.dev", from ?? "nil")
 
@@ -658,9 +658,18 @@ func runLinkURLChecks() {
           && BMLinkURL.code(from: u("https://vivarium-personal.pages.dev/?bm-link=\(code)")) == code
           && BMLinkURL.code(from: u("https://bookmaster.pages.dev/dashboard")) == nil)
 
-    check("BookMaster's pages open in the sheet", BMLinkURL.isBookMasterPage(u("https://bookmaster.pages.dev/link/vivarium?from=x")))
-    check("nothing else does", !BMLinkURL.isBookMasterPage(u("https://evil.example/")) && !BMLinkURL.isBookMasterPage(u("https://bookmaster.pages.dev.evil.example/"))
-          && !BMLinkURL.isBookMasterPage(u("http://bookmaster.pages.dev/")) && !BMLinkURL.isBookMasterPage(u("https://sub.bookmaster.pages.dev/")))
+    check("Vivarium's pages open in the sheet", BMLinkURL.isBookMasterPage(u("https://vivarium-personal.pages.dev/link/vivarium?from=x"))
+          && BMLinkURL.isBookMasterPage(u("https://bookmaster.pages.dev/link/vivarium?from=x")))
+    check("nothing else does", !BMLinkURL.isBookMasterPage(u("https://evil.example/")) && !BMLinkURL.isBookMasterPage(u("https://vivarium-personal.pages.dev.evil.example/"))
+          && !BMLinkURL.isBookMasterPage(u("https://bookmaster.pages.dev.evil.example/"))
+          && !BMLinkURL.isBookMasterPage(u("http://vivarium-personal.pages.dev/")) && !BMLinkURL.isBookMasterPage(u("http://bookmaster.pages.dev/"))
+          && !BMLinkURL.isBookMasterPage(u("https://sub.vivarium-personal.pages.dev/")) && !BMLinkURL.isBookMasterPage(u("https://sub.bookmaster.pages.dev/")))
+
+    check("a book's address is its page on Vivarium",
+          BMLinkURL.book("ub-42")?.absoluteString == "https://vivarium-personal.pages.dev/book/ub-42")
+    check("an id that cannot be a page's makes no address",
+          BMLinkURL.book("") == nil && BMLinkURL.book("   ") == nil && BMLinkURL.book("a b") == nil
+          && BMLinkURL.book("x/y") == nil)
 }
 
 private extension JumpHistory {

@@ -57,9 +57,9 @@ func runShelfChecks() {
           groups.map(\.title) == ["Up next", "Finished", "Other"], "\(groups.map(\.title))")
     check("Up next keeps BookMaster's own order", groups.first?.rows.map(\.userBookId) == ["ub-persuasion", "ub-emma"])
     check("a row that is up next is not also listed under its status",
-          !groups.contains { $0.title == "Want to read" })
+          !groups.contains { $0.title == "Want to Read" })
     check("every row is in exactly one group", groups.flatMap(\.rows).count == missing.count)
-    check("statuses read as people say them", BMShelf.label(forStatus: "want_to_read") == "Want to read"
+    check("statuses read as people say them", BMShelf.label(forStatus: "want_to_read") == "Want to Read"
           && BMShelf.label(forStatus: "abandoned") == "Abandoned" && BMShelf.label(forStatus: "dnf") == "Abandoned"
           && BMShelf.label(forStatus: "on_hold") == "On Hold")
 
@@ -80,4 +80,111 @@ func runShelfChecks() {
     check("a cached row without the newer fields still reads", decoded?.first?.title == "Old" && decoded?.first?.format == nil)
     let round = (try? JSONEncoder().encode(rows)).flatMap { try? JSONDecoder().decode([BMShelfRow].self, from: $0) }
     check("the shelf round-trips through its cache", round == rows)
+
+    section("Selecting shelf rows in bulk")
+    let shelf = [
+        row("s1", "Dune", "Frank Herbert", "reading"),
+        row("s2", "Emma", "Jane Austen", "want_to_read"),
+        row("s3", "Mockingjay", "Suzanne Collins", "read"),
+    ]
+    check("Select All shown ticks every row in view, and turns into Clear once every one is ticked",
+          BMShelfSelect.pins(shelf) == ["s1", "s2", "s3"]
+          && BMShelfSelect.allShown(["s1", "s2", "s3"], of: shelf)
+          && BMShelfSelect.all(["s1", "s2", "s3"], of: shelf).isEmpty)
+    check("from nothing Select All shown takes every row in view; with one unticked it takes them all again",
+          BMShelfSelect.all([], of: shelf) == ["s1", "s2", "s3"]
+          && !BMShelfSelect.allShown(["s1"], of: shelf)
+          && BMShelfSelect.all(["s1"], of: shelf) == ["s1", "s2", "s3"])
+    check("an empty shelf is never all shown, and Select All shown on it ticks nothing",
+          !BMShelfSelect.allShown([], of: []) && BMShelfSelect.all([], of: []).isEmpty)
+    check("one row ticked or unticked leaves the others as they are",
+          BMShelfSelect.toggle("s2", in: ["s1"]) == ["s1", "s2"]
+          && BMShelfSelect.toggle("s1", in: ["s1", "s2"]) == ["s2"])
+    check("a batch acts on the ticked rows it shows, in the shelf's order, and never on a tick out of sight",
+          BMShelfSelect.picked(["s3", "ghost"], from: shelf).map(\.userBookId) == ["s3"]
+          && BMShelfSelect.picked(["s3", "s1"], from: shelf).map(\.userBookId) == ["s1", "s3"]
+          && BMShelfSelect.picked(["ghost"], from: shelf).isEmpty)
+    check("the shelves a batch can move to leave out a shelf every ticked row is already on",
+          BMShelfSelect.shelves(for: BMShelfSelect.picked(["s1"], from: shelf))
+            == [.wantToRead, .read, .abandoned]
+          && BMShelfSelect.shelves(for: BMShelfSelect.picked(["s1", "s2"], from: shelf))
+            == BMShelfStatus.allCases
+          && BMShelfSelect.shelves(for: [row("s4", "Walden", "Thoreau", "abandoned")])
+            == [.wantToRead, .reading, .read])
+    let scope = BMShelfSelect.Scope(filter: .all, order: .recent, query: "")
+    check("a change of search, filter or order is another scope, which clears the ticks",
+          scope == BMShelfSelect.Scope(filter: .all, order: .recent, query: "")
+          && scope != BMShelfSelect.Scope(filter: .reading, order: .recent, query: "")
+          && scope != BMShelfSelect.Scope(filter: .all, order: .title, query: "")
+          && scope != BMShelfSelect.Scope(filter: .all, order: .recent, query: "dune"))
+
+    section("Filling in the covers the shelf lacks")
+    let covers = [
+        row("c1", "Dune", "Frank Herbert", "reading"),
+        row("c2", "Emma", "Jane Austen", "read", cover: "https://bookmaster.pages.dev/api/covers/c2.jpg"),
+        row("c3", "Walden", "Henry David Thoreau", "want_to_read"),
+    ]
+    check("a row is bare when BookMaster holds no cover for it, and one with a cover is left alone",
+          BMCoverFill.bare(covers).map(\.userBookId) == ["c1", "c3"])
+    check("a blank cover address is no jacket either",
+          BMCoverFill.bare([row("c4", "Piranesi", "Susanna Clarke", "reading", cover: "  ")]).map(\.userBookId) == ["c4"])
+    check("Fill In Missing Covers is offered only while linked and some row has no jacket",
+          BMCoverFill.offered(covers, linked: true)
+          && !BMCoverFill.offered(covers, linked: false)
+          && !BMCoverFill.offered([covers[1]], linked: true)
+          && !BMCoverFill.offered([], linked: true))
+    let pushRef = BMCoverFill.ref(covers[0])
+    check("a cover push names the row's own book: its pin, title and author",
+          pushRef.userBookId == "c1" && pushRef.title == "Dune" && pushRef.author == "Frank Herbert")
+    let anonymous = BMCoverFill.ref(row("c5", "Dune", nil, "reading", isbn: "9780441172719", ol: "OL123M"))
+    check("…an anonymous row still names its pin, with no author, its ISBN and work id",
+          anonymous.userBookId == "c5" && anonymous.author == "" && anonymous.isbn == "9780441172719"
+          && anonymous.openLibraryId == "OL123M")
+    check("the page says how many covers were filled",
+          BMCoverFill.said(filled: 3, total: 3) == "Filled 3 covers."
+          && BMCoverFill.said(filled: 1, total: 1) == "Filled 1 cover."
+          && BMCoverFill.said(filled: 2, total: 5) == "Filled 2 of 5 covers.")
+    check("and, when none were, that no cover turned up",
+          BMCoverFill.said(filled: 0, total: 1) == "No cover turned up for that book."
+          && BMCoverFill.said(filled: 0, total: 4) == "No covers turned up for those books.")
+    check("a run that stopped says why, keeping what went through before it counted",
+          BMCoverFill.said(filled: 0, total: 3, stopped: "Couldn’t reach BookMaster. Check the connection and try again.")
+            == "Couldn’t reach BookMaster. Check the connection and try again."
+          && BMCoverFill.said(filled: 2, total: 5, stopped: "Couldn’t send the cover for “Dune”.")
+            == "Filled 2 of 5 covers: Couldn’t send the cover for “Dune”."
+          && BMCoverFill.said(filled: 1, total: 3, stopped: "Couldn’t send the cover for “Walden”.")
+            == "Filled 1 of 3 covers: Couldn’t send the cover for “Walden”.")
+
+    section("The series a book's page shows")
+    var filed = row("s1", "Dune", "Frank Herbert", "reading")
+    filed.seriesId = "ser-1"
+    filed.seriesName = "Dune Chronicles"
+    filed.seriesPosition = 1
+    check("a row BookMaster filed in a series names the series, its place and the id its page opens by",
+          BMBookSeries.filing(filed) == BMBookSeries.Filing(name: "Dune Chronicles", place: "No. 1", id: "ser-1"))
+    check("a book in no series shows no row", BMBookSeries.filing(row("s2", "Emma", "Jane Austen", "read")) == nil)
+    var unnamed = row("s3", "Walden", "Henry David Thoreau", "read")
+    unnamed.seriesId = "ser-2"
+    unnamed.seriesName = "   "
+    check("a row whose series has no name is a book in no series", BMBookSeries.filing(unnamed) == nil)
+    var named = row("s4", "Piranesi", "Susanna Clarke", "reading")
+    named.seriesName = "  The Folio  "
+    named.seriesPosition = 2.5
+    let unlinked = BMBookSeries.filing(named)
+    check("a row with a name but no series id is said without the id a link opens by",
+          unlinked?.name == "The Folio" && unlinked?.place == "No. 2.5" && unlinked?.id == nil)
+    var blankId = filed
+    blankId.seriesId = "  "
+    check("…and a blank series id is no id", BMBookSeries.filing(blankId)?.id == nil)
+    var noPlace = filed
+    noPlace.seriesPosition = nil
+    check("a filed row with no place still names its series and opens its page",
+          BMBookSeries.filing(noPlace)?.name == "Dune Chronicles" && BMBookSeries.filing(noPlace)?.place == nil
+          && BMBookSeries.filing(noPlace)?.id == "ser-1")
+    check("the place is worded as the Series page words it, a half number kept as it is",
+          BMBookSeries.place(2) == "No. 2" && BMBookSeries.place(2.5) == "No. 2.5"
+          && BMBookSeries.place(12) == "No. 12")
+    check("a place that cannot be one says nothing",
+          BMBookSeries.place(nil) == nil && BMBookSeries.place(0) == nil && BMBookSeries.place(-1) == nil
+          && BMBookSeries.place(Double.nan) == nil && BMBookSeries.place(Double.infinity) == nil)
 }

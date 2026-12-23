@@ -31,7 +31,7 @@ enum BMQuestLogClientError: LocalizedError {
 /// Quest Log's own API, reached on BookMaster's address (its forward to Quest Log) with the sign-in token the
 /// passphrase makes — never the passphrase itself.
 struct BMQuestLogClient {
-    static let base = URL(string: "https://bookmaster.pages.dev/quest-log/api")!
+    static let base = URL(string: "https://vivarium-personal.pages.dev/quest-log/api")!
 
     var session: URLSession = .shared
 

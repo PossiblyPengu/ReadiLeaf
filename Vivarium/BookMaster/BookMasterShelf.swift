@@ -11,7 +11,14 @@ struct BMShelfRow: Codable, Hashable, Identifiable {
     var rating: Int?
     var upNext: Int?
     var percent: Double?
+    /// The page column's own value, as BookMaster keeps it — where a log form's field starts for a book with
+    /// pages, and what its percent works back to when an older row carries none.
+    var currentPage: Int?
     var format: String?
+    /// The audiobook's length in minutes and the minute got to, as BookMaster keeps them — an audiobook whose
+    /// length is known goes by the minute on a book's page.
+    var audioMinutes: Int?
+    var listenedMinutes: Int?
     var totalPages: Int?
     var openLibraryId: String?
     var isbn: String?
@@ -105,6 +112,71 @@ enum BMCoverPlan {
             }
             return step
         }
+    }
+}
+
+/// Filling in the jackets the shelf has none for (`BookMaster.fillMissingCovers`): the rows BookMaster keeps no
+/// cover for, the book fields a cover push names for one, and what the page says when the run ends. Pure, so
+/// `Checks` runs it.
+enum BMCoverFill {
+    /// A row without a jacket: BookMaster holds no cover for it (no `coverUrl`, or a blank one).
+    static func bare(_ rows: [BMShelfRow]) -> [BMShelfRow] {
+        rows.filter { ($0.coverUrl ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    /// Whether the Shelf page's ⋯ menu offers Fill In Missing Covers: while BookMaster is linked, and some row has
+    /// no jacket.
+    static func offered(_ rows: [BMShelfRow], linked: Bool) -> Bool {
+        linked && !bare(rows).isEmpty
+    }
+
+    /// The book fields a cover push names for one row, as the shelf row carries them — its pin beats guessing.
+    static func ref(_ row: BMShelfRow) -> BMBookRef {
+        BMBookRef(title: row.title, author: row.author ?? "", isbn: row.isbn, openLibraryId: row.openLibraryId,
+                  userBookId: row.userBookId)
+    }
+
+    /// What the page says when the run ends: how many covers it filled, or why it stopped — a stop keeps what went
+    /// through before it counted.
+    static func said(filled: Int, total: Int, stopped: String? = nil) -> String {
+        let covers = filled == 1 ? "cover" : "covers"
+        let lead: String? = filled == 0 ? nil
+            : filled == total ? "Filled \(filled) \(covers)"
+            : "Filled \(filled) of \(total) \(total == 1 ? "cover" : "covers")"
+        if let stopped { return lead.map { "\($0): \(stopped)" } ?? stopped }
+        if let lead { return "\(lead)." }
+        return total == 1 ? "No cover turned up for that book." : "No covers turned up for those books."
+    }
+}
+
+/// What a book's page says of the series BookMaster files the book in (`BMBookScreen`): the series' name and the
+/// place the shelf row carries for the book, and the series' id when BookMaster gave one — the series' page opens by
+/// that id, and a row that names a series but no id says it without a link. A book in no series shows no row. Pure,
+/// so `Checks` runs it.
+enum BMBookSeries {
+    struct Filing: Equatable {
+        /// The series' name, as the shelf row has it.
+        var name: String
+        /// Where the book stands in it, as the Series page words it ("No. 2"); nil when the row carries no place.
+        var place: String?
+        /// The series' id, which its page opens by; nil for a row that names a series without one.
+        var id: String?
+    }
+
+    /// The series a shelf row is filed in, or nil when it names none (BookMaster files the book in no series).
+    static func filing(_ row: BMShelfRow) -> Filing? {
+        guard let name = row.seriesName?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return nil }
+        let id = row.seriesId?.trimmingCharacters(in: .whitespaces)
+        return Filing(name: name, place: place(row.seriesPosition), id: id?.isEmpty == false ? id : nil)
+    }
+
+    /// Where the book stands in its series: "No. 2", a half number kept as it is ("No. 2.5"), and nil for a row with
+    /// no place (or none that can be one).
+    static func place(_ position: Double?) -> String? {
+        guard let position, position.isFinite, position > 0 else { return nil }
+        let whole = position.rounded()
+        let number = whole == position && whole < 1e9 ? String(Int(whole)) : String(format: "%g", position)
+        return "No. \(number)"
     }
 }
 
@@ -294,8 +366,8 @@ extension BMShelf {
     static func label(forStatus status: String) -> String {
         switch status {
         case "reading": return "Reading"
-        case "read": return "Read"
-        case "want_to_read": return "Want to read"
+        case "read": return "Finished"
+        case "want_to_read": return "Want to Read"
         case "dnf", "abandoned": return "Abandoned"
         default: return status.replacingOccurrences(of: "_", with: " ").capitalized
         }
@@ -314,11 +386,89 @@ extension BMShelf {
         let all: [Group] = [
             Group(title: "Up next", rows: queued),
             Group(title: "Reading", rows: rest.filter { $0.status == "reading" }),
-            Group(title: "Want to read", rows: rest.filter { $0.status == "want_to_read" }),
+            Group(title: "Want to Read", rows: rest.filter { $0.status == "want_to_read" }),
             Group(title: "Finished", rows: rest.filter { $0.status == "read" }),
             Group(title: "Other", rows: rest.filter { !known.contains($0.status) }),
         ]
         return all.filter { !$0.rows.isEmpty }
+    }
+}
+
+/// Selecting rows of the BookMaster shelf in bulk: the ticks, what Select All shown does, and the shelves a
+/// batch can move to. The ticks are the shown rows' pins, so one tap takes every row in view and nothing out
+/// of it; a change of search, filter or order is another scope (`Scope`), which clears them rather than
+/// leaving rows ticked out of sight. Pure, so `Checks` runs it.
+enum BMShelfSelect {
+    /// What a selection sits inside: the shelf, the search and the order on screen. Any change to one of them
+    /// clears the ticks, so a batch never acts on rows that are hidden.
+    struct Scope: Hashable {
+        var filter: BMShelfView.Filter
+        var order: BMShelfView.Order
+        var query: String
+    }
+
+    /// The shelf pins Select All shown ticks: the rows on screen now.
+    static func pins(_ rows: [BMShelfRow]) -> Set<String> { Set(rows.map(\.userBookId)) }
+
+    /// One row ticked or unticked.
+    static func toggle(_ pin: String, in selected: Set<String>) -> Set<String> {
+        var next = selected
+        if next.contains(pin) { next.remove(pin) } else { next.insert(pin) }
+        return next
+    }
+
+    /// Whether every shown row is ticked — when it is, Select All shown clears the selection instead.
+    static func allShown(_ selected: Set<String>, of rows: [BMShelfRow]) -> Bool {
+        !rows.isEmpty && rows.allSatisfy { selected.contains($0.userBookId) }
+    }
+
+    /// What Select All shown does: every shown row when any is unticked, and nothing once they all are.
+    static func all(_ selected: Set<String>, of rows: [BMShelfRow]) -> Set<String> {
+        allShown(selected, of: rows) ? [] : pins(rows)
+    }
+
+    /// The rows a batch acts on: the ticked ones that are shown, in the shelf's own order — a tick for a row
+    /// that is out of sight is never sent.
+    static func picked(_ selected: Set<String>, from rows: [BMShelfRow]) -> [BMShelfRow] {
+        rows.filter { selected.contains($0.userBookId) }
+    }
+
+    /// The shelves a batch can move to: a shelf every ticked row is already on would change nothing, so it is
+    /// not offered (`BulkStatus.offer` asks the same of the phone's library).
+    static func shelves(for rows: [BMShelfRow]) -> [BMShelfStatus] {
+        BMShelfStatus.allCases.filter { status in
+            rows.contains { $0.status != status.rawValue }
+        }
+    }
+}
+
+/// BookMaster's TBR Randomizer (`TBRRandomizer` in its web): picking something off the Want to Read pile when
+/// choosing is the hard part. The pile is this phone's shelf rows on Want to Read, the spin is ten steps a tenth
+/// of a second apart, and its last step leaves out the book already showing whenever there is another to choose.
+/// Nothing is written to BookMaster — the pick is only a way of choosing.
+enum BMTBR {
+    /// A spin's steps, and the milliseconds between one and the next.
+    static let steps = 10
+    static let stepMilliseconds = 100
+
+    /// The books on Want to Read, in the shelf's own order.
+    static func pile(_ rows: [BMShelfRow]) -> [BMShelfRow] {
+        rows.filter { $0.status == BMShelfStatus.wantToRead.rawValue }
+    }
+
+    /// The books a step picks from: the whole pile, but on the last step without the book already showing when
+    /// there is another — landing on it again would read as a broken button.
+    static func pool(_ pile: [BMShelfRow], previous: String?, final: Bool) -> [BMShelfRow] {
+        guard final, let previous, pile.count > 1 else { return pile }
+        return pile.filter { $0.userBookId != previous }
+    }
+
+    /// One step's book: a random draw from that step's pool, or nil when there is nothing on the pile.
+    static func pick<R: RandomNumberGenerator>(_ pile: [BMShelfRow], previous: String?, final: Bool,
+                                               using generator: inout R) -> BMShelfRow? {
+        let choices = pool(pile, previous: previous, final: final)
+        guard !choices.isEmpty else { return nil }
+        return choices[Int.random(in: 0..<choices.count, using: &generator)]
     }
 }
 
@@ -604,6 +754,29 @@ extension BookMaster {
         } catch {
             notice = error.localizedDescription
         }
+    }
+
+    /// Many rows of the shelf moved to another shelf — or taken off it, with their sessions — the way one
+    /// row's hold menu does it: each through the bridge's shelf write, its own rules and its own answer
+    /// (`shelve`). Once BookMaster has answered, the shelf is pulled once (`pullShelf`) so the shelf, this
+    /// phone's books and the reading log agree with it. Returns how many rows BookMaster answered for; a
+    /// failure stops the run and says why in `notice`, and what went through still shows.
+    @discardableResult
+    func bulkShelf(_ rows: [BMShelfRow], to status: BMShelfStatus? = nil, remove: Bool = false,
+                   library: LibraryStore) async -> Int {
+        guard !rows.isEmpty, user != nil else { return 0 }
+        var done = 0
+        for row in rows {
+            do {
+                try await shelve(pin: row.userBookId, status: remove ? nil : status, unshelve: remove)
+                done += 1
+            } catch {
+                notice = error.localizedDescription
+                break
+            }
+        }
+        if done > 0 { _ = await pullShelf(into: library) }
+        return done
     }
 
     // A cover URL that gave nothing (a 404, not an image) is not asked again on every pull.

@@ -1,6 +1,6 @@
 # Vivarium Reader
 
-An e-reader and audiobook player for iOS, linked to [BookMaster](https://bookmaster.pages.dev).
+An e-reader and audiobook player for iOS, linked to [BookMaster](https://vivarium-personal.pages.dev).
 Everything runs on the device — books, covers, positions and the library live in the app.
 
 ## The iOS app
@@ -51,11 +51,26 @@ A native SwiftUI app (iOS 17+) built on the [Readium](https://readium.org) toolk
 - **Notifications of its own:** each with a switch in Settings → Notifications — a **reminder to read** at an hour you pick (never on a day you have already read, or while a book is open), a **plan running out** (two mornings before a **Finish By** date you set on a book, with what a day holds), a **book that has come down** from Google Drive, a **download that stopped**, with why, and **Goal Reached** (“20 min today — goal met”) when a sitting takes the day to its daily goal — never over an open book, where the Reading tab’s confetti says it. Every one opens what it is about; a tap on a reminder or a plan goes to that book, a reminder with no book in progress to the library, and Goal Reached to the Reading tab. The reminder starts off; the rest start on. The page is in Settings whether or not BookMaster is linked.
 - **BookMaster tab — all of BookMaster, native:** with BookMaster linked, every page of it is drawn by the app from one menu —
   **Today** (streak, the year so far, what's on the go with a Continue button for books on the phone, Up next, goals, badges),
-  **Shelf** (filters, search and order; hold a book to move it, rate it, queue it on Up next or take it off), a page for every
-  **book** (stars, status, sittings, quotes, bookmarks and the shared thread, with notes further on sealed until you ask),
-  **Together** (the other reader, suggestions you accept or turn down right there, their shelf), **Progress** (level, figures,
+  **Shelf** (filters, search and order; hold a book to move it, rate it, queue it on Up next or take it off; Select ticks rows or Select All shown and moves them all to a shelf or deletes them with their sessions after one confirmation, the shelf refreshing once BookMaster answers — leaving Select, or a change of search, filter or order, clears the ticks; its ⋯ menu’s Fill In Missing Covers looks each row without a jacket up in the catalogues and pushes the cover to BookMaster one row at a time, saying how many were filled — nothing while offline), a page for every
+  **book** (the series BookMaster files it in under its status — its name and place, opening that series' books in order; stars, status, sittings, quotes, bookmarks and the shared thread, with notes further on sealed until you ask — and
+  reading logged there even when the book is not on this iPhone: the page or percent, or minutes for a timed audiobook, with
+  BookMaster's quick chips and Finish, how long you read or a reading timer, and a re-read for a finished book; a sitting that
+  earned no badge is taken back; a "…" menu edits any shelf book's details and cover — title, author, pages, year, ISBN,
+  genres and blurb, a new cover from the photos or the catalogues, and the copy's format and an audiobook's length — with
+  Book Info's rules: a field left alone keeps BookMaster's value, a cleared one is cleared for both readers, a new cover
+  shows there and on the shelf),
+  **Together** (how your reading compares with the other reader's — books this year, the month's race with pages and
+  books, the year's streaks and totals — the suggestions you accept or turn down right there, and their whole shelf,
+  searched, filtered by shelf and ordered as the web's is, each book opening its page with their status and rating,
+  with their card saying where they are across the suite and a tap opening that app — each name opening the shelf it
+  belongs to), **Progress** (level, figures,
   goals you set and remove, the last 30 days, badges, and this phone's own reading time), **Find a Book** (the catalogues, a
-  barcode, the other reader's favourites), **Series**, **Wrapped**, **Profile** (your name, all your quotes and bookmarks, CSV, Goodreads or JSON export)
+  barcode, a book no catalogue has added by hand — with its shelf to put on, matching one BookMaster already has instead of
+  adding it twice, opening its page once it is on the shelf — the other reader's favourites, and BookMaster's TBR Randomizer:
+  “What Should I Read?” spins the Want to Read shelf and lands on one, “Pick Another” never the book just shown while there
+  is another to choose, an empty Want to Read shelf says to add books there first, and the pick changes nothing there),
+  **Series**, **Wrapped**,
+  **Profile** (your name, all your quotes and bookmarks, CSV, Goodreads or JSON export)
   and the **chat** — the shared room and Quest Log's own locked room, both drawn natively, with "Seen", typing, reactions and deleting your own messages. Quest Log's room asks for its passphrase on the phone and keeps it only until the room is locked or you sign out; its messages are opened here, never held by BookMaster.
   Goodreads and StoryGraph exports import from Find a Book: choose the CSV file in Files — it is parsed on the phone, and the file never leaves it — see what it holds before anything is saved (the total, what is new, what is already on the shelf and on each shelf, and a few samples), then "Import N" shelves the rows through the bridge, reports what was imported, the duplicates and any new badges, refreshes the shelf and the tab, and fills in the covers, blurbs and genres the export lacked through the app's lookup.
   The shelf goes the other way too, from Profile: Goodreads saves BookMaster's web file in the layout Goodreads' importer reads and offers it to the share sheet, with numbered steps beneath to upload it there — Open Goodreads opens its Import and Export page, and Download Again makes the file afresh; the CSV and JSON archive stay as they were.

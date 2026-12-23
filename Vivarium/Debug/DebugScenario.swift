@@ -181,6 +181,8 @@ enum DebugScenario {
         // the BookMaster tab's pages, drawn natively (with `-PTDebugLinked 1` they read the made-up account)
         case "stats", "progress": router.showBookMaster(.progress)
         case "together": router.showBookMaster(.together)
+        // the other reader's whole shelf: the page their name opens on Together (`BMTheirShelfPage`)
+        case "partnershelf": router.showBookMaster(.together, then: [.partnerShelf])
         case "shelf": router.showBookMaster(.shelf)
         case "today": router.showBookMaster(.today)
         case "find": router.showBookMaster(.find)

@@ -52,6 +52,7 @@ struct BookMasterTabView: View {
         case let .chapter(chapter): page(chapter)
         case let .book(key): BMBookScreen(key: key)
         case let .series(id): BMSeriesScreen(id: id)
+        case .partnerShelf: BMTheirShelfPage()
         case .inbox: BMInboxView()
         case .badges: BMBadgesPage()
         case .phoneStats: BMPhoneStatsPage().navigationTitle("On This iPhone")

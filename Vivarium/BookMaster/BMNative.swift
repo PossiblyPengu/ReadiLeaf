@@ -93,11 +93,13 @@ enum BMChapter {
 }
 
 /// Where the BookMaster tab can go: a chapter of the reading year (the tab's own pages), and what lies below a chapter
-/// — a book, a series, the notifications, the badge wall, the phone's own reading figures, the quotes kept.
+/// — a book, a series, the other reader's shelf, the notifications, the badge wall, the phone's own reading figures,
+/// the quotes kept.
 enum BMDestination: Hashable {
     case chapter(BMPage)
     case book(BMBookKey)
     case series(String)
+    case partnerShelf
     case inbox
     case badges
     case phoneStats
@@ -109,7 +111,7 @@ enum BMDestination: Hashable {
 /// the app.
 enum BMRoute: Equatable {
     case page(BMPage)
-    /// `/library/<shelf row>` — the row's own page.
+    /// `/library/<shelf row>` — the row's own page (and `/book/<shelf row>`, the address Share hands out).
     case book(String)
     /// `/series/<id>`.
     case series(String)
@@ -117,11 +119,13 @@ enum BMRoute: Equatable {
     case web(URL)
 
     static func of(_ url: URL) -> BMRoute {
-        guard url.host?.lowercased() == BMLinkURL.bookMasterHost else { return .web(url) }
+        guard BMLinkURL.isWebHost(url.host) else { return .web(url) }
         let path = BMWebNav.trimmed(url.path)
         if path == "/chat" || path == "/embed/chat" { return .chat }
         let parts = path.split(separator: "/").map(String.init)
         if parts.count == 2, parts[0] == "library", !parts[1].isEmpty { return .book(parts[1]) }
+        // the address Share hands out is the same page
+        if parts.count == 2, parts[0] == "book", !parts[1].isEmpty { return .book(parts[1]) }
         if parts.count == 2, parts[0] == "series", !parts[1].isEmpty { return .series(parts[1]) }
         // a page, or somewhere under one ("/together/suggestions"): the native page is nearer than BookMaster's own
         if let page = BMPage.at(path: path) { return .page(page) }
@@ -638,10 +642,13 @@ struct BMSitting: Decodable, Hashable, Identifiable {
         listenedEnd = c.double("listened_end")
     }
 
-    /// "pp. 12–48 · 35 min", "35 min", "Logged".
+    /// "pp. 12–48 · 35 min", "35 min", "0:30–0:50 · 20 min", "Logged".
     var summary: String {
         var parts: [String] = []
         if let a = pagesStart, let b = pagesEnd, b > a { parts.append("pp. \(a)–\(b)") }
+        if let a = listenedStart, let b = listenedEnd, b > a {
+            parts.append("\(BMNumber.clock(a))–\(BMNumber.clock(b))")
+        }
         if let minutes, minutes > 0 { parts.append("\(minutes) min") }
         return parts.isEmpty ? "Logged" : parts.joined(separator: " · ")
     }
@@ -799,6 +806,30 @@ struct BMTheirBook: Decodable, Hashable, Identifiable {
     }
 }
 
+/// How many of the other reader's books are on each shelf (`/vivarium/partner-shelf`'s `counts`), and in
+/// all, so the filter's chips can show their totals.
+struct BMTheirShelfCounts: Decodable, Hashable {
+    var counts: [String: Int] = [:]
+    var total = 0
+
+    init(counts: [String: Int] = [:], total: Int = 0) {
+        self.counts = counts
+        self.total = total
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BMKey.self)
+        if let inner = try? c.nestedContainer(keyedBy: BMKey.self, forKey: BMKey("counts")) {
+            var out: [String: Int] = [:]
+            for key in inner.allKeys {
+                if let n = inner.int(key.stringValue) { out[key.stringValue] = max(0, n) }
+            }
+            counts = out
+        }
+        total = c.int("total") ?? counts.values.reduce(0, +)
+    }
+}
+
 /// The other reader's shelf and their year.
 struct BMTheirShelf: Decodable, Hashable {
     var name: String?
@@ -807,6 +838,11 @@ struct BMTheirShelf: Decodable, Hashable {
     var booksThisYear = 0
     var pagesThisYear = 0
     var stats = BMHeadline()
+    /// Totals per shelf across the whole shelf as searched, not this page of it.
+    var counts: BMTheirShelfCounts?
+    var hasMore = false
+    var offset = 0
+    var limit = 200
     var books: [BMTheirBook] = []
 
     init(from decoder: Decoder) throws {
@@ -819,6 +855,10 @@ struct BMTheirShelf: Decodable, Hashable {
         booksThisYear = c.int("booksThisYear") ?? 0
         pagesThisYear = c.int("pagesThisYear") ?? 0
         stats = c.one("stats") ?? BMHeadline()
+        counts = c.one("counts")
+        hasMore = c.bool("hasMore") ?? false
+        offset = c.int("offset") ?? 0
+        limit = c.int("limit") ?? 200
         books = c.list("books")
     }
 
@@ -1159,6 +1199,77 @@ enum BMShelfView {
     }
 }
 
+/// How the other reader's shelf is browsed, as the web's Together page browses it (`ReaderShelfView`,
+/// `ShelfControls`): the shelves its filter offers, the orders its sort menu lists (`SHELF_SORTS` in
+/// BookMaster's web), and the one page of it the bridge is asked for.
+enum BMTheirShelfView {
+    enum Filter: String, CaseIterable, Identifiable {
+        case all, reading, wantToRead, read, abandoned
+        var id: String { rawValue }
+
+        /// The status the bridge is asked for; nil for every shelf.
+        var status: String? {
+            switch self {
+            case .all: return nil
+            case .reading: return "reading"
+            case .wantToRead: return "want_to_read"
+            case .read: return "read"
+            case .abandoned: return "abandoned"
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .all: return "All"
+            case .reading: return "Reading"
+            case .wantToRead: return "Want to Read"
+            case .read: return "Finished"
+            case .abandoned: return "Abandoned"
+            }
+        }
+    }
+
+    enum Order: String, CaseIterable, Identifiable {
+        case updated, added, finished, title, author, rating, progress
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .updated: return "Recently updated"
+            case .added: return "Recently added"
+            case .finished: return "Recently finished"
+            case .title: return "Title A–Z"
+            case .author: return "Author A–Z"
+            case .rating: return "Highest rated"
+            case .progress: return "Furthest along"
+            }
+        }
+    }
+
+    /// The filters in the web's tab order, with All at their head (BROWSE_SHELVES in BookMaster's web).
+    static let filters: [Filter] = [.all, .reading, .wantToRead, .read, .abandoned]
+
+    /// One page of their shelf: the web's shelf pages 24 at a time, and the bridge caps a page at 200.
+    static let pageSize = 24
+
+    /// The query the bridge is asked with for one page of their shelf: the shelf, the search as it is
+    /// actually queried (after typing settles), the order, and the page. No more than the bridge's cap.
+    static func query(filter: Filter, order: Order, search: String, page: Int) -> [String: String] {
+        var query = ["sort": order.rawValue, "limit": String(pageSize)]
+        if let status = filter.status { query["status"] = status }
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { query["q"] = text }
+        if page > 1 { query["offset"] = String((page - 1) * pageSize) }
+        return query
+    }
+
+    /// A chip's count for a shelf, or nil when the answer carries no counts (an older bridge).
+    static func count(_ filter: Filter, counts: BMTheirShelfCounts?) -> Int? {
+        guard let counts else { return nil }
+        return filter.status.map { counts.counts[$0] ?? 0 } ?? counts.total
+    }
+}
+
 /// Today's page: what is being read, most recently moved first.
 enum BMToday {
     static func onTheGo(_ rows: [BMShelfRow]) -> [BMShelfRow] {
@@ -1251,5 +1362,19 @@ enum BMNumber {
         guard let text, text.count >= 10 else { return text }
         guard let date = parseDay.date(from: String(text.prefix(10))) else { return text }
         return showDay.string(from: date)
+    }
+
+    /// "3:42" — a number of minutes as a clock reads it (a timed audiobook's length or its place in one).
+    static func clock(_ minutes: Double) -> String {
+        let total = max(0, Int(minutes.rounded()))
+        return "\(total / 60):" + String(format: "%02d", total % 60)
+    }
+
+    /// "3h 42m", "45m", "10h" — a length of listening, as BookMaster's log form says it.
+    static func minutes(_ minutes: Double) -> String {
+        let total = max(0, Int(minutes.rounded()))
+        let h = total / 60, m = total % 60
+        if h == 0 { return "\(m)m" }
+        return m == 0 ? "\(h)h" : "\(h)h \(m)m"
     }
 }

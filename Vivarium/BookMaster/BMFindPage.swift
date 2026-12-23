@@ -1,16 +1,18 @@
 import SwiftUI
 
 /// Find a Book — BookMaster's search and discovery, drawn as a page of the almanac: the catalogues (Hardcover first,
-/// then Open Library and Apple Books, through `CatalogueSearch`, as BookMaster's own search goes), a barcode, a
-/// Goodreads or StoryGraph export (`BMImportView`), and before anything is typed what to look for — the other
-/// reader's loved finishes, and the authors and subjects of this shelf. A hit already on the shelf opens its page;
-/// any other goes on a shelf from here.
+/// then Open Library and Apple Books, through `CatalogueSearch`, as BookMaster's own search goes), a barcode, a book
+/// no catalogue has added by hand, a Goodreads or StoryGraph export (`BMImportView`), and before anything is typed
+/// the TBR Randomizer (`BMTBRRandomizer`) and what to look for — the other reader's loved finishes, and the authors
+/// and subjects of this shelf. A hit already on the shelf opens its page; any other goes on a shelf from here.
 struct BMFindPage: View {
+    @Environment(AppRouter.self) private var router
     @State private var query = ""
     @State private var reply: CatalogueReply?
     @State private var searching = false
     @State private var picks: BMPicks?
     @State private var scanning = false
+    @State private var addingByHand = false
     @State private var importing = false
     @State private var adding: Set<String> = []
     private let bookMaster = BookMaster.shared
@@ -18,11 +20,14 @@ struct BMFindPage: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        BMPageScroll(chapter: .find, title: "Find a Book", deck: "Search the catalogues, scan a barcode, or import from Goodreads.",
+        BMPageScroll(chapter: .find, title: "Find a Book",
+                     deck: "Search the catalogues, scan a barcode, add a book by hand, or import from Goodreads.",
                      refresh: loadPicks) {
             if trimmed.isEmpty {
                 scanRow
+                handmadeRow
                 importRow
+                BMTBRRandomizer()
                 if let picks { discover(picks) }
             } else {
                 results
@@ -33,6 +38,11 @@ struct BMFindPage: View {
         .task { await loadPicks() }
         .fullScreenCover(isPresented: $scanning) {
             BMScanView { code in query = code }
+        }
+        .sheet(isPresented: $addingByHand) {
+            BMAddByHandSheet { row in
+                router.bmPath.append(.book(.pin(row.userBookId)))
+            }
         }
         .sheet(isPresented: $importing) { BMImportView() }
     }
@@ -70,6 +80,29 @@ struct BMFindPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Scan a Barcode").font(.ptSerif(.headline))
                         Text("Find a book from the ISBN on its back").font(.caption).foregroundStyle(Color.ptMuted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.ptMuted.opacity(0.7))
+                }
+                .padding(.vertical, 10)
+                BMRule()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    /// BookMaster's by-hand path: a book no catalogue has, typed in and shelved from here.
+    private var handmadeRow: some View {
+        Button { addingByHand = true } label: {
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    PTIconTile(systemImage: "square.and.pencil", size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add a Book by Hand").font(.ptSerif(.headline))
+                        Text("For anything the catalogues don’t have").font(.caption).foregroundStyle(Color.ptMuted)
                     }
                     Spacer()
                     Image(systemName: "chevron.forward")

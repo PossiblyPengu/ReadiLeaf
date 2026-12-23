@@ -14,15 +14,33 @@ func fakeBookMasterChecks() {
           shelf.first { $0.upNext == 1 }?.title == "Piranesi" && shelf.first { $0.upNext == 2 }?.title == "The Dispossessed"
               && shelf.first { $0.rating == 4 }?.title == "Emma")
     check("a row carries a position, a format and a shelf set aside",
-          shelf.first { $0.percent == 64 }?.format == "paper" && shelf.first { $0.percent == 18 }?.title == "Moby-Dick"
+          shelf.first { $0.percent == 64 }?.format == "audio"
+              && shelf.first { $0.percent == 64 }?.audioMinutes == 720
+              && shelf.first { $0.percent == 64 }?.listenedMinutes == 461
+              && shelf.first { $0.percent == 18 }?.title == "Moby-Dick"
+              && shelf.first { $0.percent == 18 }?.currentPage == 76
+              && shelf.first { $0.percent == 18 }?.totalPages == 420
               && shelf.first { $0.status == "abandoned" }?.title == "Walden")
 
     let together = BMFake.together
-    check("the fake partner decodes, reading, with a suggestion waiting and one sent",
+    check("the fake partner decodes, reading, with a suggestion waiting, one sent and where they are",
           together?.partner?.name == "Sam" && together?.partner?.online == true
               && together?.partner?.reading?.percent == 41 && together?.nudges.count == 1
-              && together?.sent.count == 1 && together?.notices.count == 3,
+              && together?.sent.count == 1 && together?.notices.count == 3
+              && together?.partner?.apps["kindred"]?.place == "notes",
           "\(together?.nudges.count ?? -1) nudges")
+    let compare = together?.compare
+    check("the fake comparison decodes: both readers, the year and the month, levels and streaks",
+          compare?.year == 2026 && compare?.month == "2026-12"
+              && compare?.you.level == 8 && compare?.you.booksThisYear == 22
+              && compare?.you.pagesThisYear == 7420 && compare?.you.booksThisMonth == 3
+              && compare?.you.pagesThisMonth == 640 && compare?.you.currentStreak == 6
+              && compare?.you.longestStreak == 21 && compare?.you.booksFinished == 34
+              && compare?.them?.level == 6 && compare?.them?.booksThisYear == 17
+              && compare?.them?.pagesThisYear == 5100 && compare?.them?.booksThisMonth == 1
+              && compare?.them?.pagesThisMonth == 260 && compare?.them?.currentStreak == 3
+              && compare?.them?.longestStreak == 12 && compare?.them?.booksFinished == 40,
+          "\(String(describing: compare))")
 
     let thread = BMFake.thread
     check("the fake thread decodes: one note read, one sealed ahead, the reader's own",
@@ -76,8 +94,17 @@ func fakeBookMasterChecks() {
         check("…and the XP is the earned badges' (200 + 100 + 50 + 250 + 150)", BMBadgeWall.xp(wall) == 750)
     }
     let theirs: BMTheirShelf? = answer("partner-shelf")
-    check("the fake partner shelf: Sam, a year, four books", theirs?.name == "Sam" && theirs?.books.count == 4
-              && theirs?.booksThisYear == 17 && theirs?.books.first?.percent == 41)
+    check("the fake partner shelf: Sam, a year, four books, their totals and their one page",
+          theirs?.name == "Sam" && theirs?.books.count == 4 && theirs?.booksThisYear == 17
+              && theirs?.books.first?.percent == 41 && theirs?.counts?.total == 4
+              && theirs?.counts?.counts["read"] == 2 && theirs?.hasMore == false && theirs?.limit == 24)
+    let read: BMTheirShelf? = answer("partner-shelf", ["status": "read"])
+    let found: BMTheirShelf? = answer("partner-shelf", ["q": "frank dune"])
+    let sorted: BMTheirShelf? = answer("partner-shelf", ["sort": "title"])
+    check("…and the fake shelf is filtered, searched and ordered the way the page asks",
+          read?.books.map(\.title) == ["Station Eleven", "Emma"] && found?.books.map(\.title) == ["Dune"]
+              && sorted?.books.map(\.title) == ["Dune", "Emma", "Station Eleven", "The Overstory"],
+          "\(read?.books.map(\.title) ?? []) \(found?.books.map(\.title) ?? [])")
     let wrapped: BMWrapped? = answer("wrapped")
     check("the fake year: twelve months, every mark",
           wrapped?.year == 2026 && wrapped?.allMonths.count == 12 && wrapped?.months.count == 12

@@ -8,12 +8,13 @@ import Foundation
 /// checks decode this too (`FakeChecks.swift`), which is the one place a fixture a real BookMaster would reject can
 /// be caught. Debug builds only: none of it is in the IPA.
 enum BMFake {
-    /// A whole shelf: the book the seeded library has, what is up next, a finished one with stars, one set aside.
+    /// A whole shelf: the book the seeded library has, what is up next, a finished one with stars, one set aside,
+    /// an audiobook with its length, and a book with a page count of its own.
     static let shelfJSON = """
-    [{"userBookId":"u1","bookId":"b1","title":"Moby-Dick","author":"Herman Melville","status":"reading","percent":18},
+    [{"userBookId":"u1","bookId":"b1","title":"Moby-Dick","author":"Herman Melville","status":"reading","percent":18,"totalPages":420,"currentPage":76},
      {"userBookId":"u2","bookId":"b2","title":"Piranesi","author":"Susanna Clarke","status":"want_to_read","upNext":1,"isbn":"9781635575637"},
      {"userBookId":"u3","bookId":"b3","title":"The Dispossessed","author":"Ursula K. Le Guin","status":"want_to_read","upNext":2},
-     {"userBookId":"u4","bookId":"b4","title":"Hyperion","author":"Dan Simmons","status":"reading","percent":64,"format":"paper"},
+     {"userBookId":"u4","bookId":"b4","title":"Hyperion","author":"Dan Simmons","status":"reading","percent":64,"format":"audio","audioMinutes":720,"listenedMinutes":461},
      {"userBookId":"u5","bookId":"b5","title":"Emma","author":"Jane Austen","status":"read","rating":4},
      {"userBookId":"u6","bookId":"b6","title":"Walden","author":"Henry David Thoreau","status":"abandoned"},
      {"userBookId":"u11","bookId":"b11","title":"The Left Hand of Darkness","author":"Ursula K. Le Guin","status":"want_to_read","isbn":"9780441478125"},
@@ -22,10 +23,16 @@ enum BMFake {
      {"userBookId":"u14","bookId":"b14","title":"The Name of the Wind","author":"Patrick Rothfuss","status":"want_to_read","isbn":"9780756404741"}]
     """
 
-    /// The other reader, with one suggestion waiting on the reader, one of theirs still out, and notices from the
-    /// rest of the suite.
+    /// The other reader, with one suggestion waiting on the reader, one of theirs still out, notices from the
+    /// rest of the suite, where they are across it, and the comparison both readers are measured by.
     static let togetherJSON = """
-    {"partner":{"name":"Sam","online":true,"reading":{"title":"Dune","author":"Frank Herbert","percent":41}},
+    {"partner":{"name":"Sam","online":true,"reading":{"title":"Dune","author":"Frank Herbert","percent":41},
+                "apps":{"kindred":{"online":true,"place":"notes","last_seen_at":1780000000000}}},
+     "compare":{"year":2026,"month":"2026-12",
+                "you":{"level":8,"booksThisYear":22,"pagesThisYear":7420,"booksThisMonth":3,"pagesThisMonth":640,
+                       "currentStreak":6,"longestStreak":21,"booksFinished":34},
+                "them":{"level":6,"booksThisYear":17,"pagesThisYear":5100,"booksThisMonth":1,"pagesThisMonth":260,
+                        "currentStreak":3,"longestStreak":12,"booksFinished":40}},
      "nudges":[{"id":"n1","note":"You would love this one","fromName":"Sam","title":"Piranesi","author":"Susanna Clarke"}],
      "sent":[{"id":"s1","status":"pending","note":"Your turn","title":"Emma","toName":"Sam"}],
      "notices":[{"id":"bookmaster:chat:3","app":"bookmaster","text":"Sam: how is it?","path":"/chat"},
@@ -84,6 +91,8 @@ enum BMFake {
     static let theirShelfJSON = """
     {"partner":{"id":"sam","name":"Sam","level":6,"xp":1300},"year":2026,"booksThisYear":17,"pagesThisYear":5100,
      "stats":{"currentStreak":3,"longestStreak":12,"booksFinished":40},
+     "counts":{"counts":{"want_to_read":1,"reading":1,"read":2,"abandoned":0},"total":4},
+     "hasMore":false,"offset":0,"limit":24,
      "books":[{"id":"p1","book_id":"cb1","title":"Dune","author":"Frank Herbert","status":"reading","percent":41,"isbn":"9780441172719"},
               {"id":"p2","book_id":"cb2","title":"Station Eleven","author":"Emily St. John Mandel","status":"read","rating":5,"finish_date":"2026-11-20","isbn":"9780385353304"},
               {"id":"p3","book_id":"b5","title":"Emma","author":"Jane Austen","status":"read","rating":4,"finish_date":"2026-09-02"},
@@ -148,6 +157,34 @@ enum BMFake {
     /// The Goodreads layout's export: one book, for the share sheet and the steps under it.
     static let goodreadsExport = "Title,Author,ISBN,My Rating,Average Rating,Publisher,Binding,Year Published,Original Publication Year,Date Read,Date Added,Shelves,Bookshelves,My Review,Book Id,ISBN13\r\nMoby-Dick,Herman Melville,0142437247,5,,,Print,,1851,2026-03-10,2024-01-01,read,classics,A whale of a book.,gr1,9780142437247"
 
+    /// The other reader's shelf with the page's controls live: the shelf asked for, the search word by word,
+    /// the order and the page — over the made-up shelf.
+    private static func theirShelf(_ query: [String: String]) -> String? {
+        guard let raw = (try? JSONSerialization.jsonObject(with: Data(theirShelfJSON.utf8))) as? [String: Any],
+              let all = raw["books"] as? [[String: Any]] else { return theirShelfJSON }
+        var reply = raw
+        var books = all
+        if let status = query["status"] { books = books.filter { $0["status"] as? String == status } }
+        let words = (query["q"] ?? "").lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        if !words.isEmpty {
+            books = books.filter { book in
+                let hay = "\(book["title"] as? String ?? "") \(book["author"] as? String ?? "")".lowercased()
+                return words.allSatisfy { hay.contains($0) }
+            }
+        }
+        if query["sort"] == "title" {
+            books = books.sorted { ($0["title"] as? String ?? "") < ($1["title"] as? String ?? "") }
+        }
+        let limit = Int(query["limit"] ?? "") ?? 24
+        let offset = Int(query["offset"] ?? "") ?? 0
+        reply["hasMore"] = books.count > offset + limit
+        reply["offset"] = offset
+        reply["limit"] = limit
+        reply["books"] = Array(books.dropFirst(offset).prefix(limit))
+        guard let data = try? JSONSerialization.data(withJSONObject: reply) else { return theirShelfJSON }
+        return String(data: data, encoding: .utf8)
+    }
+
     /// What a made-up link answers for a route the native pages read; nil for one it has no answer for.
     static func answer(_ path: String, query: [String: String], shelf: [BMShelfRow], together: BMTogether?) -> String? {
         switch path {
@@ -155,7 +192,7 @@ enum BMFake {
         case "overview": return overviewJSON
         case "stats": return statsJSON
         case "achievements": return badgesJSON
-        case "partner-shelf": return theirShelfJSON
+        case "partner-shelf": return theirShelf(query)
         case "wrapped": return wrappedJSON
         case "recommendations": return picksJSON
         case "series": return seriesJSON

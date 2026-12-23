@@ -52,7 +52,7 @@ final class BookMaster {
     /// with nothing behind them.
     private func debugShelve(
         pin: String?, ref: BMBookRef?, status: BMShelfStatus?, rating: Int??,
-        upNext: Bool?, format: String?, unshelve: Bool
+        upNext: Bool?, format: String?, audioMinutes: Int?? = nil, unshelve: Bool
     ) -> BMShelfWriteReply {
         if unshelve, let pin {
             shelfRows.removeAll { $0.userBookId == pin }
@@ -63,14 +63,41 @@ final class BookMaster {
             if let rating { shelfRows[i].rating = rating }
             if let upNext { shelfRows[i].upNext = upNext ? 1 : nil }
             if let format { shelfRows[i].format = format }
+            if let audioMinutes {
+                shelfRows[i].audioMinutes = audioMinutes
+                shelfRows[i].listenedMinutes = nil
+            }
             return BMShelfWriteReply(userBook: shelfRows[i], newAchievements: nil)
         }
         guard let ref else { return BMShelfWriteReply(userBook: nil, newAchievements: nil) }
+        // A book already on the made-up shelf is moved and filled, not made twice — the ladder the bridge's shelf
+        // route climbs (by work, ISBN, then title and author)
+        if let hit = BMShelf.match(title: ref.title, author: ref.author, isbn: ref.isbn,
+                                   openLibraryId: ref.openLibraryId, in: shelfRows),
+           let i = shelfRows.firstIndex(where: { $0.userBookId == hit.userBookId }) {
+            if let status { shelfRows[i].status = status.rawValue }
+            if let rating { shelfRows[i].rating = rating }
+            if let upNext { shelfRows[i].upNext = upNext ? 1 : nil }
+            if let format { shelfRows[i].format = format }
+            if let audioMinutes {
+                shelfRows[i].audioMinutes = audioMinutes
+                shelfRows[i].listenedMinutes = nil
+            }
+            if let pages = ref.totalPages, shelfRows[i].totalPages == nil { shelfRows[i].totalPages = pages }
+            if let published = ref.publishedYear, shelfRows[i].publishedYear == nil {
+                shelfRows[i].publishedYear = published
+            }
+            if let blurb = ref.bookDescription, shelfRows[i].description == nil { shelfRows[i].description = blurb }
+            if let tags = ref.genres, (shelfRows[i].genres ?? []).isEmpty { shelfRows[i].genres = tags }
+            if let name = ref.isbn, shelfRows[i].isbn == nil { shelfRows[i].isbn = name }
+            return BMShelfWriteReply(userBook: shelfRows[i], newAchievements: nil)
+        }
         let pin = pin ?? "debug-\(shelfRows.count + 1)"
         var made = BMShelfRow(userBookId: pin, bookId: pin, title: ref.title,
                               author: ref.author, status: (status ?? .wantToRead).rawValue)
         if let rating { made.rating = rating }
         if let format { made.format = format }
+        if let audioMinutes { made.audioMinutes = audioMinutes }
         if ref.totalPages != nil { made.totalPages = ref.totalPages }
         if ref.publishedYear != nil { made.publishedYear = ref.publishedYear }
         if ref.bookDescription != nil { made.description = ref.bookDescription }
@@ -584,9 +611,10 @@ final class BookMaster {
     }
 
     /// A shelf change the way BookMaster's PUT /library/:id makes it:
-    /// pin the row for a status, rating or up-next change (or `unshelve`),
+    /// pin the row for a status, rating, up-next, format or audio length change (or `unshelve`),
     /// or pass a `ref` to put a book on a shelf the way a push resolves it.
-    /// `rating` is a double Optional — `.some(nil)` clears the stars.
+    /// `rating` is a double Optional — `.some(nil)` clears the stars; `audioMinutes` the same — `.some(nil)`
+    /// clears an audiobook's length.
     /// Returns the row as it now stands; `extra` carries catalogue facts an
     /// add knows (cover_url, total_pages, published_year, description).
     @discardableResult
@@ -597,6 +625,7 @@ final class BookMaster {
         rating: Int?? = nil,
         upNext: Bool? = nil,
         format: String? = nil,
+        audioMinutes: Int?? = nil,
         unshelve: Bool = false,
         extra: [String: Any] = [:]
     ) async throws -> BMShelfWriteReply {
@@ -604,7 +633,8 @@ final class BookMaster {
         #if DEBUG
         if isFake {
             return debugShelve(pin: pin, ref: ref, status: status, rating: rating,
-                               upNext: upNext, format: format, unshelve: unshelve)
+                               upNext: upNext, format: format, audioMinutes: audioMinutes,
+                               unshelve: unshelve)
         }
         #endif
         var json: [String: Any] = ["username": user.username]
@@ -619,6 +649,7 @@ final class BookMaster {
         if let rating { json["rating"] = rating ?? NSNull() }
         if let upNext { json["upNext"] = upNext }
         if let format { json["format"] = format }
+        if let audioMinutes { json["audio_minutes"] = audioMinutes ?? NSNull() }
         if unshelve { json["unshelve"] = true }
 
         let body = try JSONSerialization.data(withJSONObject: json)
@@ -645,6 +676,16 @@ final class BookMaster {
             shelfRows.append(row)
         }
         if let data = try? JSONEncoder().encode(shelfRows) { defaults.set(data, forKey: shelfKey) }
+    }
+
+    /// A change the app itself wrote on the phone — a reading logged on a book's page: the cached shelf row
+    /// follows at once, so the Shelf, Today and the book's page show it before the next pull. A row the cache
+    /// does not hold is left alone.
+    func noteRow(_ pin: String, _ change: (inout BMShelfRow) -> Void) {
+        guard let i = shelfRows.firstIndex(where: { $0.userBookId == pin }) else { return }
+        var row = shelfRows[i]
+        change(&row)
+        applyShelfRow(row)
     }
 
     /// A catalogue book's series as BookMaster now has it — filed under `name` (`seriesId`), or taken out (`name`
@@ -1010,8 +1051,10 @@ final class BookMaster {
 
     /// A write from one of the tab's pages: the fields posted as the reader. Never queued — each is something the
     /// reader just did on a page and can do again; the page shows what the answer, or its next read, says.
+    /// `announcing` says whether any badge the answer names is put up as a notice — a page that shows the badges
+    /// itself (a book's reading log) passes false.
     @discardableResult
-    func write(_ path: String, _ fields: [String: Any]) async throws -> Data {
+    func write(_ path: String, _ fields: [String: Any], announcing: Bool = true) async throws -> Data {
         guard let user else { throw BMError.notLinked }
         #if DEBUG
         if isFake { return debugWrite(path, fields) }
@@ -1024,7 +1067,9 @@ final class BookMaster {
             handleRefusal(status: status, data: data)
             throw BMError.server(status, Self.errorMessage(data))
         }
-        if let reply = try? JSONDecoder().decode(BMPushReply.self, from: data) { announce(reply.newAchievements) }
+        if announcing, let reply = try? JSONDecoder().decode(BMPushReply.self, from: data) {
+            announce(reply.newAchievements)
+        }
         return data
     }
 
@@ -1101,7 +1146,84 @@ final class BookMaster {
             ]
             return (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(#"{"ok":true}"#.utf8)
         }
+        // A log made on a made-up book's page: the fake shelf row moves as the bridge would move it, and
+        // the answer carries the sitting a session wrote (or none).
+        if path == "progress" || path == "session" { return debugLog(path, fields) }
         return Data(#"{"ok":true}"#.utf8)
+    }
+
+    /// A log made on a made-up book's page: the fake shelf row takes the change the way the bridge keeps it,
+    /// and the answer is what the app reads — the sitting's row for a session (none when it moved no ground),
+    /// and no badges. Nothing leaves the phone.
+    private func debugLog(_ path: String, _ fields: [String: Any]) -> Data {
+        let pin = fields["user_book_id"] as? String
+        let index = pin.flatMap { pin in shelfRows.firstIndex(where: { $0.userBookId == pin }) }
+        func number(_ key: String) -> Double? { (fields[key] as? NSNumber)?.doubleValue }
+        func whole(_ key: String) -> Int? { number(key).map { Int($0.rounded()) } }
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.timeZone = TimeZone(identifier: "UTC")
+        stamp.dateFormat = "yyyy-MM-dd"
+        let ended = whole("at").map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date()
+        let day = stamp.string(from: ended)
+        let total = index.flatMap { shelfRows[$0].totalPages }.flatMap { $0 > 0 ? $0 : nil }
+        let length = index.flatMap { shelfRows[$0].audioMinutes } ?? 0
+        let timed = index.map { shelfRows[$0].format == "audio" && length > 0 } ?? false
+        func pages(_ percent: Double) -> Int {
+            let scale = total ?? 100
+            return min(scale, max(0, Int((percent / 100 * Double(scale)).rounded())))
+        }
+        if path == "progress" {
+            if let index {
+                let percent = number("percent") ?? 0
+                let scaled = total.map { percent / 100 * Double($0) } ?? percent
+                let page = min(total ?? 100, max(0, Int(scaled.rounded())))
+                let was = shelfRows[index].status
+                shelfRows[index].percent = percent
+                shelfRows[index].currentPage = page
+                shelfRows[index].listenedMinutes = whole("listened_minutes")
+                if fields["status"] as? String == "read" {
+                    shelfRows[index].status = "read"
+                    if was != "read" { shelfRows[index].finishDate = day }
+                } else if fields["status"] as? String == "reading" {
+                    shelfRows[index].status = "reading"
+                } else if was == "want_to_read" {
+                    shelfRows[index].status = "reading"
+                }
+                if let fmt = fields["format"] as? String, shelfRows[index].format == nil {
+                    shelfRows[index].format = fmt
+                }
+                keepShelf(shelfRows)
+            }
+            return Data(#"{"ok":true,"newAchievements":[]}"#.utf8)
+        }
+        let percentStart = number("percent_start") ?? 0
+        let percentEnd = number("percent_end") ?? 0
+        let pagesStart = pages(percentStart)
+        let pagesEnd = pages(percentEnd)
+        let listenedStart = whole("listened_start")
+        let listenedEnd = whole("listened_end")
+        let byMinute = timed && listenedStart != nil && listenedEnd != nil
+        let covered = byMinute ? (listenedEnd ?? 0) > (listenedStart ?? 0) : pagesEnd > pagesStart
+        guard covered else { return Data(#"{"session":null,"newAchievements":[]}"#.utf8) }
+        let id = (fields["client_id"] as? String)
+            ?? UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        var row: [String: Any] = ["id": id, "session_date": day,
+                                  "pages_start": pagesStart, "pages_end": pagesEnd]
+        if let ran = whole("duration_minutes"), ran > 0 { row["duration_minutes"] = ran }
+        if byMinute {
+            row["listened_start"] = listenedStart
+            row["listened_end"] = listenedEnd
+        }
+        if let index {
+            shelfRows[index].currentPage = max(shelfRows[index].currentPage ?? 0, pagesEnd)
+            shelfRows[index].percent = max(shelfRows[index].percent ?? 0, percentEnd)
+            shelfRows[index].listenedMinutes = byMinute ? listenedEnd : nil
+            if shelfRows[index].status == "want_to_read" { shelfRows[index].status = "reading" }
+            keepShelf(shelfRows)
+        }
+        let answer: [String: Any] = ["session": row, "newAchievements": [] as [Any]]
+        return (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(#"{"session":null,"newAchievements":[]}"#.utf8)
     }
     #endif
 

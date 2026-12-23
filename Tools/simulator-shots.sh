@@ -173,6 +173,8 @@ shot 73d-bookmaster-series 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen ser
 shot 73e-bookmaster-wrapped 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen wrapped
 shot 73f-bookmaster-profile 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen profile
 shot 73g-bookmaster-badges 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen badges
+# the other reader's shelf: searched, filtered and ordered, with their card and where they are across the suite
+shot 73h-bookmaster-theirshelf 10 -PTDebugSeed 1 -PTDebugLinked 1 -PTDebugScreen partnershelf
 shot 08-search 6 -PTDebugScreen search
 shot 08a-library-author 8 -PTDebugScreen author
 shot 08b-library-added 4 -PTDebugScreen added

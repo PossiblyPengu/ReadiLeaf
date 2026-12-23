@@ -10,30 +10,30 @@ func runWebAppsChecks() {
 
     // ---- where each opens, and which app a page belongs to
     check("each app opens at its front door",
-          BMWebApp.bookmaster.start.absoluteString == "https://bookmaster.pages.dev/dashboard"
-          && BMWebApp.kindred.start.absoluteString == "https://bookmaster.pages.dev/kindred/today"
-          && BMWebApp.questLog.start.absoluteString == "https://bookmaster.pages.dev/quest-log/")
+          BMWebApp.bookmaster.start.absoluteString == "https://vivarium-personal.pages.dev/dashboard"
+          && BMWebApp.kindred.start.absoluteString == "https://vivarium-personal.pages.dev/kindred/today"
+          && BMWebApp.questLog.start.absoluteString == "https://vivarium-personal.pages.dev/quest-log/")
     check("a page belongs to the app whose path it is under",
-          BMWebApp.app(for: u("https://bookmaster.pages.dev/kindred/ask")) == .kindred
-          && BMWebApp.app(for: u("https://bookmaster.pages.dev/kindred")) == .kindred
-          && BMWebApp.app(for: u("https://bookmaster.pages.dev/quest-log/")) == .questLog
-          && BMWebApp.app(for: u("https://bookmaster.pages.dev/quest-log")) == .questLog
-          && BMWebApp.app(for: u("https://bookmaster.pages.dev/library/abc")) == .bookmaster)
+          BMWebApp.app(for: u("https://vivarium-personal.pages.dev/kindred/ask")) == .kindred
+          && BMWebApp.app(for: u("https://vivarium-personal.pages.dev/kindred")) == .kindred
+          && BMWebApp.app(for: u("https://vivarium-personal.pages.dev/quest-log/")) == .questLog
+          && BMWebApp.app(for: u("https://vivarium-personal.pages.dev/quest-log")) == .questLog
+          && BMWebApp.app(for: u("https://vivarium-personal.pages.dev/library/abc")) == .bookmaster)
     check("…and a path that only starts with the name is BookMaster's own",
-          BMWebApp.app(for: u("https://bookmaster.pages.dev/kindredly")) == .bookmaster
-          && BMWebApp.app(for: u("https://bookmaster.pages.dev/quest-logs/x")) == .bookmaster)
+          BMWebApp.app(for: u("https://vivarium-personal.pages.dev/kindredly")) == .bookmaster
+          && BMWebApp.app(for: u("https://vivarium-personal.pages.dev/quest-logs/x")) == .bookmaster)
     check("every app has a name and a symbol",
           BMWebApp.allCases.count == 3 && BMWebApp.allCases.allSatisfy { !$0.name.isEmpty && !$0.symbol.isEmpty })
 
     // ---- where a notice goes
     // the paths the suite really sends: Kindred's are relative to its folder, Quest Log's already carry theirs
     check("Kindred's notice paths are under /kindred",
-          BMWebApp.url(app: .kindred, path: "/today")?.absoluteString == "https://bookmaster.pages.dev/kindred/today"
-          && BMWebApp.url(app: .kindred, path: "/us?day=2026-10-17")?.absoluteString == "https://bookmaster.pages.dev/kindred/us?day=2026-10-17")
-    check("BookMaster's are on the root", BMWebApp.url(app: .bookmaster, path: "/together")?.absoluteString == "https://bookmaster.pages.dev/together")
+          BMWebApp.url(app: .kindred, path: "/today")?.absoluteString == "https://vivarium-personal.pages.dev/kindred/today"
+          && BMWebApp.url(app: .kindred, path: "/us?day=2026-10-17")?.absoluteString == "https://vivarium-personal.pages.dev/kindred/us?day=2026-10-17")
+    check("BookMaster's are on the root", BMWebApp.url(app: .bookmaster, path: "/together")?.absoluteString == "https://vivarium-personal.pages.dev/together")
     check("Quest Log's already say /quest-log, and are not given it twice",
-          BMWebApp.url(app: .questLog, path: "/quest-log")?.absoluteString == "https://bookmaster.pages.dev/quest-log"
-          && BMWebApp.url(app: .questLog, path: "/quest-log/?tab=operations")?.absoluteString == "https://bookmaster.pages.dev/quest-log/?tab=operations",
+          BMWebApp.url(app: .questLog, path: "/quest-log")?.absoluteString == "https://vivarium-personal.pages.dev/quest-log"
+          && BMWebApp.url(app: .questLog, path: "/quest-log/?tab=operations")?.absoluteString == "https://vivarium-personal.pages.dev/quest-log/?tab=operations",
           BMWebApp.url(app: .questLog, path: "/quest-log")?.absoluteString ?? "nil")
     check("a path that is not plain is refused",
           BMWebApp.url(app: .kindred, path: "//evil.example/x") == nil
@@ -48,14 +48,14 @@ func runWebAppsChecks() {
           hostile.allSatisfy { path in
               BMWebApp.allCases.allSatisfy { app in
                   guard let url = BMWebApp.url(app: app, path: path) else { return true }
-                  return url.host == "bookmaster.pages.dev"
+                  return url.host == "vivarium-personal.pages.dev"
               }
           })
     check("a notice whose path belongs elsewhere is opened where it belongs",
           BMWebApp.destination(noticeApp: "quest-log", path: "/library")?.app == .bookmaster)
     check("a notice finds its app and address",
           BMWebApp.destination(noticeApp: "kindred", path: "/ask")?.app == .kindred
-          && BMWebApp.destination(noticeApp: "quest-log", path: "/quest-log")?.url.absoluteString == "https://bookmaster.pages.dev/quest-log"
+          && BMWebApp.destination(noticeApp: "quest-log", path: "/quest-log")?.url.absoluteString == "https://vivarium-personal.pages.dev/quest-log"
           && BMWebApp.destination(noticeApp: "vivarium", path: "/x") == nil
           && BMWebApp.destination(noticeApp: "mystery", path: "/x") == nil
           && BMWebApp.destination(noticeApp: "kindred", path: nil) == nil)
@@ -71,11 +71,11 @@ func runWebAppsChecks() {
 
     // ---- what the browser will show
     let main = BMWebPolicy.decide
-    check("our own host is shown, any path", main(u("https://bookmaster.pages.dev/kindred/today"), true) == .allow
-          && main(u("https://BookMaster.Pages.Dev/library"), true) == .allow)
+    check("our own host is shown, any path", main(u("https://vivarium-personal.pages.dev/kindred/today"), true) == .allow
+          && main(u("https://Vivarium-Personal.Pages.Dev/library"), true) == .allow)
     check("any other site goes to Safari",
           main(u("https://example.com/"), true) == .external
-          && main(u("https://bookmaster.pages.dev.evil.example/"), true) == .external
+          && main(u("https://vivarium-personal.pages.dev.evil.example/"), true) == .external
           && main(u("https://evil.example/bookmaster.pages.dev"), true) == .external
           && main(u("https://quest-log-app.pages.dev/"), true) == .external)
     check("…but a frame inside one of our pages is its own business", main(u("https://example.com/embed"), false) == .allow)
@@ -90,20 +90,20 @@ func runWebAppsChecks() {
           main(u("data:text/html,hi"), true) == .block && main(u("data:text/html,hi"), false) == .allow)
     // a page that asks for a window
     check("a new window is opened only for a secure address of ours or for Safari",
-          BMWebPolicy.newWindow(u("https://bookmaster.pages.dev/library")) == .allow
+          BMWebPolicy.newWindow(u("https://vivarium-personal.pages.dev/library")) == .allow
           && BMWebPolicy.newWindow(u("https://example.com/")) == .external)
     check("…never for about:blank, blob: or data:, which are how a page builds its own document",
-          BMWebPolicy.newWindow(u("about:blank")) == .block && BMWebPolicy.newWindow(u("blob:https://bookmaster.pages.dev/1")) == .block
+          BMWebPolicy.newWindow(u("about:blank")) == .block && BMWebPolicy.newWindow(u("blob:https://vivarium-personal.pages.dev/1")) == .block
           && BMWebPolicy.newWindow(u("data:text/html,x")) == .block && BMWebPolicy.newWindow(u("javascript:void(0)")) == .block
           && BMWebPolicy.newWindow(u("mailto:a@b.example")) == .block)
     // pages that only hand the reader on
     check("BookMaster's link pages are handoffs, and nothing else is",
-          BMWebApp.isHandoff(u("https://bookmaster.pages.dev/link/kindred?from=x")) && BMWebApp.isHandoff(u("https://bookmaster.pages.dev/link/quest-log"))
-          && !BMWebApp.isHandoff(u("https://bookmaster.pages.dev/dashboard")) && !BMWebApp.isHandoff(u("https://bookmaster.pages.dev/linked"))
+          BMWebApp.isHandoff(u("https://vivarium-personal.pages.dev/link/kindred?from=x")) && BMWebApp.isHandoff(u("https://vivarium-personal.pages.dev/link/quest-log"))
+          && !BMWebApp.isHandoff(u("https://vivarium-personal.pages.dev/dashboard")) && !BMWebApp.isHandoff(u("https://vivarium-personal.pages.dev/linked"))
           && !BMWebApp.isHandoff(u("https://example.com/link/kindred")) && !BMWebApp.isHandoff(nil))
-    check("plumbing is let through", main(u("about:blank"), true) == .allow && main(u("blob:https://bookmaster.pages.dev/1234"), true) == .allow)
+    check("plumbing is let through", main(u("about:blank"), true) == .allow && main(u("blob:https://vivarium-personal.pages.dev/1234"), true) == .allow)
     check("only a secure page is offered to Safari",
-          BMWebPolicy.shareable(u("https://bookmaster.pages.dev/library"))?.host == "bookmaster.pages.dev"
+          BMWebPolicy.shareable(u("https://vivarium-personal.pages.dev/library"))?.host == "vivarium-personal.pages.dev"
           && BMWebPolicy.shareable(u("http://bookmaster.pages.dev/")) == nil
           && BMWebPolicy.shareable(u("about:blank")) == nil && BMWebPolicy.shareable(nil) == nil)
 }

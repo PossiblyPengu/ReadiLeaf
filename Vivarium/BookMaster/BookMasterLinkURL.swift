@@ -11,8 +11,18 @@ import Foundation
 /// on as `vivarium-personal://link?code=<code>` is understood too.
 enum BMLinkURL {
     static let scheme = "vivarium-personal"
-    static let bookMasterHost = "bookmaster.pages.dev"
+    /// Vivarium's address (it was `bookmaster.pages.dev` until December 2026; that one still serves the app, and a
+    /// browser there is sent on to this one).
+    static let bookMasterHost = "vivarium-personal.pages.dev"
+    /// The address the web app had before the move: still recognised wherever a link is read, and still serving.
+    static let legacyHost = "bookmaster.pages.dev"
     static let vivariumHost = "vivarium-personal.pages.dev"
+
+    /// Whether a host is Vivarium's web app's — the address it lives at now, or the one it had before.
+    static func isWebHost(_ host: String?) -> Bool {
+        guard let host = host?.lowercased() else { return false }
+        return host == bookMasterHost || host == legacyHost
+    }
 
     /// Where the flow starts: BookMaster's link page, told which build is asking
     /// (a host BookMaster allows sending the code back to).
@@ -23,6 +33,21 @@ enum BMLinkURL {
         parts.path = "/link/vivarium"
         parts.queryItems = [URLQueryItem(name: "from", value: "https://\(vivariumHost)")]
         return parts.url!
+    }
+
+    /// A book's page on BookMaster — what Share hands to the share sheet and Copy Link puts on the pasteboard:
+    /// `https://vivarium-personal.pages.dev/book/<id>`, where `<id>` is the shelf row's BookMaster id. Nil for an id
+    /// that cannot be one: empty, too long, or carrying what a page address cannot.
+    static func book(_ id: String) -> URL? {
+        let id = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, id.count <= 128,
+              id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+        else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = bookMasterHost
+        parts.path = "/book/\(id)"
+        return parts.url
     }
 
     /// Codes are the hex ids BookMaster mints; anything else is not a code.
@@ -56,8 +81,8 @@ enum BMLinkURL {
     /// other page the flow tries to open is refused, so the sheet can't be sent
     /// somewhere that asks for a BookMaster password.
     static func isBookMasterPage(_ url: URL) -> Bool {
-        guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
-        return host == bookMasterHost
+        guard url.scheme == "https" else { return false }
+        return isWebHost(url.host)
     }
 
     private static func value(_ name: String, in url: URL) -> String? {

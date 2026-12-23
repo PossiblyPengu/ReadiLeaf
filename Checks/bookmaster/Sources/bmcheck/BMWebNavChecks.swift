@@ -30,6 +30,11 @@ func runBMWebNavChecks() {
     check("a notice for Together opens the Together page", route("\(host)/together?x=1") == .page(.together))
     check("a book in the library opens that row's page", route("\(host)/library/u42") == .book("u42")
           && route("\(host)/library/u42/") == .book("u42"))
+    check("the address Share hands out opens the same page", route("\(host)/book/u42") == .book("u42")
+          && route("\(host)/book/u42/") == .book("u42"))
+    check("a link at the address Vivarium had before still opens the page",
+          route("https://bookmaster.pages.dev/library/u42") == .book("u42")
+          && route("https://bookmaster.pages.dev/together") == .page(.together))
     check("a series opens its page, the list the list", route("\(host)/series/s1") == .series("s1")
           && route("\(host)/series") == .page(.series))
     check("the chat, either address, is the chat", route("\(host)/chat") == .chat && route("\(host)/embed/chat") == .chat)
@@ -105,7 +110,8 @@ func runBMWebNavChecks() {
           && BMNumber.day("soon") == "soon" && BMNumber.day(nil) == nil)
     check("months by name", BMNumber.month(1) == "January" && BMNumber.month(12) == "December" && BMNumber.month(13) == "13")
     check("a destination below a page is a value the tab's path can hold",
-          Set<BMDestination>([.book(.pin("u1")), .book(.book("cb1")), .series("s1"), .inbox, .badges, .phoneStats, .kept]).count == 7
+          Set<BMDestination>([.book(.pin("u1")), .book(.book("cb1")), .series("s1"), .partnerShelf, .inbox,
+                              .badges, .phoneStats, .kept]).count == 8
           && BMDestination.book(.pin("u1")) != .book(.book("u1")))
     let sitting: BMSitting? = decode(#"{"id":"s","session_date":"2026-12-10","pages_start":80,"pages_end":110,"duration_minutes":42}"#)
     check("a sitting says its pages and its minutes", sitting?.summary == "pp. 80–110 · 42 min")

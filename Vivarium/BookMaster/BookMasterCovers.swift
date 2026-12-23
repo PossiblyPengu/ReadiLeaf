@@ -96,4 +96,90 @@ extension BookMaster {
     private func keepSentCovers(_ sent: [String: CoverState]) {
         if let data = try? JSONEncoder().encode(sent) { UserDefaults.standard.set(data, forKey: coverSentKey) }
     }
+
+    /// The message a fill run says when the phone is offline: nothing is filled, and the page says why.
+    private static let offlineNotice = "Couldn’t reach BookMaster. Check the connection and try again."
+
+    /// Fill in the jackets the shelf has none for: every row BookMaster keeps no cover for is looked up in the
+    /// catalogues (`MetadataLookup.sureMatch`, the agreement that only the book itself fills a gap) and the jacket
+    /// it finds is pushed through the cover route (`pushCover`) one row at a time. The row takes the jacket
+    /// BookMaster answers with (`noteRowCover`), and this iPhone's copy of the book too (`noteBookCover`) at the
+    /// moment BookMaster keeps it. A row that already has a cover is left alone, a book no catalogue places is
+    /// skipped quietly, a push that cannot be sent stops the run, and nothing is filled while the phone is offline.
+    /// Returns how many covers were filled and says how it went in `notice` (`BMCoverFill.said`).
+    @discardableResult
+    func fillMissingCovers(library: LibraryStore) async -> Int {
+        guard isLinked else { return 0 }
+        let rows = BMCoverFill.bare(shelfRows)
+        guard !rows.isEmpty else { return 0 }
+        guard await Self.online() else {
+            notice = BMCoverFill.said(filled: 0, total: rows.count, stopped: Self.offlineNotice)
+            return 0
+        }
+        var filled = 0
+        var stopped: String?
+        for row in rows {
+            guard !Task.isCancelled, isLinked else { break }
+            // the shelf may have moved on while earlier rows were looked up: a row gone, or one that has a cover
+            // now (a pull, the other device, the reader), is left alone
+            guard let current = shelfRows.first(where: { $0.userBookId == row.userBookId }),
+                  !BMCoverFill.bare([current]).isEmpty else { continue }
+            guard let jpeg = await jacket(for: current) else { continue }
+            let at = CoverRule.now()
+            let state = CoverState(source: .found, at: at, square: false)
+            guard let reply = await pushCover(ref: BMCoverFill.ref(current), jpeg: jpeg, state: state) else {
+                stopped = "Couldn’t send the cover for “\(current.title)”."
+                break
+            }
+            // the row takes the cover BookMaster says it wears now, whether or not this one landed
+            if let cover = reply.cover { noteRowCover(current.userBookId, cover) }
+            guard reply.applied != false else { continue }
+            filled += 1
+            noteBookCover(jpeg, row: current, at: reply.cover?.at ?? at, library: library)
+        }
+        notice = BMCoverFill.said(filled: filled, total: rows.count, stopped: stopped)
+        return filled
+    }
+
+    /// The jacket a shelf row's catalogue match answers with — `MetadataLookup.sureMatch`, asking the physical
+    /// edition for an audiobook (its square art is looked past) — as a JPEG to push, or nil when no catalogue
+    /// places the book or none has a jacket-shaped image.
+    private func jacket(for row: BMShelfRow) async -> Data? {
+        var probe = Book(id: UUID(), title: row.title, author: row.author ?? "", fileName: "shelf",
+                         fileNames: [], addedAt: Date())
+        probe.isbn = row.isbn
+        guard let match = await MetadataLookup.sureMatch(for: probe, physical: row.isAudio),
+              !match.coverURLs.isEmpty,
+              let image = await MetadataLookup.jacketImage(from: match.coverURLs),
+              let jpeg = image.jpegData(compressionQuality: 0.85) else { return nil }
+        return jpeg
+    }
+
+    /// The jacket a cover push landed, onto this iPhone's copy of the book where the shelf holds it — the kind it is
+    /// and the moment BookMaster kept it, so the two apps show one jacket — and only where the rule says a lookup's
+    /// jacket wins (`CoverRule.beats`): the reader's pick, or the art of the book's own file, stays.
+    private func noteBookCover(_ jpeg: Data, row: BMShelfRow, at: Double, library: LibraryStore) {
+        guard let book = BMShelfView.books(for: [row], in: library.books)[row.userBookId] else { return }
+        let held = library.coverState(for: book)
+        let offer = CoverState(source: .found, at: at, square: false)
+        guard CoverRule.beats(offer, held) else { return }
+        library.setCover(jpeg, on: book.id, source: .found, at: at, ifStill: held)
+    }
+
+    /// Whether the phone can reach BookMaster now: a quick ask of the host the covers go to, made before a fill run
+    /// so a phone offline does not send a run of lookups for nothing. Any answer is on the network; only an error
+    /// is not.
+    private static func online() async -> Bool {
+        guard let root = URL(string: "/", relativeTo: BookMaster.bridge)?.absoluteURL else { return false }
+        var request = URLRequest(url: root)
+        request.httpMethod = "HEAD"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 10
+        do {
+            _ = try await URLSession.shared.data(for: request)
+            return true
+        } catch {
+            return false
+        }
+    }
 }

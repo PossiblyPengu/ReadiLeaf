@@ -75,6 +75,10 @@ func runData() async {
     librarySearchChecks()
     librarySearchCacheChecks()
     fakeBookMasterChecks()
+    readingLogChecks()
+    runCompareChecks()
+    runPresenceChecks()
+    runTheirShelfChecks()
 
     section("Dates (the 31-year drift)")
     func mk() -> Book { Book(id: UUID(), title: "T", author: "A", fileName: "x.epub", fileNames: ["x.epub"], addedAt: Date()) }
@@ -184,6 +188,7 @@ func runData() async {
     runBookEndingChecks()
     runCoverWriteChecks()
     runCoverRuleChecks()
+    runBookModelChecks()
     runCoverHistoryChecks()
     runBookSolidChecks()
     runBookLightChecks()
@@ -191,6 +196,7 @@ func runData() async {
     runBMWebNavChecks()
     runCatalogueEditChecks()
     runShelfChecks()
+    runTBRChecks()
     runChatChecks()
     runImportChecks()
     runExportChecks()

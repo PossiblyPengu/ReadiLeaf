@@ -90,7 +90,7 @@ enum BMWebApp: String, CaseIterable, Identifiable {
             rest = String(rest[..<q])
         }
         parts.percentEncodedPath = app.noticePrefix + rest
-        guard let url = parts.url, url.host?.lowercased() == BMLinkURL.bookMasterHost else { return nil }
+        guard let url = parts.url, BMLinkURL.isWebHost(url.host) else { return nil }
         return url
     }
 
@@ -105,7 +105,7 @@ enum BMWebApp: String, CaseIterable, Identifiable {
     /// A BookMaster page that only hands the reader on to another app — "Linking Kindred…" — and has
     /// nothing to come back to once it has.
     static func isHandoff(_ url: URL?) -> Bool {
-        guard let url, url.host?.lowercased() == BMLinkURL.bookMasterHost else { return false }
+        guard let url, BMLinkURL.isWebHost(url.host) else { return false }
         return url.path.hasPrefix("/link/")
     }
 }
@@ -155,7 +155,7 @@ enum BMWebPolicy {
     static func decide(_ url: URL, mainFrame: Bool) -> Decision {
         switch url.scheme?.lowercased() {
         case "https":
-            if url.host?.lowercased() == BMLinkURL.bookMasterHost { return .allow }
+            if BMLinkURL.isWebHost(url.host) { return .allow }
             return mainFrame ? .external : .allow
         case "http":
             // never shown here, even for our own host — iOS would refuse the load anyway

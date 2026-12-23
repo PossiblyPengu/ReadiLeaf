@@ -123,4 +123,113 @@ func runCatalogueEditChecks() {
     let set = ((try? JSONSerialization.jsonObject(with: merged)) as? [String: Any])?["set"] as? [String: Any]
     check("parked edits become one, the later change winning field by field",
           set?["title"] as? String == "B" && set?["total_pages"] as? Int == 300 && set?["isbn"] as? String == "9780441172719", "\(String(describing: set))")
+
+    // a BookMaster shelf row edited from its page: the same rules, read off the row, and the copy's own
+    let shelfRow = BMShelfRow(userBookId: "ub1", bookId: "b1", title: "Dune", author: "Frank Herbert",
+                              status: "reading", percent: 25, currentPage: 100, format: "audio",
+                              audioMinutes: 720, totalPages: 400, isbn: "9780441172719", publishedYear: 1965,
+                              description: "A desert planet.", genres: ["Science Fiction"])
+    let fromRow = BMCatalogueEdit.details(shelfRow)
+    check("a shelf row’s details read as the page has them",
+          fromRow.title == "Dune" && fromRow.author == "Frank Herbert" && fromRow.pages == 400
+              && fromRow.year == "1965" && fromRow.isbn == "9780441172719"
+              && fromRow.description == "A desert planet." && fromRow.genres == ["Science Fiction"],
+          "\(fromRow)")
+    var editedRow = fromRow
+    editedRow.title = "Dune Messiah"
+    editedRow.pages = 500
+    editedRow.isbn = nil
+    editedRow.genres = ["Science Fiction", "Classics", "science fiction"]
+    let rowChanges = BMCatalogueEdit.changes(from: fromRow, to: editedRow)
+    check("a field left alone keeps its value; the changed ones go as Book Info sends them",
+          rowChanges.count == 4 && rowChanges["title"] as? String == "Dune Messiah"
+              && rowChanges["total_pages"] as? Int == 500 && rowChanges["isbn"] is NSNull
+              && rowChanges["genres"] as? [String] == ["Science Fiction", "Classics"], "\(rowChanges)")
+    var clearedRow = fromRow
+    clearedRow.year = nil
+    clearedRow.description = nil
+    let clearedRowChanges = BMCatalogueEdit.changes(from: fromRow, to: clearedRow)
+    check("a cleared year and blurb are cleared there too",
+          clearedRowChanges.count == 2 && clearedRowChanges["published_year"] is NSNull
+              && clearedRowChanges["description"] is NSNull, "\(clearedRowChanges)")
+    var bare = shelfRow
+    bare.genres = nil
+    bare.description = nil
+    bare.isbn = nil
+    bare.publishedYear = nil
+    bare.totalPages = nil
+    let catalogue: BMCatalogue? = try? JSONDecoder().decode(BMCatalogue.self, from: Data(#"""
+        {"id":"b1","title":"Dune","author":"Frank Herbert","description":"From the catalogue.","total_pages":412,
+         "published_year":1965,"open_library_id":"OL1W","isbn":"9780441172719","genres":["Science Fiction"]}
+        """#.utf8))
+    let fromBare = catalogue.map { BMCatalogueEdit.details(bare, catalogue: $0) }
+    check("a row without its own facts reads the catalogue behind it",
+          fromBare?.pages == 412 && fromBare?.year == "1965" && fromBare?.isbn == "9780441172719"
+              && fromBare?.description == "From the catalogue." && fromBare?.genres == ["Science Fiction"],
+          "\(String(describing: fromBare))")
+
+    // the copy's own facts — its format and an audiobook's length — through the shelf route
+    let copy = BMCatalogueEdit.copy(shelfRow)
+    check("a copy reads as an audiobook with its length", copy.format == "audio" && copy.audioMinutes == 720)
+    let ebookRow = BMShelfRow(userBookId: "ub2", bookId: "b2", title: "Dune", author: "Frank Herbert",
+                              status: "reading")
+    let ebookCopy = BMCatalogueEdit.copy(ebookRow)
+    check("a copy with no format reads as an ebook with no length",
+          ebookCopy.format == "ebook" && ebookCopy.audioMinutes == nil)
+    var longer = copy
+    longer.audioMinutes = 600
+    let lengthChange = BMCatalogueEdit.copyChanges(from: copy, to: longer)
+    check("a new length is sent in minutes, and only it",
+          lengthChange.count == 1 && lengthChange["audio_minutes"] as? Int == 600, "\(lengthChange)")
+    var clearedLength = copy
+    clearedLength.audioMinutes = nil
+    let clearedAudio = BMCatalogueEdit.copyChanges(from: copy, to: clearedLength)
+    check("a cleared length is sent as null, back to percent",
+          clearedAudio.count == 1 && clearedAudio["audio_minutes"] is NSNull, "\(clearedAudio)")
+    var ebookEdit = copy
+    ebookEdit.format = "ebook"
+    let toEbook = BMCatalogueEdit.copyChanges(from: copy, to: ebookEdit)
+    check("moving to an ebook sends the format alone — the length is left as BookMaster has it",
+          toEbook.count == 1 && toEbook["format"] as? String == "ebook", "\(toEbook)")
+    check("nothing changed on the copy, nothing sent",
+          BMCatalogueEdit.copyChanges(from: copy, to: copy).isEmpty)
+    func readLength(_ text: String) -> String {
+        guard let parsed = BMCatalogueEdit.audioLength(text) else { return "not a length" }
+        return parsed.map(String.init) ?? "none"
+    }
+    check("a length is read as typed: a clock, hours and minutes, or whole minutes",
+          readLength("10:05") == "605" && readLength("10h 5m") == "605" && readLength("605") == "605"
+              && readLength("  ") == "none" && readLength("soon") == "not a length"
+              && readLength("0") == "not a length" && readLength("6001") == "not a length",
+          readLength("10:05"))
+
+    // a book added by hand: the same tidying as any edit, and a blank title or author refused
+    let handmade = BMCatalogueEdit.Details(
+        title: "  Dune  ", author: "Herbert, Frank", pages: 412, year: "1965", isbn: "978-0-441-17271-9",
+        description: "  A desert planet.  ", genres: ["Science Fiction", "Classics", "science fiction", ""])
+    let made = BMCatalogueEdit.handmade(handmade)
+    check("a book added by hand goes with its title and author trimmed, the author in display order",
+          made?.title == "Dune" && made?.author == "Frank Herbert" && made?.userBookId == nil
+              && made?.openLibraryId == nil, "\(String(describing: made))")
+    check("…its pages, year, ISBN, blurb and genres tidy as every edit tidies them",
+          made?.totalPages == 412 && made?.publishedYear == 1965 && made?.isbn == "9780441172719"
+              && made?.bookDescription == "A desert planet."
+              && made?.genres == ["Science Fiction", "Classics"], "\(String(describing: made))")
+    var quiet = handmade
+    quiet.title = "  "
+    check("a blank title is refused", BMCatalogueEdit.handmade(quiet) == nil)
+    quiet = handmade
+    quiet.author = " "
+    check("a blank author is refused", BMCatalogueEdit.handmade(quiet) == nil)
+    var sparse = handmade
+    sparse.pages = 0
+    sparse.year = "c. 1965"
+    sparse.isbn = "not an isbn"
+    sparse.description = "   "
+    sparse.genres = []
+    let bareMade = BMCatalogueEdit.handmade(sparse)
+    check("what cannot be read is left off, not sent as junk",
+          bareMade?.totalPages == nil && bareMade?.publishedYear == nil && bareMade?.isbn == nil
+              && bareMade?.bookDescription == nil && bareMade?.genres == nil,
+          "\(String(describing: bareMade))")
 }

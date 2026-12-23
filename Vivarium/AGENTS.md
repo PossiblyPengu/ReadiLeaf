@@ -802,8 +802,20 @@ day early in the US), and the update feeds are read too, so a build the source m
   image that is not jacket-shaped (`PortraitCover.isJacket`) for the next link in the chain. What no jacket could be found for is shown
   whole on a blurred copy of itself (`BoardArt`), never cropped. BookMaster's own shelf cover does not replace square file art on the phone
   (`CoverRule.move` keeps a file's art against anything but a pick) — the lookup does, and goes up at the next sync.
+- **Filling in the covers the shelf lacks** (`BookMaster/BookMasterCovers.swift`; rules in `BMCoverFill`, Linux-checked):
+  the Shelf page's ⋯ menu offers **Fill In Missing Covers** while BookMaster is linked and some row has no cover on
+  BookMaster (`coverUrl` nil or blank — the row's own guesses are no cover). Each bare row, in the shelf's order, is looked
+  up through `MetadataLookup.sureMatch` (the print edition for an audiobook, `physical`) and the jacket found
+  (`MetadataLookup.jacketImage`, jacket-shaped only) is pushed through `pushCover` (`cover`, as `found`) one row at a
+  time; BookMaster's answer goes into the cached row (`noteRowCover`) and onto this iPhone's copy of the book where the
+  shelf holds it (`setCover` at the moment BookMaster kept, and only where `CoverRule.beats` says a lookup wins, so a pick
+  or the book's own art stays). A row that has a cover by the time its turn comes is left alone; a book no catalogue
+  places is skipped quietly; a push that cannot be sent stops the run; nothing is filled while the phone is offline (a
+  quick `HEAD` of the bridge's host first). The page says how many were filled, or why it stopped (`bookMaster.notice`,
+  `BMCoverFill.said`).
 - Linking: `BookMasterLinkSheet` (a `WKWebView` on the shared default data store, so the sign-in it ends with is also the one BookMaster's tabs use) opens
-  bookmaster.pages.dev/link/vivarium?from=https://vivarium-personal.pages.dev; BookMaster signs the user in and
+  bookmaster.pages.dev/link/vivarium?from=https://vivarium-personal.pages.dev, which the web app also serves at
+  vivarium-personal.pages.dev since the move; BookMaster signs the user in and
   sends the browser to `vivarium-personal.pages.dev/?bm-link=<code>`, which the sheet's navigation delegate cancels,
   reading the code off the URL (`BMLinkURL.code(fromReturn:)` — only that host, https, a plausible code).
   Nothing of the web site is involved — the address is never loaded. (`vivarium-personal://link?code=`, which the removed
@@ -823,17 +835,29 @@ day early in the US), and the update feeds are read too, so a build the source m
   The layers: `BMNative.swift` (pure, Linux-checked — the answers' shapes, decoded leniently through `BMKey`/`BMLossy` because D1 sends
   snake_case and camelCase side by side, a boolean as 0/1 and a list row this build cannot read must not take the answer with it; and the
   arithmetic the pages show: `BMShelfView`, `BMToday`, `BMUpNext`, `BMBadgeWall` — the badges shelved as BookMaster's
-  trophy wall shelves them —, `BMPercent`, `BMNumber`, `BMChapter`), `BookMasterPages.swift` (one call per bridge
+  trophy wall shelves them —, `BMPercent`, `BMNumber`, `BMChapter`, `BMTheirShelfView` — the other reader's shelf: the
+  shelves, the web's seven orders, and the query the bridge is asked with), `BMCompare.swift` (pure, Linux-checked — the comparison
+  on Together: `BMChallenge.rows` and `BMChallenge.month` for the month's race, the same rules as BookMaster's web
+  `src/lib/challenge.ts`, and `BMCompare`/`BMCompareMember` decoded from the bridge), `BMPresence.swift` (pure, Linux-checked —
+  the suite's presence as every card words it: `BMAppPresence`, `BMPresence.whereabouts/text/link`, the place tables and
+  what a tap opens), `BookMasterPages.swift` (one call per bridge
   route: `read`/`readData`/`write` in `BookMasterClient`; writes are never queued — a page shows what came back), `BMAlmanac.swift` (the
   almanac's page: `BMRunningHead`, `BMMasthead`, `BMSection`, `BMRule`, `BMYearCover`), `BMNativeKit.swift` (the
   pieces every page uses: `BMPageScroll`, `BMCover`, `BMStars`, `BMFigure`, `BMRowCard`, `BMRowMenu` + `BMRemoveDialog` — the one hold menu for a shelf
   row — `BMGoalCard`, `BMBars`, `BMFlow`, `BMShelfMatchKey`, and `BookMaster.setStatus/rate/unshelve/toggleUpNext`), and a file per page
-  (`BMContentsPage`, `BMTodayPage`, `BMNativePages` (Shelf, Together, `BMPhoneStatsPage`), `BMBookScreen`, `BMProgressPage`, `BMFindPage`, `BMSeriesPages`,
+  (`BMContentsPage`, `BMTodayPage`, `BMNativePages` (Shelf, Together, `BMTheirShelfPage`, `BMPhoneStatsPage`), `BMBookScreen`, `BMProgressPage`, `BMFindPage`, `BMSeriesPages`,
   `BMWrappedPage`, `BMProfilePage`). Each route must be in the bridge function's `ROUTES` (they all are: link … import). A change of
   status on a row whose book is on this phone goes through `moveToShelf` so the book's own fields follow (Want to read forgets the place).
   The shelf's library match is worked out in `.task(id: BMShelfMatchKey)`, not in `body`: a row × book match per redraw was a
-  thousand-book shelf squared per keystroke. A suggestion is answered on Together (`nudge-answer`: accept shelves it on Want to read;
-  then the shelf is pulled and its inbox item read). Every notice or link into BookMaster goes where it names (`AppRouter.present`,
+  thousand-book shelf squared per keystroke. **The shelf selects in bulk** (`BMShelfSelect`, Linux-checked; `BookMaster.bulkShelf`): Select mode ticks rows — a checkmark in the bar in place of the chevron, Done leaves it — Select All shown ticks every row in view or clears them once every one is, and the bar at the bottom (the dock steps aside, the chat button hides) shows "N selected", a clear X, Status ▸ with only shelves some ticked row is not already on, and Delete — asked once on Delete's own button ("Delete N books and their sessions?") — which writes each row through the bridge's `shelve` (unshelving for delete) and then pulls the shelf once when anything went through; a change of search, filter or order is another `BMShelfSelect.Scope` and clears the ticks, a batch acts only on ticked rows on screen in shelf order, leaving Select clears the ticks, and a row's hold menu stays as it is. A suggestion is answered on Together (`nudge-answer`: accept shelves it on Want to read;
+  then the shelf is pulled and its inbox item read). Together compares the two readers when there is someone else: the bridge's
+  `compare` carries both `you` and `them` (`level`, the year's and month's books and pages, current and longest streak, books
+  finished) and the page draws books in the year facing each other, the month's race (`BMChallenge.month`) and the six year
+  measures (`BMChallenge.rows`) — each name opens its shelf, your own pushing Shelf and the other reader's opening
+  `BMTheirShelfPage` (`BMDestination.partnerShelf`, their shelf through `fetchTheirShelf`), which browses their whole shelf
+  as the web's does: `BMTheirShelfView` builds the bridge's `status`, `q`, `sort`, `limit` and `offset` (the web's seven
+  `SHELF_SORTS` and 24 a page), each answer carrying `counts` and `hasMore`, each book opening its page with their status
+  and rating, and the page's card says where they are across the suite (`BMPresence`), a tap opening that app. Every notice or link into BookMaster goes where it names (`AppRouter.present`,
   `BMRoute`, Linux-checked): a page to that chapter, `/library/<id>` to its book under Shelf, `/series/<id>` to that series, the chat to
   `BMChatScreen`; only an address none of these is (a `/link/…` hand-off, a page BookMaster adds later) opens BookMaster's own page
   over the app (`router.browser`). With `-PTDebugLinked 1`, `BMFake.answer` gives every read a fixture (`Checks` decodes each one), and
@@ -846,6 +870,39 @@ day early in the US), and the update feeds are read too, so a build the source m
   A link out of a page into Kindred or Quest Log opens that app full screen (`router.browser`, `BMWebBrowserScreen`), as do notices and
   `vivarium-personal://open`. A new BookMaster page is a `BMPage` case, its route call in `BookMasterPages.swift`, its shapes in `BMNative.swift`
   with a fixture in `BMFake` and a decode check, and its view — not a web view. `BMDot` (`BMDot.swift`) is the notification dot.
+  The reader's own reading on a book is logged on its page (`BMBookScreen.swift`, the sheet in `BMReadingLogSheet.swift`, the
+  rules in `BookMaster/BMReadingLog.swift` — Linux-checked): **Log Reading** sets the page (a percent for an audiobook, minutes
+  for a timed one — `audioMinutes`/`listenedMinutes`, which the shelf row carries) with BookMaster's own quick chips and
+  Finish (`QuickLog`), takes a duration or a reading timer (`BMReadingTimer`: it counts up from when it was started and Done
+  brings its whole minutes and a default end), and **Read It Again** starts a re-read for a finished book (back to page one and
+  Reading, the read count kept). The page shows the new progress, the sitting and any badge at once (`BookMaster.noteRow`),
+  and a sitting that earned no badge — or a bookmark correction — can be taken back (`remove` and a `progress` write). A
+  bookmark correction, a finish (`status: "read"`) and a re-read (`status: "reading"`) go through the bridge's `progress`
+  route; a stretch further on through its `session` route (with `listened_start`/`listened_end` for a timed audiobook).
+  Books on this iPhone keep logging through the reader as they do now (the reader's pushes are unchanged).
+  **A book's series on its page** (`BMBookSeries` in `BookMasterShelf.swift`, Linux-checked; `BMBookScreen.seriesRow`):
+  a shelf row BookMaster filed in a series (`seriesName`, `seriesPosition`, `seriesId`) shows it under its status — the
+  series' name and the book's place, as the Series page words it ("No. 2") — and the row opens that series' page
+  (`BMDestination.series`, the same `BMSeriesScreen` the Series page opens, its books in order). A book in no series
+  shows no row; a row that names a series BookMaster gave no id for is drawn without the chevron and opens nothing.
+  **Editing a shelf book on its page** (`BMBookEditSheet.swift`; the rules in `BMCatalogueEdit.Details`/`Copy`,
+  Linux-checked): the header's "…" menu opens it for any shelf row — the catalogue's facts (title, author, pages, year, ISBN,
+  genres, blurb) go through `pushCatalogueEdit` (`edit-book`), the same merge, clearing and genre tidying Book Info's Edit
+  Details keep; the copy's format and an audiobook's length (`audio_minutes`, cleared with null) go through `shelve` (the
+  bridge's `shelf` route, which clears `listened_minutes` when a length is set); a cover chosen from Photos or Look Up Online
+  goes up as a pick through `pushCover` (`cover`, at most 1200 px) and is written onto the book on this phone when the shelf
+  holds it. The page, its catalogue and the cached shelf row take the change at once; Cancel writes nothing.
+  **Adding a book by hand** (`BMAddByHandSheet.swift`, off Find a Book's row under Scan a Barcode; `BMCatalogueEdit.handmade`
+  tidies the form — a blank title or author is refused, the genres to ten, the blurb capped, an ISBN that does not check out
+  left out): the shelf to put it on (Want to read, Reading or Read — never Abandoned) and the facts go through `shelve` with no
+  pin, so the bridge's `shelf` route climbs its ladder (ISBN, then title and author, then a folded match) and matches a book
+  already there instead of making a second one; the row it answers with is the one whose page opens (`bmPath.append(.book(...))`),
+  and the cached shelf holds it at once. Cancel adds nothing.
+  **The TBR Randomizer** (`BMTBRRandomizer.swift`, at the head of Find a Book's For you side while nothing is typed;
+  `BMTBR` in `BookMasterShelf.swift`, Linux-checked): the Want to Read pile is this phone's own shelf rows on Want to
+  Read, spun ten steps a tenth of a second apart, and its last step leaves out the book already showing whenever there
+  is another to choose; the pick shows its jacket, title, author, pages and genres and opens its page, "Pick Another"
+  spins again, an empty Want to Read shelf says to add books there first, and nothing is written to BookMaster.
 - Chat (`BMChatScreen.swift`; pure rules in `BMChat.swift`, Linux-checked): the shared room is drawn natively — messages oldest first
   with the newest at the foot, earlier pages loaded above (`BMChat.replaceNewest` / `prependOlder`), the box to send in, "Seen" or
   "Sent" under the last thing you said, the typing line while the other reader types, emoji reactions (the five, from a message's hold
@@ -858,7 +915,7 @@ day early in the US), and the update feeds are read too, so a build the source m
   Quest Log's locked room (`BMQuestLogRoomView.swift`; model and client in `BMQuestLogRoom.swift`, pure rules in `BMQuestLogChat.swift`,
   cipher in `BMQuestLogCrypto.swift` — Linux-checked): the passphrase step when the Keychain (`BMQuestLogVault`, this device only) holds
   none, a role step when BookMaster's chat answer (`questLogRole`) names none, then the room — its messages oldest first, opened on the
-  phone and sent sealed through Quest Log's API at `bookmaster.pages.dev/quest-log/api` (`chat`, `reactions` and `heartbeat`, every five
+  phone and sent sealed through Quest Log's API at `vivarium-personal.pages.dev/quest-log/api` (`chat`, `reactions` and `heartbeat`, every five
   seconds while open; typing every three; "Seen" reported as the newest message read). The recipe is Quest Log's own (`src/js/chat.js`,
   `chat-view.js`, `utils.js`): PBKDF2-HMAC-SHA256 100,000 rounds, salts `quest-log-auth-v1` (Bearer token, lower-case hex) and
   `quest-log-chat-salt-v1` (AES-GCM 256, 12-byte IV, base64 ciphertext + tag), checked by `BMQuestLogCrypto.selfTest()`; a row this key
@@ -920,7 +977,7 @@ day early in the US), and the update feeds are read too, so a build the source m
 - Web apps in the app (`BMWebApps.swift` is pure and Linux-checked; `BMWebBrowser.swift` is the WebKit layer): BookMaster, Kindred and Quest Log
   open inside Vivarium Reader — each app full screen from the BookMaster tab's other-apps menu, a notice or a link into it
   (`router.browser`, one `BMWebBrowserView` with a switch between the three). All three live on
-  `bookmaster.pages.dev` (BookMaster at the root, `/kindred/`, `/quest-log/`), so one persistent `WKWebsiteDataStore.default()` signs in once for
+  `vivarium-personal.pages.dev` (BookMaster at the root, `/kindred/`, `/quest-log/`), so one persistent `WKWebsiteDataStore.default()` signs in once for
   all; Settings → Chat & web apps clears it (and forgets Quest Log's room's passphrase). One `WKWebView` per app is kept alive
   (`BMWebPages`, shed on a memory warning). `BMWebPolicy.decide` is the
   only rule for where a page may go: our host is shown, a link into another of the three switches the browser to that app, every other site, `mailto:`

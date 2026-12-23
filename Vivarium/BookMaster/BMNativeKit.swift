@@ -246,6 +246,9 @@ struct BMBars: View {
 struct BMRowCard: View {
     let row: BMShelfRow
     var onPhone = false
+    /// Set while the shelf is being selected in bulk: the row shows a tick — ticked or not — in place of the
+    /// chevron that opens its page.
+    var selected: Bool? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -280,10 +283,19 @@ struct BMRowCard: View {
                         .foregroundStyle(Color.ptMuted)
                         .accessibilityLabel("On this iPhone")
                 }
-                Image(systemName: "chevron.forward")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.ptMuted.opacity(0.7))
-                    .accessibilityHidden(true)
+                if let selected {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selected ? Color.ptAccent : Color.ptMuted)
+                        .ptSymbolSwap(on: selected)
+                        .ptSymbolBounce(on: selected)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: "chevron.forward")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.ptMuted.opacity(0.7))
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.vertical, 12)
             BMRule()
@@ -428,8 +440,8 @@ extension BookMaster {
     }
 }
 
-/// What a shelf row's hold menu offers: read it here, where it stands, Up next, and taking it off the shelf. The same
-/// on the shelf, Today and a book's page.
+/// What a shelf row's hold menu offers: read it here, where it stands, Up next, Share its BookMaster link (and Copy
+/// Link), and taking it off the shelf. The same on the shelf, Today and a book's page.
 struct BMRowMenu: View {
     let row: BMShelfRow
     let book: Book?
@@ -478,6 +490,12 @@ struct BMRowMenu: View {
                 Button { bookMaster.moveUpNext(pin: row.userBookId, by: 1) } label: {
                     Label("Move Later", systemImage: "arrow.down")
                 }
+            }
+        }
+        if let link = BMLinkURL.book(row.userBookId) {
+            ShareLink(item: link) { Label("Share", systemImage: "square.and.arrow.up") }
+            Button { UIPasteboard.general.string = link.absoluteString } label: {
+                Label("Copy Link", systemImage: "link")
             }
         }
         Divider()

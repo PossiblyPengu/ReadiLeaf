@@ -18,13 +18,43 @@ enum BMCatalogueEdit {
     /// How long a blurb may be — BookMaster's `LIMITS.description`, past which the bridge refuses the edit.
     static let maxBlurb = 5_000
 
+    /// The shared catalogue's facts of a book as an edit form holds them — title, author, pages, year, ISBN,
+    /// genres and blurb. Both Book Info's Edit Details and a BookMaster book's page start from these and save
+    /// them.
+    struct Details: Equatable {
+        var title: String
+        var author: String
+        var pages: Int?
+        var year: String?
+        var isbn: String?
+        var description: String?
+        var genres: [String]
+    }
+
+    /// The details of a phone's book.
+    static func details(_ book: Book) -> Details {
+        Details(title: book.title, author: book.author, pages: book.pages, year: book.year, isbn: book.isbn,
+                description: book.bookDescription, genres: book.genres)
+    }
+
+    /// The details of a BookMaster shelf row — a catalogue entry behind it fills what the row does not carry.
+    static func details(_ row: BMShelfRow, catalogue: BMCatalogue? = nil) -> Details {
+        let year = row.publishedYear ?? catalogue?.publishedYear
+        return Details(title: row.title, author: row.author ?? "",
+                       pages: row.totalPages ?? catalogue?.totalPages,
+                       year: year.map(String.init),
+                       isbn: row.isbn ?? catalogue?.isbn,
+                       description: row.description ?? catalogue?.description,
+                       genres: row.genres ?? catalogue?.genres ?? [])
+    }
+
     /// What the reader changed between `before` (the book as Edit Details opened) and `after`, in the bridge's terms;
     /// an empty answer means nothing BookMaster holds changed. A cleared pages, year, ISBN or blurb is `NSNull` —
     /// clearing it there too. A title or author cannot be cleared (BookMaster needs both), a year that is not a number
     /// cannot be sent, and an author is sent in display order (`sendableAuthor`). Genres are tidied the one way
     /// (`cleaned`, at most ten) and sent as the list, an empty one clearing them; a blurb is trimmed and capped to
     /// what the bridge takes, so a long EPUB blurb cannot fail the whole edit.
-    static func changes(from before: Book, to after: Book) -> [String: Any] {
+    static func changes(from before: Details, to after: Details) -> [String: Any] {
         var out: [String: Any] = [:]
         let title = after.title.trimmingCharacters(in: .whitespaces)
         if !title.isEmpty, title != before.title.trimmingCharacters(in: .whitespaces) { out["title"] = title }
@@ -44,11 +74,83 @@ enum BMCatalogueEdit {
             }
         }
         if after.isbn != before.isbn { out["isbn"] = after.isbn ?? NSNull() }
-        let blurb = capped(after.bookDescription), was = capped(before.bookDescription)
+        let blurb = capped(after.description), was = capped(before.description)
         if blurb != was { out["description"] = blurb.isEmpty ? NSNull() : blurb }
         let tags = cleaned(after.genres)
         if tags != cleaned(before.genres) { out["genres"] = tags }
         return out
+    }
+
+    /// What the reader changed on a phone's book — the same rules, read off the books themselves.
+    static func changes(from before: Book, to after: Book) -> [String: Any] {
+        changes(from: details(before), to: details(after))
+    }
+
+    // MARK: The copy
+
+    /// The most an audiobook's length may be, in minutes — what the bridge takes.
+    static let maxAudioMinutes = 6_000
+
+    /// The copy's own facts — the format it is read or listened to in, and an audiobook's length in minutes.
+    /// They live on the reader's shelf row, not the shared catalogue, and go up through the bridge's `shelf`
+    /// route.
+    struct Copy: Equatable {
+        var format: String
+        var audioMinutes: Int?
+    }
+
+    /// The copy of a BookMaster shelf row, as an edit form holds it.
+    static func copy(_ row: BMShelfRow) -> Copy {
+        Copy(format: row.isAudio ? "audio" : "ebook", audioMinutes: row.audioMinutes)
+    }
+
+    /// What to send for the copy through the bridge's `shelf` route: the format when it changed, and an
+    /// audiobook's length when the copy is an audiobook and the length changed (`.some(nil)` — `NSNull` — clears
+    /// it). A length left alone stays BookMaster's, and an ebook carries none.
+    static func copyChanges(from before: Copy, to after: Copy) -> [String: Any] {
+        var out: [String: Any] = [:]
+        if after.format != before.format { out["format"] = after.format }
+        if after.format == "audio", after.audioMinutes != before.audioMinutes {
+            out["audio_minutes"] = after.audioMinutes ?? NSNull()
+        }
+        return out
+    }
+
+    /// An audiobook's length as typed: "10:05", "10h 5m", or whole minutes (1 to 6,000 — the most the bridge
+    /// takes). `.some(nil)` for an empty field — no length, which clears BookMaster's — and nil when the text
+    /// cannot be read as a length.
+    static func audioLength(_ text: String) -> Int?? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return .some(nil) }
+        guard let minutes = BMReadingLog.duration(trimmed) else { return nil }
+        let whole = Int(minutes.rounded())
+        guard (1...maxAudioMinutes).contains(whole) else { return nil }
+        return .some(whole)
+    }
+
+    // MARK: By hand
+
+    /// A book added by hand, as the bridge's `shelf` route takes it (Find a Book's by-hand form): the details the
+    /// form holds, tidied the way every edit tidies them — the title and author trimmed (a blank one is refused:
+    /// BookMaster needs both), an author in display order (`sendableAuthor`), genres up to ten (`cleaned`), the
+    /// blurb capped, a year that is not a number dropped, and an ISBN that does not check out left out of the
+    /// matching. Nil when the title or author is blank.
+    static func handmade(_ details: Details) -> BMBookRef? {
+        let title = details.title.trimmingCharacters(in: .whitespaces)
+        let author = sendableAuthor(details.author).trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty, !author.isEmpty else { return nil }
+        let blurb = capped(details.description)
+        let tags = cleaned(details.genres)
+        var year: Int?
+        if let text = details.year?.trimmingCharacters(in: .whitespaces), let value = Int(text),
+           (1...3000).contains(value) {
+            year = value
+        }
+        return BMBookRef(title: title, author: author, isbn: ISBN.normalize(details.isbn ?? ""),
+                         openLibraryId: nil, userBookId: nil,
+                         bookDescription: blurb.isEmpty ? nil : blurb,
+                         publishedYear: year, totalPages: details.pages.flatMap { $0 > 0 ? $0 : nil },
+                         genres: tags.isEmpty ? nil : tags)
     }
 
     /// The `edit-book` body for `changes` laid over the catalogue row as BookMaster has it now (`catalogue` from the

@@ -115,9 +115,12 @@ struct BMProgressPush: Encodable {
     var format: String
     var status: String?
     var rating: Int?
+    /// The minute got to in a timed audiobook — its position said to the minute, beside the percent.
+    var listenedMinutes: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case username, percent, format, status, rating
+        case listenedMinutes = "listened_minutes"
     }
 
     // The book fields sit at the top level of the JSON, not under "book".
@@ -129,6 +132,7 @@ struct BMProgressPush: Encodable {
         try c.encode(format, forKey: .format)
         try c.encodeIfPresent(status, forKey: .status)
         try c.encodeIfPresent(rating, forKey: .rating)
+        try c.encodeIfPresent(listenedMinutes, forKey: .listenedMinutes)
     }
 }
 
@@ -189,6 +193,10 @@ struct BMSessionPush: Encodable {
     /// The sitting's id on this phone (32 hex letters), which BookMaster keeps as the row's own id so the two logs
     /// hold one sitting under one id. A BookMaster from before this ignores it and makes its own id.
     var clientId: String? = nil
+    /// A timed audiobook's sitting, to the minute: where it started and stopped listening. A short listen may
+    /// not move the percent at all, and the minutes are the ground covered.
+    var listenedStart: Int? = nil
+    var listenedEnd: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case username, at
@@ -196,6 +204,8 @@ struct BMSessionPush: Encodable {
         case percentEnd = "percent_end"
         case durationMinutes = "duration_minutes"
         case clientId = "client_id"
+        case listenedStart = "listened_start"
+        case listenedEnd = "listened_end"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -207,6 +217,26 @@ struct BMSessionPush: Encodable {
         try c.encodeIfPresent(durationMinutes, forKey: .durationMinutes)
         try c.encode(at, forKey: .at)
         try c.encodeIfPresent(clientId, forKey: .clientId)
+        try c.encodeIfPresent(listenedStart, forKey: .listenedStart)
+        try c.encodeIfPresent(listenedEnd, forKey: .listenedEnd)
+    }
+}
+
+/// What `POST session` answers for a sitting logged on a book's page: the sitting as BookMaster stored it
+/// (nil when it moved no ground), and any badges it earned.
+struct BMSessionLog: Decodable {
+    var session: BMSitting?
+    var newAchievements: [BMAchievement]
+
+    init(session: BMSitting?, newAchievements: [BMAchievement] = []) {
+        self.session = session
+        self.newAchievements = newAchievements
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BMKey.self)
+        session = c.one("session")
+        newAchievements = c.list("newAchievements")
     }
 }
 
@@ -335,6 +365,24 @@ struct BMPartner: Decodable {
     var name: String
     var online: Bool
     var reading: BMReading?
+    /// Where they are across the suite, by app (`/vivarium/together`'s `partner.apps`) — for the
+    /// presence line on their shelf. Empty from a bridge older than it.
+    var apps: [String: BMAppPresence] = [:]
+
+    init(name: String, online: Bool, reading: BMReading?, apps: [String: BMAppPresence] = [:]) {
+        self.name = name
+        self.online = online
+        self.reading = reading
+        self.apps = apps
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BMKey.self)
+        name = c.string("name") ?? "The other reader"
+        online = c.bool("online") ?? false
+        reading = c.one("reading")
+        apps = (try? c.decodeIfPresent([String: BMAppPresence].self, forKey: BMKey("apps"))) ?? [:]
+    }
 }
 
 struct BMNudge: Decodable, Identifiable, Hashable {
@@ -378,16 +426,20 @@ struct BMTogether: Decodable {
     /// Suggestions of yours still out with the other reader.
     var sent: [BMSentNudge]
     var notices: [BMNotice]
+    /// Both readers' figures this year and this month, and the month's race — nil from a bridge older than it.
+    var compare: BMCompare?
 
     enum CodingKeys: String, CodingKey {
-        case partner, nudges, sent, notices
+        case partner, nudges, sent, notices, compare
     }
 
-    init(partner: BMPartner?, nudges: [BMNudge], sent: [BMSentNudge], notices: [BMNotice]) {
+    init(partner: BMPartner?, nudges: [BMNudge], sent: [BMSentNudge], notices: [BMNotice],
+         compare: BMCompare? = nil) {
         self.partner = partner
         self.nudges = nudges
         self.sent = sent
         self.notices = notices
+        self.compare = compare
     }
 
     init(from decoder: Decoder) throws {
@@ -396,6 +448,7 @@ struct BMTogether: Decodable {
         nudges = try c.decodeIfPresent([BMNudge].self, forKey: .nudges) ?? []
         sent = try c.decodeIfPresent([BMSentNudge].self, forKey: .sent) ?? []
         notices = try c.decodeIfPresent([BMNotice].self, forKey: .notices) ?? []
+        compare = try? c.decodeIfPresent(BMCompare.self, forKey: .compare)
     }
 }
 
@@ -448,9 +501,9 @@ enum BMShelfStatus: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .wantToRead: return "Want to read"
+        case .wantToRead: return "Want to Read"
         case .reading: return "Reading"
-        case .read: return "Read"
+        case .read: return "Finished"
         case .abandoned: return "Abandoned"
         }
     }
