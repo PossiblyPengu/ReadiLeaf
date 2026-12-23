@@ -5,6 +5,41 @@ plainly and briefly; they're on a phone in the Claude app and read the end of ea
 
 **This file is committed on the work branch only so it isn't lost. `git rm HANDOFF-vivarium-rename.md` before the app branch goes to `main`.**
 
+## STATUS 2026-12-23: read this first (it supersedes "State right now", "Next steps" and "Cutover plan" below)
+
+The user pushed everything to `main` themselves on 21-22 Dec; I (the assistant) never pushed `main`. Verified on that date:
+- **On main in all four repos.** App `main` = `1b29850` (contains `1fca269`, the rename); BookMaster `0706d27`, Kindred
+  `99dc193` and Quest Log `02d5587` contain my commits. The work branch was deleted on the remote after merging
+  (BookMaster, Kindred and Quest Log still have theirs). The handoff is not on `main`; keep it that way.
+- **App is live:** iOS IPA build green on `1b29850`, release `v2.20.608`, and `vivarium-personal.pages.dev` serves
+  `update.json` and `flarestore.json` (both redirect to GitHub release assets). The site's bridge to BookMaster works
+  (an invalid link code returned 400 "Invalid code", not 401/503), so `VIVARIUM_SECRET` is set and matches.
+- **The user changed my plan after merging:** commit `a16147f` put the bundle ID back to
+  `io.github.possiblypengu.readileaf` (the re-signing certificate's App ID), and `088ee54` set the home-screen name to
+  "Vivarium". So installs **update in place**; the backup/restore migration advice above no longer applies.
+  The URL scheme is still `vivarium-personal://` and the Info.plist identifiers still use `...vivarium.personal.*`.
+- **Deploys moved:** the user now ships from Cloudflare's own git build (commits `3d692e8`, `af9c6a9`, `0f55110`):
+  CI checks run there, not in Actions; `deploy-cloudflare.yml` is kept only for a manual redeploy.
+
+**Open problems found, not yet fixed (the user has been told; the first needs their go-ahead to change code):**
+1. **Saved sign-ins are orphaned by the in-place update.** All Keychain service names in the app are
+   `io.github.possiblypengu.vivarium.personal.*` (`BMKeychain` in `BookMasterModels.swift`, `GoogleAuth.swift`,
+   `HardcoverClient.swift`, `OPDSBrowser.swift`, `BMQuestLogChat.swift`), and nothing falls back to the old
+   `io.github.possiblypengu.readileaf.*` entries the previous build wrote. After updating, Google Drive, the BookMaster
+   device key (BookMaster requires it, so sync stops until re-link), the Hardcover token, OPDS logins and the Quest Log
+   chat key will look signed out. The old items are still on the phone. Proposed fix: on first launch read each old
+   service, write it under the new one, then delete the old (or simply point the constants back at the old names).
+   Offer it on a branch; do not push `main` without the user's explicit yes.
+2. **BookMaster migration 0038 is unconfirmed.** The one-off `vivarium-cutover` run (`50832134845`) failed at its first
+   step because BookMaster's repo has no `CLOUDFLARE_API_TOKEN` secret, so the project, secret, deploy and migration
+   steps never ran. The user then removed the workflow and `__migrate.js` (`96bf80e`). Whether 0038
+   (`readileaf_keys` renamed to `vivarium_keys`, plus the app-name rows) was applied some other way is unknown. If not,
+   linking a device and the device-key check will error. Check: `npx wrangler d1 migrations list bookmaster-db --remote`,
+   then `npm run db:migrate:remote` if 0038 is pending.
+3. GitHub Pages looked still on (a "pages build and deployment" run on 22 Dec); the user was told how to turn it off.
+
+Everything below is the original 2026-12-21 plan, kept for the details (names, toolchain, what was left as-is).
+
 ## Standing rules (do not break)
 
 - **Never push to `main` without an explicit "Yes" / "Push to main" from the user, every time.** Branch pushes are
