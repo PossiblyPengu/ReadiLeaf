@@ -21,8 +21,25 @@ The user pushed everything to `main` themselves on 21-22 Dec; I (the assistant) 
 - **Deploys moved:** the user now ships from Cloudflare's own git build (commits `3d692e8`, `af9c6a9`, `0f55110`):
   CI checks run there, not in Actions; `deploy-cloudflare.yml` is kept only for a manual redeploy.
 
-**Open problems found, not yet fixed (the user has been told; the first needs their go-ahead to change code):**
-1. **Saved sign-ins are orphaned by the in-place update.** All Keychain service names in the app are
+**Update, later on 2026-12-23 ("Fix all", then a correction from the user):**
+- BookMaster `main` is now `9cb59c1` (formatting-only fix; the Cloudflare build of `0706d27` had failed `format:check`
+  on two test files). Cloudflare deployed it ("Deployed successfully"); `/api/vivarium/chat-react`, `chat-typing` and
+  the old `/api/readileaf/chat-react` now answer 401 instead of 404, and the app site's bridge answers 400 for an empty body.
+- **Problem 1 below (orphaned Keychain items, `ReadiLeaf/Voices` and `ReadiLeaf/Fonts` folders, the "ReadiLeaf Backups"
+  Drive folder and `readileaf-backup-` files) is deliberately NOT being fixed.** The user said: "We dont need to add
+  ReadiLeaf to Vivarium migration to the app. It's personal use only and in testing." So no migration code goes into the
+  app; after the in-place update the user signs in again where asked. Do not offer it again.
+- **Problem 2 (migration 0038) is still unconfirmed, and checking it from here is blocked.** A one-off, branch-only
+  workflow (run `51327736427`) never started: "The job was not started because an Actions budget is preventing further
+  use" (BookMaster is private). I deleted that workflow again from the branch. The same block stops the weekly Backup
+  workflow (last good backup 21 Dec 09:28 UTC; the next scheduled one is Mon 28 Dec). The user has to run, on their
+  machine: `npx wrangler d1 migrations list bookmaster-db --remote`, and `npm run db:migrate:remote` if 0038 is pending
+  (or raise the Actions budget and re-run Backup). D1 Time Travel covers the last 30 days meanwhile.
+- The app work branch now has `main` merged in (merge `c3d1c72`); it holds no code changes beyond what is on main, plus
+  this handoff, which must be removed before the branch goes to main.
+
+**Open problems found (the user has been told):**
+1. **Saved sign-ins are orphaned by the in-place update (accepted, see above).** All Keychain service names in the app are
    `io.github.possiblypengu.vivarium.personal.*` (`BMKeychain` in `BookMasterModels.swift`, `GoogleAuth.swift`,
    `HardcoverClient.swift`, `OPDSBrowser.swift`, `BMQuestLogChat.swift`), and nothing falls back to the old
    `io.github.possiblypengu.readileaf.*` entries the previous build wrote. After updating, Google Drive, the BookMaster
