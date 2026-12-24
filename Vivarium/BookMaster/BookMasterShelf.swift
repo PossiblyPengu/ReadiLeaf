@@ -280,6 +280,16 @@ enum BMShelf {
         return authorsAgree(a, b) || authorsAgree(b, a)
     }
 
+    /// A book's genres include one, trimmed and without case: "science fiction" finds "Science Fiction", and stray
+    /// space around either is no different. A book with no genres matches none.
+    static func hasGenre(_ genre: String, _ genres: [String]) -> Bool {
+        let want = genre.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !want.isEmpty else { return false }
+        return genres.contains {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(want) == .orderedSame
+        }
+    }
+
     static func match(_ book: Book, in rows: [BMShelfRow]) -> BMShelfRow? {
         if let pin = book.bookmasterId, let hit = rows.first(where: { $0.userBookId == pin }) {
             return hit

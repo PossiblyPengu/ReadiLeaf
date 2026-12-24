@@ -53,6 +53,8 @@ final class AppRouter {
     var showChat = false
     /// Set to have the library shelf filter to this text (a book page's author tap); the shelf clears it once read.
     var librarySearch: String?
+    /// Set to have the library shelf filter to this genre (a book page's genre chip); the shelf clears it once read.
+    var libraryGenre: String?
     /// Books the reader has just added (the file picker, "Open in"): the library takes its filters off so they are in
     /// view, and says what came in, with Open for one. A book added under a filter (Finished, an author) used to look
     /// as if nothing had happened.

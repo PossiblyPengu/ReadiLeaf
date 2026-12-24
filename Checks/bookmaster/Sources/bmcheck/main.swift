@@ -150,6 +150,14 @@ func runData() async {
               && BMShelf.sameAuthor("Herman Melville & Someone Else", "Herman Melville"))
     check("author: a missing author is nobody's", !BMShelf.sameAuthor("", "Herman Melville") && !BMShelf.sameAuthor("Herman Melville", " "))
     check("author: different people are not the same", !BMShelf.sameAuthor("Jane Austen", "Herman Melville"))
+    check("genre: trimmed and without case",
+          BMShelf.hasGenre("science fiction", ["Science Fiction", "Classics"])
+              && BMShelf.hasGenre(" Classics ", ["Science Fiction", " Classics "])
+              && !BMShelf.hasGenre("Fantasy", ["Science Fiction", "Classics"]))
+    check("genre: a book with none matches no genre",
+          !BMShelf.hasGenre("Science Fiction", [])
+              && !BMShelf.hasGenre("Science Fiction", ["", "  "])
+              && !BMShelf.hasGenre("  ", ["Science Fiction"]) && !BMShelf.hasGenre("", ["Science Fiction"]))
 
     runBookText()
     runBackupChecks()

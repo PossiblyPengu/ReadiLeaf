@@ -343,7 +343,9 @@ day early in the US), and the update feeds are read too, so a build the source m
   put on the stack from a modifier outside it, so its Edit and Share were never drawn and a book's details could not be edited at all.
   Edit Details has the genres and the series name and number (the Series shelf and next-in-series go by them). Book Info's author shows
   that author's books in the library as the strip's lit shelf (`LibraryView.authorFilter`,
-  `BMShelf.sameAuthor`); ✕ or any other shelf goes back. It used to fill the search field, and iOS hides the field's clear
+  `BMShelf.sameAuthor`); ✕ or any other shelf goes back. A genre chip on Book Info does the same for the books carrying that
+  genre (`LibraryView.genreFilter`, `BMShelf.hasGenre` — trimmed, without case), one filter at a time, never with an author
+  filter. It used to fill the search field, and iOS hides the field's clear
   button once it isn't being edited: no way back to all the books. In the reader the selection menu is iOS's own + Highlight + More… (`SelectionChoicesSheet`,
   `ReaderModel.act(_:on:)`: the choices take the selection they were given, it is cleared before the sheet); search is a Contents tab;
   the Reading sheet is one short screen with More Options (`ReaderMoreOptions`), and read-aloud's settings open from the read-aloud
@@ -764,7 +766,8 @@ day early in the US), and the update feeds are read too, so a build the source m
   Vivarium has comes over even when this copy had its own — an edit made on Vivarium's book page or the web reaches Book Info on the
   next pull — and a copy Vivarium has none for keeps its own. Vivarium's book edit form has the blurb too (`BookDetailsForm` →
   `PUT /books/:bookId`, written only when the form carries one), its archive and CSV/JSON exports carry the blurb and genres, and so
-  does the bridge's `/vivarium/export`. Book Info shows the genres as chips (`BMChips`), and Edit Details has the field for them
+  does the bridge's `/vivarium/export`. Book Info shows the genres as chips (`BMChips`) that open the Library filtered to
+  that genre (`LibraryView.genreFilter`), and Edit Details has the field for them
   (`BMCatalogueEdit.typed`: comma separated, trimmed, no repeats, up to ten). The edit rides the offline queue as a diff
   (`kind: "edit-book"`, merged with another parked for the same row); a row that is gone (404) is dropped, a struggling server waits.
   The series goes to Vivarium's series on its own (`syncSeries` below).

@@ -603,7 +603,9 @@ struct BookDetailSheet: View {
                 }
                 if !book.genres.isEmpty {
                     Section {
-                        BMChips(words: Array(book.genres.prefix(8)))
+                        BMChips(words: Array(book.genres.prefix(8))) { genre in
+                            router.libraryGenre = genre
+                        }
                     }
                 }
                 if lookingUp {

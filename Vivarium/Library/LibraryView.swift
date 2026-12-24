@@ -56,6 +56,9 @@ struct LibraryView: View {
     /// to go back. (It used to be typed into the search field, whose clear button iOS hides once the field isn't being
     /// edited — so there was no way back to the whole library.)
     @State private var authorFilter: String?
+    /// The books in one genre, from a book page's genre chip: a chip at the front of the filter row the way an author's
+    /// books are, with ✕ or any shelf to go back. Never on with an author filter at the same time.
+    @State private var genreFilter: String?
     /// The books just added, said at the bottom for a few seconds (`AppRouter.justAdded`).
     @State private var addedNote: [UUID] = []
     /// What Queue the Series did, said at the bottom for a few seconds: how many audiobooks went on the line.
@@ -128,8 +131,11 @@ struct LibraryView: View {
         return chosen
     }
 
+    /// Whether the shelf is narrowed to one author's or one genre's books rather than a shelf's.
+    private var focused: Bool { authorFilter != nil || genreFilter != nil }
+
     /// Whether the shelf being shown is one the reader made, and so can be arranged.
-    private var arrangesShelf: Bool { library.shelves.contains(activeShelfKey) && authorFilter == nil }
+    private var arrangesShelf: Bool { library.shelves.contains(activeShelfKey) && !focused }
 
     /// The orders the sort menu offers: the reader's own for a shelf they arranged, and never for the whole library.
     private var offeredOrders: [LibraryStore.SortOrder] {
@@ -222,7 +228,7 @@ struct LibraryView: View {
     /// The shelf's own kind when it is one kind alone — the Audiobooks shelf shows the audiobooks under their
     /// entries, the Books shelf and the text shelves their ebooks — so each still shows its own edition; nil elsewhere.
     private var shelfAudioOnly: Bool? {
-        guard !searching, authorFilter == nil else { return nil }
+        guard !searching, !focused else { return nil }
         switch activeShelfKey {
         case "~audio": return true
         case "~books", "~long", "~short": return false
@@ -257,8 +263,9 @@ struct LibraryView: View {
         let shown = Set(searchingEntries.map(\.id))
         list = list.filter { shown.contains($0.id) }
         guard !searching else { return list }
-        // an author's books are all of theirs, whichever shelf was chosen
+        // an author's or a genre's books are all of theirs, whichever shelf was chosen
         if let authorFilter { return list.filter { BMShelf.sameAuthor(authorFilter, $0.author) } }
+        if let genreFilter { return list.filter { BMShelf.hasGenre(genreFilter, $0.genres) } }
         switch activeShelfKey {
         case Self.allKey: break
         case Self.upNextKey:
@@ -410,6 +417,18 @@ struct LibraryView: View {
                 router.tab = .library
                 query = ""
                 authorFilter = search
+                genreFilter = nil
+            }
+            .onChange(of: router.libraryGenre, initial: true) { _, genre in
+                guard let genre else { return }
+                router.libraryGenre = nil
+                // whatever sheet the tap came from (the book page) is put away first
+                router.dismissPresentations()
+                router.tab = .library
+                query = ""
+                authorFilter = nil
+                let trimmed = genre.trimmingCharacters(in: .whitespacesAndNewlines)
+                genreFilter = trimmed.isEmpty ? nil : trimmed
             }
             .onChange(of: router.justAdded, initial: true) { _, ids in
                 guard !ids.isEmpty else { return }
@@ -464,7 +483,7 @@ struct LibraryView: View {
                     .padding(.horizontal, 18)
                 }
                 // the shelves are a strip across the top of the wall, and the covers below it own the page
-                if !searching, !selecting, shelfKeys.count > 1 || authorFilter != nil {
+                if !searching, !selecting, shelfKeys.count > 1 || focused {
                     shelfStrip
                 }
                 booksColumn(books)
@@ -533,16 +552,16 @@ struct LibraryView: View {
 
     /// How the wall gathers its series just now, if it does: one series at a time on the Series shelf, one run per
     /// series in series order, or — with the series gathered — each series of more than one volume under its own name.
-    /// Nil is the plain wall: a search, an author's books, the reader's own order, or the gathering turned off.
+    /// Nil is the plain wall: a search, an author's or a genre's books, the reader's own order, or the gathering turned off.
     private enum SeriesLayout { case shelf, runs, gathered }
 
     private var seriesLayout: SeriesLayout? {
         guard !searching else { return nil }
-        if activeShelfKey == Self.seriesKey, authorFilter == nil { return .shelf }
+        if activeShelfKey == Self.seriesKey, !focused { return .shelf }
         // the Up next shelf is one line in the audio queue's order: series are not gathered over it
-        if activeShelfKey == Self.upNextKey, authorFilter == nil { return nil }
+        if activeShelfKey == Self.upNextKey, !focused { return nil }
         if order == .series { return .runs }
-        if groupSeries, order != .yours, authorFilter == nil { return .gathered }
+        if groupSeries, order != .yours, !focused { return .gathered }
         return nil
     }
 
@@ -683,13 +702,15 @@ struct LibraryView: View {
 
     /// Nothing on this shelf — or nothing at all — with the way out of it.
     private var emptyShelf: some View {
-        let filtered = activeShelfKey != Self.allKey || authorFilter != nil
+        let filtered = activeShelfKey != Self.allKey || focused
         return PTEmpty {
             Label(activeShelfKey == "~audio" ? "No Audiobooks" : "No Books",
                   systemImage: activeShelfKey == "~audio" ? "headphones" : "book.closed")
         } description: {
             if let authorFilter {
                 Text("Nothing by \(authorFilter) in your library.")
+            } else if let genreFilter {
+                Text("Nothing in \(genreFilter) in your library.")
             } else if filtered {
                 Text("Nothing on this shelf.")
             } else {
@@ -939,10 +960,11 @@ struct LibraryView: View {
         return out
     }
 
-    /// Back to the whole library, from a shelf or an author.
+    /// Back to the whole library, from a shelf, an author or a genre.
     private func showAll() {
         shelfKey = Self.allKey
         authorFilter = nil
+        genreFilter = nil
     }
 
     /// Files picked in Files, in the library: added, and the library says what came in (`AppRouter.justAdded`).
@@ -957,12 +979,14 @@ struct LibraryView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .center, spacing: 8) {
                 if let authorFilter { authorStripChip(authorFilter) }
+                if let genreFilter { genreStripChip(genreFilter) }
                 ForEach(shelfKeys, id: \.self) { key in
-                    // an author's books stand in for any shelf: none is shown as being on beside them
-                    let active = authorFilter == nil && key == activeShelfKey
+                    // an author's or a genre's books stand in for any shelf: none is shown as being on beside them
+                    let active = !focused && key == activeShelfKey
                     Button {
                         shelfKey = key
                         authorFilter = nil
+                        genreFilter = nil
                     } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(shelfLabel(key))
@@ -1000,6 +1024,7 @@ struct LibraryView: View {
                             Button {
                                 shelfKey = key
                                 authorFilter = nil
+                                genreFilter = nil
                                 sortOrder = LibraryStore.SortOrder.yours.rawValue
                                 arranging = ShelfArrangeTarget(shelf: key)
                             } label: {
@@ -1015,6 +1040,7 @@ struct LibraryView: View {
             // the gem slides to the shelf picked, with a little spring
             .ptAnimation(.spring(duration: 0.45, bounce: 0.25), value: activeShelfKey)
             .ptAnimation(.spring(duration: 0.45, bounce: 0.25), value: authorFilter)
+            .ptAnimation(.spring(duration: 0.45, bounce: 0.25), value: genreFilter)
             .sensoryFeedback(.selection, trigger: activeShelfKey)
             // a cover filed: the drop is felt, not only seen in the chip's count
             .sensoryFeedback(.success, trigger: filed)
@@ -1191,6 +1217,26 @@ struct LibraryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Books by \(author), \(count == 1 ? "1 book" : "\(count) books")")
+        .accessibilityHint("Shows all books again")
+        .accessibilityAddTraits(.isSelected)
+    }
+
+    /// The genre being shown, at the head of the strip: the ✕ goes back to all books, as the author one does.
+    private func genreStripChip(_ genre: String) -> some View {
+        let count = entries.filter { BMShelf.hasGenre(genre, $0.genres) }.count
+        return Button { showAll() } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "xmark").font(.caption2.weight(.bold))
+                Text(genre)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Text("\(count)")
+                    .font(.ptFolio(.caption))
+            }
+            .ptChip(true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Books in \(genre), \(count == 1 ? "1 book" : "\(count) books")")
         .accessibilityHint("Shows all books again")
         .accessibilityAddTraits(.isSelected)
     }
