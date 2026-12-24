@@ -100,7 +100,13 @@ enum BMFake {
     """
 
     static let wrappedJSON = """
-    {"year":2026,"booksRead":22,"pagesRead":7420,"sessionsCount":188,"topGenre":"Science fiction",
+    {"year":2026,"booksRead":22,"pagesRead":7420,"sessionsCount":188,"totalMinutes":6340,"readingDays":194,
+     "longestStreak":21,"averageRating":4.3,"topGenre":"Science fiction",
+     "topGenres":[{"name":"Science fiction","count":9},{"name":"Fantasy","count":5},{"name":"Classics","count":4},
+                  {"name":"History","count":2},{"name":"Mystery","count":1}],
+     "topAuthors":[{"name":"Ursula K. Le Guin","count":4},{"name":"Dan Simmons","count":3},
+                   {"name":"Susanna Clarke","count":2},{"name":"Jane Austen","count":2},{"name":"Herman Melville","count":1}],
+     "topRated":{"title":"The Dispossessed","author":"Ursula K. Le Guin","rating":5},
      "longestBook":{"title":"Moby-Dick","author":"Herman Melville","total_pages":610},
      "fastestBook":{"title":"Piranesi","author":"Susanna Clarke","days":3},
      "longestSession":{"duration_minutes":142,"title":"Hyperion"},
@@ -109,7 +115,14 @@ enum BMFake {
                         {"month":"04","sessions":9,"pages":300},{"month":"05","sessions":16,"pages":640},{"month":"06","sessions":21,"pages":810},
                         {"month":"07","sessions":25,"pages":990},{"month":"08","sessions":18,"pages":700},{"month":"09","sessions":12,"pages":450},
                         {"month":"10","sessions":15,"pages":600},{"month":"11","sessions":17,"pages":680},{"month":"12","sessions":11,"pages":620}],
-     "bestDay":"Sunday"}
+     "bestDay":"Sunday",
+     "books":[{"user_book_id":"u3","book_id":"b3","title":"The Dispossessed","author":"Ursula K. Le Guin","rating":5,"total_pages":341,"finish_date":"2026-12-09"},
+              {"user_book_id":"u1","book_id":"b1","title":"Moby-Dick","author":"Herman Melville","rating":5,"total_pages":610,"finish_date":"2026-12-02"},
+              {"user_book_id":"u4","book_id":"b4","title":"Hyperion","author":"Dan Simmons","rating":4,"total_pages":482,"finish_date":"2026-11-14"},
+              {"user_book_id":"u2","book_id":"b2","title":"Piranesi","author":"Susanna Clarke","rating":4,"total_pages":245,"finish_date":"2026-10-03"},
+              {"user_book_id":"u5","book_id":"b5","title":"Emma","author":"Jane Austen","rating":4,"total_pages":474,"finish_date":"2026-09-02"},
+              {"user_book_id":"u14","book_id":"b14","title":"The Name of the Wind","author":"Patrick Rothfuss","rating":3,"total_pages":662,"finish_date":"2026-08-21"}],
+     "previousYear":{"booksRead":18,"pagesRead":5900,"sessionsCount":151}}
     """
 
     static let picksJSON = """

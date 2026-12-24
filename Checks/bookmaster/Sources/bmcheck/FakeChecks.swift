@@ -106,11 +106,20 @@ func fakeBookMasterChecks() {
               && sorted?.books.map(\.title) == ["Dune", "Emma", "Station Eleven", "The Overstory"],
           "\(read?.books.map(\.title) ?? []) \(found?.books.map(\.title) ?? [])")
     let wrapped: BMWrapped? = answer("wrapped")
-    check("the fake year: twelve months, every mark",
+    check("the fake year: twelve months, the shelf, the tastes, its marks and the year before",
           wrapped?.year == 2026 && wrapped?.allMonths.count == 12 && wrapped?.months.count == 12
-              && wrapped?.longestBook?.detail == "610 pages" && wrapped?.fastestBook?.detail == "in 3 days"
+              && wrapped?.totalMinutes == 6340 && wrapped?.readingDays == 194 && wrapped?.longestStreak == 21
+              && wrapped?.averageRating == 4.3 && wrapped?.topGenres.first?.name == "Science fiction"
+              && wrapped?.topGenres.first?.count == 9 && wrapped?.topAuthors.first?.count == 4
+              && wrapped?.topRated?.title == "The Dispossessed"
+              && wrapped?.topRated?.detail == "Ursula K. Le Guin · 5 of 5"
+              && wrapped?.longestBook?.detail == "Herman Melville · 610 pages"
+              && wrapped?.fastestBook?.detail == "Susanna Clarke · in 3 days"
               && wrapped?.longestSitting?.detail == "142 minutes" && wrapped?.bestDay == "Sunday"
-              && wrapped?.lastFinished?.title == "The Dispossessed")
+              && wrapped?.books.count == 6 && wrapped?.books.first?.userBookId == "u3"
+              && wrapped?.lastFinished?.title == "The Dispossessed"
+              && wrapped?.previousYear.booksRead == 18 && wrapped?.previousYear.pagesRead == 5900
+              && wrapped?.previousYear.sessions == 151)
     let picks: BMPicks? = answer("recommendations")
     check("the fake picks: authors, subjects and Sam's", picks?.authors.count == 2 && picks?.subjects.count == 2
               && picks?.partnerName == "Sam" && picks?.partnerPicks.count == 2 && picks?.partnerPicks.first?.openLibraryId == nil)

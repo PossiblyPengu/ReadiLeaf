@@ -15,7 +15,7 @@ struct BMContentsPage: View {
             (.progress, "Your level, your figures, your goals and your badges."),
             (.find, "Search the catalogues, or scan a barcode."),
             (.series, "The series you are part-way through, in order."),
-            (.wrapped, "A year in books, month by month."),
+            (.wrapped, "A year in books: its shelf, its marks, its months and how it compares with the year before."),
             (.profile, "Your name, the quotes you keep, and your library’s export."),
         ]
     }

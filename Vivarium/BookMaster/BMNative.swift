@@ -867,7 +867,8 @@ struct BMTheirShelf: Decodable, Hashable {
 
 // MARK: - Year, series, picks
 
-/// The year in books (`/vivarium/wrapped`).
+/// The year in books (`/vivarium/wrapped`): its figures, the books finished that year, the year's marks, the genres
+/// and authors it leaned on, the months and how it compares with the year before.
 struct BMWrapped: Decodable, Hashable {
     struct Mark: Hashable {
         var title: String
@@ -881,11 +882,78 @@ struct BMWrapped: Decodable, Hashable {
         var id: Int { month }
     }
 
+    /// A genre or an author the year counted, with the books it came from.
+    struct Tally: Hashable, Identifiable, Decodable {
+        var name: String
+        var count: Int
+        var id: String { name }
+
+        init(name: String, count: Int) {
+            self.name = name
+            self.count = count
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: BMKey.self)
+            guard let name = c.string("name"), !name.isEmpty else {
+                throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "no name"))
+            }
+            self.name = name
+            count = max(0, c.int("count") ?? 0)
+        }
+    }
+
+    /// A book finished in the year, as the year's shelf draws it.
+    struct Book: Hashable, Identifiable, Decodable {
+        var userBookId: String
+        var bookId: String
+        var title: String
+        var author: String?
+        var coverUrl: String?
+        var rating: Int?
+        var totalPages: Int?
+        var finishDate: String?
+        var id: String { userBookId.isEmpty ? bookId : userBookId }
+
+        var coverURLs: [URL] {
+            coverUrl.flatMap { URL(string: $0) }.map { [$0] } ?? []
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: BMKey.self)
+            bookId = c.string("book_id") ?? ""
+            userBookId = c.string("user_book_id") ?? ""
+            guard !bookId.isEmpty || !userBookId.isEmpty, let title = c.string("title"), !title.isEmpty else {
+                throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "no book"))
+            }
+            self.title = title
+            author = c.string("author")
+            coverUrl = c.string("cover_url")
+            rating = c.int("rating")
+            totalPages = c.int("total_pages")
+            finishDate = c.string("finish_date")
+        }
+    }
+
+    /// What the year before counted, to set this year beside it.
+    struct Previous: Hashable {
+        var booksRead = 0
+        var pagesRead = 0
+        var sessions = 0
+    }
+
     var year: Int
     var booksRead = 0
     var pagesRead = 0
     var sessions = 0
+    var totalMinutes = 0
+    var readingDays = 0
+    var longestStreak = 0
+    var averageRating: Double?
     var topGenre: String?
+    var topGenres: [Tally] = []
+    var topAuthors: [Tally] = []
+    var topRated: Mark?
     var bestDay: String?
     var longestBook: Mark?
     var fastestBook: Mark?
@@ -893,6 +961,8 @@ struct BMWrapped: Decodable, Hashable {
     var firstStarted: Mark?
     var lastFinished: Mark?
     var months: [Month] = []
+    var books: [Book] = []
+    var previousYear = Previous()
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: BMKey.self)
@@ -900,25 +970,47 @@ struct BMWrapped: Decodable, Hashable {
         booksRead = c.int("booksRead") ?? 0
         pagesRead = c.int("pagesRead") ?? 0
         sessions = c.int("sessionsCount") ?? 0
+        totalMinutes = c.int("totalMinutes") ?? 0
+        readingDays = c.int("readingDays") ?? 0
+        longestStreak = c.int("longestStreak") ?? 0
+        averageRating = c.double("averageRating")
         topGenre = c.string("topGenre")
         bestDay = c.string("bestDay")
+        topGenres = c.list("topGenres")
+        topAuthors = c.list("topAuthors")
+        func withAuthor(_ inner: KeyedDecodingContainer<BMKey>, _ text: String) -> String {
+            guard let author = inner.string("author"), !author.isEmpty else { return text }
+            return "\(author) · \(text)"
+        }
         func mark(_ key: String, _ detail: (KeyedDecodingContainer<BMKey>) -> String?) -> Mark? {
             guard let inner = try? c.nestedContainer(keyedBy: BMKey.self, forKey: BMKey(key)),
-                  let title = inner.string("title") else { return nil }
+                  let title = inner.string("title"), !title.isEmpty else { return nil }
             return Mark(title: title, detail: detail(inner))
         }
-        longestBook = mark("longestBook") { $0.int("total_pages").map { "\(BMNumber.grouped($0)) pages" } }
+        longestBook = mark("longestBook") { inner in
+            inner.int("total_pages").map { withAuthor(inner, "\(BMNumber.grouped($0)) pages") }
+        }
         fastestBook = mark("fastestBook") { inner in
             inner.double("days").map { d in
-                let days = Int(d.rounded())
-                return days <= 0 ? "in a day" : (days == 1 ? "in 1 day" : "in \(days) days")
+                let days = max(0, Int(d.rounded()))
+                let span = days <= 0 ? "in a day" : (days == 1 ? "in 1 day" : "in \(days) days")
+                return withAuthor(inner, span)
             }
         }
         longestSitting = mark("longestSession") { $0.int("duration_minutes").map { "\($0) minutes" } }
+        topRated = mark("topRated") { inner in
+            inner.int("rating").map { withAuthor(inner, "\($0) of 5") }
+        }
         firstStarted = mark("firstBook") { $0.string("start_date") }
         lastFinished = mark("lastBook") { $0.string("finish_date") }
         months = ((try? c.decodeIfPresent([BMLossy<WrappedMonth>].self, forKey: BMKey("monthlyActivity"))) ?? nil)?
             .compactMap(\.value).map { Month(month: $0.month, sessions: $0.sessions, pages: $0.pages) } ?? []
+        books = c.list("books")
+        if let prev = try? c.nestedContainer(keyedBy: BMKey.self, forKey: BMKey("previousYear")) {
+            previousYear = Previous(booksRead: prev.int("booksRead") ?? 0,
+                                    pagesRead: prev.int("pagesRead") ?? 0,
+                                    sessions: prev.int("sessionsCount") ?? 0)
+        }
     }
 
     /// Every month of the year, January first, with nothing logged as zero.
